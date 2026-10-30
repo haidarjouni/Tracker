@@ -25,7 +25,7 @@ TRACKER_POLLING=1 enables Chokidar polling for NativeWind's Tailwind watcher. It
 - `docker compose exec -T app node /opt/tracker/smoke.cjs` checks health then exports Android JavaScript into /tmp. It is not an APK or native persistence test.
 - `docker compose run --rm tools npm run lint` and analogous commands run checks without host Node. just recipes are shortcuts for these commands.
 
-The Container smoke CI job is independent of Quality and Tests. It uses a job-specific Compose project, prints failure logs, and removes only that project's volumes during cleanup. Local `down` preserves cached volumes.
+The Container smoke CI job is independent of Quality and Tests. It verifies the isolated tooling service as well as Metro/export. It uses a job-specific Compose project, prints failure logs, and removes only that project's volumes during cleanup. Local `down` preserves cached volumes.
 
 For startup/install changes, validate a clean image without host dependencies and restart after a lockfile change in an isolated temporary checkout. For watcher changes, validate a source edit appears inside the container and in newly requested bundle output. Phone opening and native SQLite persistence need a physical device; record those separately.
 

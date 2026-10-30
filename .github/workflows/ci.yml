@@ -27,6 +27,8 @@ jobs:
           persist-credentials: false
       - name: Build development image
         run: docker compose build app
+      - name: Verify isolated container tooling
+        run: docker compose run --rm tools sh -c "node --version && npm --version && npm run lint && npm run typecheck && npm run test:coverage"
       - name: Start Expo and wait for health
         run: docker compose up --detach --wait --wait-timeout 420 app
       - name: Check Metro and export Android bundle

@@ -1,4 +1,6 @@
 .git
+.aws
+.codex
 .agents
 .expo
 node_modules
@@ -11,3 +13,9 @@ ios
 .env.*
 !.env.example
 *.log
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.mobileprovision

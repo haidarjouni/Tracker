@@ -14,6 +14,8 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 
 ## Commands
 
+For Docker, Compose, just commands, container health/smoke checks, or container-specific CI changes, use `.agents/skills/tracker-containerization/SKILL.md`.
+
 Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
 
 ```bash

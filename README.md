@@ -4,6 +4,46 @@ Personal, offline fitness tracker for Android. This repository currently contain
 
 ## Run on your phone
 
+### With Docker
+
+Install Docker with Compose (Docker Desktop on Windows/macOS), start it, then run from the cloned project:
+
+```sh
+docker compose up --build
+```
+
+Docker provides Node 22.22.0, npm 10.9.2, and all JavaScript dependencies. You do not need Node, npm, React, or Android Studio installed on the computer for this development path. The first startup downloads dependencies; later startups reinstall from the lockfile using a cached download directory. Wait for Expo to report that Metro is ready.
+
+Install a compatible Expo Go on your Android phone. Connect the phone and computer to the same network, then enter `exp://<computer-LAN-IP>:8081` in Expo Go. Find the computer's Wi-Fi IPv4 address in its network settings; allow TCP 8081 through its local firewall. A container's internal IP or `localhost` is not the computer address your phone needs.
+
+To make Expo advertise the correct address in its QR code, optionally create a local `.env` file containing `TRACKER_HOST=192.168.1.10` (replace with your computer's current LAN address), then restart Compose. Port 8081 must be available on the computer. Native database persistence and phone connectivity must still be checked on a physical phone; they have not been verified by the container smoke check.
+
+Edit the source normally; the checkout is mounted into the container. If Docker Desktop misses edits, prefer keeping the checkout in the WSL Linux filesystem on Windows. `TRACKER_POLLING=1` in `.env` enables polling for the Tailwind/NativeWind watcher; it does not enable Metro-wide polling. Reload Expo Go or restart Metro if its watcher misses changes. Changes to dependencies require restarting the service; `npm ci` then synchronizes the current lockfile. Host `node_modules` and `.expo` directories are hidden by separate container volumes.
+
+Stop with Ctrl+C and remove containers with `docker compose down`. Download caches and development dependency volumes are preserved. Linux users should note that files written into the checkout by these containers, such as coverage reports, can be owned by root.
+
+### Container commands
+
+Use these directly; `just` is an optional shortcut:
+
+| Task                               | Docker command                                            | Shortcut         |
+| ---------------------------------- | --------------------------------------------------------- | ---------------- |
+| Build images                       | `docker compose build`                                    | `just build`     |
+| Start Expo                         | `docker compose up --build app`                           | `just up`        |
+| Stop/remove containers             | `docker compose down`                                     | `just down`      |
+| Follow logs                        | `docker compose logs --follow app`                        | `just logs`      |
+| Tooling shell                      | `docker compose run --rm tools sh`                        | `just shell`     |
+| Lint                               | `docker compose run --rm tools npm run lint`              | `just lint`      |
+| Typecheck                          | `docker compose run --rm tools npm run typecheck`         | `just typecheck` |
+| Tests                              | `docker compose run --rm tools npm test -- --runInBand`   | `just test`      |
+| Coverage                           | `docker compose run --rm tools npm run test:coverage`     | `just coverage`  |
+| Metro health (app running)         | `docker compose exec -T app node /opt/tracker/health.cjs` | `just health`    |
+| Android export smoke (app running) | `docker compose exec -T app node /opt/tracker/smoke.cjs`  | `just smoke`     |
+
+For SDK-compatible package additions, use `docker compose run --rm tools npx expo install <package>` and restart the app afterward. Tooling runs have isolated dependency directories so installs cannot remove the running server's dependencies. Do not run multiple package-editing commands simultaneously. Smoke exports JavaScript into the container's temporary directory; it does not build an APK.
+
+### Without Docker
+
 Use Node.js 22.22 or newer in the Node 22 LTS line and npm. Install Expo Go on your Android phone.
 
 ```sh
@@ -55,13 +95,15 @@ Use `npm run format` to format project files. Formatting excludes the original `
 
 GitHub Actions runs independent Quality and Tests jobs on every branch push, pull requests targeting `main`, and manual runs. Quality checks lint, TypeScript, and formatting. Tests run Jest with the Expo preset and report line, statement, function, and branch coverage in the Actions summary. Coverage is informational; failing tests still fail CI.
 
+An independent Container smoke job builds the Docker image, waits for Metro readiness, and exports Android JavaScript. It prints diagnostics on failure and cleans up its job-specific containers and volumes.
+
 Download the coverage artifact from an Actions run, extract it, and open `index.html` for file-level results. Reports are retained for 14 days. Coverage includes untested application files, excluding route/layout files, declarations, and tests. Native SQLite persistence and navigation still require device testing.
 
 Use `npm test` for one test run, `npm run test:watch` while developing, or `npm run test:coverage` for the same coverage run used in CI. Tests live in `__tests__/`, outside Expo Router's route directory. No external coverage account or secrets are required.
 
 ## Later work
 
-The visual design, feature implementation, and Docker setup will be planned separately. Add state management, form, chart, and notification packages when their features need them.
+The visual design and feature implementation will be planned separately. Add state management, form, chart, and notification packages when their features need them.
 
 Start with Expo Go. When validating custom notification sounds and Android native configuration, add `expo-dev-client` with `npx expo install expo-dev-client` and create a development build. A local Android build requires Android Studio and an SDK-compatible JDK; run `npx expo run:android --device` once configured. Native folders are generated by Expo, not maintained by hand.
 

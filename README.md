@@ -94,7 +94,6 @@ Use `npm run format` to format project files. Formatting excludes the original `
 ## Continuous integration
 
 GitHub Actions runs independent Quality and Tests jobs on every branch push, pull requests targeting `main`, and manual runs. Quality checks lint, TypeScript, and formatting. Tests run Jest with the Expo preset and report line, statement, function, and branch coverage in the Actions summary. Coverage is informational; failing tests still fail CI.
-
 An independent Container smoke job builds the Docker image, verifies lint/types/tests using the isolated tooling service, waits for Metro readiness, and exports Android JavaScript. It prints diagnostics on failure and cleans up its job-specific containers and volumes.
 
 Download the coverage artifact from an Actions run, extract it, and open `index.html` for file-level results. Reports are retained for 14 days. Coverage includes untested application files, excluding route/layout files, declarations, and tests. Native SQLite persistence and navigation still require device testing.

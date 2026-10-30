@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Tracker Containerization'
+  short_description: 'Maintain Tracker Docker development and container CI'
+  default_prompt: "Use $tracker-containerization to maintain Tracker's Docker development environment and container checks."

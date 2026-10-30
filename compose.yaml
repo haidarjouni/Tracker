@@ -1,0 +1,38 @@
+services:
+  app:
+    build: .
+    init: true
+    ports:
+      - '8081:8081'
+    stdin_open: true
+    tty: true
+    environment:
+      TRACKER_HOST: ${TRACKER_HOST:-}
+      TRACKER_POLLING: ${TRACKER_POLLING:-0}
+    volumes:
+      - .:/app
+      - app_dependencies:/app/node_modules
+      - app_expo:/app/.expo
+      - npm_cache:/root/.npm
+    healthcheck:
+      test: ['CMD', 'node', '/opt/tracker/health.cjs']
+      interval: 5s
+      timeout: 5s
+      start_period: 180s
+      retries: 12
+
+  tools:
+    build: .
+    init: true
+    profiles: [tools]
+    command: [sh]
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.expo
+      - npm_cache:/root/.npm
+
+volumes:
+  app_dependencies:
+  app_expo:
+  npm_cache:

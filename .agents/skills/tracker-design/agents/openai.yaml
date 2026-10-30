@@ -1,0 +1,6 @@
+interface:
+  display_name: 'Tracker Design'
+  short_description: 'Implement Tracker screens with the StarChart design'
+  default_prompt: 'Use $tracker-design to implement this screen with Tracker design tokens and NativeWind.'
+policy:
+  allow_implicit_invocation: true

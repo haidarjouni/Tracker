@@ -1,0 +1,24 @@
+import { ActivityIndicator, Button, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+export function AppStartup({ onRetry }: { onRetry?: () => void }) {
+  return (
+    <SafeAreaView style={{ flex: 1 }}>
+      <View className="flex-1 items-center justify-center gap-4 bg-background px-6">
+        {onRetry ? (
+          <>
+            <Text className="text-center text-base text-foreground">
+              Tracker couldn&apos;t open your local data.
+            </Text>
+            <Button title="Try again" onPress={onRetry} />
+          </>
+        ) : (
+          <>
+            <ActivityIndicator accessibilityLabel="Loading Tracker" />
+            <Text className="text-base text-muted">Preparing Tracker...</Text>
+          </>
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}

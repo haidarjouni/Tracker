@@ -2,8 +2,24 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 type Migration = (database: SQLiteDatabase) => Promise<void>;
 
-// Append migrations here when features introduce their first tables.
-const migrations: Migration[] = [];
+// Append migrations; never change a released migration.
+const migrations: Migration[] = [
+  async (database) => {
+    await database.execAsync(`
+      CREATE TABLE body_records (
+        date TEXT PRIMARY KEY NOT NULL,
+        weight_kg REAL CHECK (weight_kg IS NULL OR weight_kg > 0),
+        waist_cm REAL CHECK (waist_cm IS NULL OR waist_cm > 0),
+        steps INTEGER CHECK (steps IS NULL OR (typeof(steps) = 'integer' AND steps >= 0)),
+        CHECK (weight_kg IS NOT NULL OR waist_cm IS NOT NULL OR steps IS NOT NULL)
+      );
+      CREATE TABLE body_preferences (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        unit_system TEXT NOT NULL CHECK (unit_system IN ('metric', 'imperial'))
+      );
+    `);
+  },
+];
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   const result = await database.getFirstAsync<{ user_version: number }>(

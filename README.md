@@ -1,6 +1,16 @@
 # Tracker
 
-Personal, offline fitness tracker for Android. This repository currently contains only the app skeleton; the intended features are described in [goal.md](goal.md).
+Personal, offline fitness tracker for Android. Body tracking is implemented; the remaining planned features are described in [goal.md](goal.md).
+
+## Body tracking
+
+The Body tab opens on today with optional weight, waist, and manually entered daily steps. Save any combination, then return later to complete or correct that date. Use the date picker or previous/next controls to backfill past days; future dates are unavailable. Step entries below 100 mean thousands: `2` saves 2,000 and `20` saves 20,000. Entries of 100 or more are exact steps (`800` displays as 0.8k; `1000` as 1k); decimals and an explicit `k` suffix are also supported. A preview shows the exact total before saving.
+
+Choose Metric (kg/cm) or Imperial (lb/in). The preference is remembered locally, and switching units converts the display without rewriting saved measurements. Weight and waist support two decimal places, including a comma decimal separator. Steps accept whole numbers, including zero; a blank field means no measurement.
+
+Daily history includes empty days between your earliest saved record and today, loading older dates in batches. Tap a day to edit it. Clear a saved field and press Save to remove that value; removing the entire day requires confirmation. Unsaved edits prompt Save, Discard, or Keep editing before changing dates, units, tabs, or navigating back. Drafts remain in memory when backgrounded but do not survive a forced app closure.
+
+All records and preferences live in the phone's SQLite database. Charts, automatic step counting, cloud sync, and workout features are not included yet.
 
 ## Run on your phone
 
@@ -53,11 +63,11 @@ npm start
 
 Scan the terminal's QR code using Expo Go. Your phone and computer should be on the same network. Run `npm run android` to open a running Android emulator instead.
 
-The current app targets Expo SDK 57. Expo Go must support the same SDK; see [Expo Go downloads](https://expo.dev/go) if your installed version differs.
+The current app targets Expo SDK 58. Expo Go must support the same SDK; see [Expo Go downloads](https://expo.dev/go) if your installed version differs. After an SDK or dependency update, stop and rerun `just up` (or `docker compose up --build app`) so the container installs the updated lockfile.
 
 ## Stack
 
-- Expo SDK 57, React Native, and strict TypeScript.
+- Expo SDK 58, React Native, and strict TypeScript.
 - Expo Router: a root stack and four bottom tabs (Home, Body, Workouts, Exercises).
 - NativeWind 4 and Tailwind CSS 3 for `className` styling.
 - `expo-sqlite` for a local `tracker.db`, initialized before the tabs render. No backend or account is required.
@@ -71,13 +81,13 @@ The current app targets Expo SDK 57. Expo Go must support the same SDK; see [Exp
 | `src/components/ui/` | Shared UI primitives and placeholder/startup screens                                   |
 | `src/db/`            | SQLite startup and ordered migrations                                                  |
 | `src/services/`      | Future device integrations, including rest notifications                               |
-| `src/theme/`         | Neutral shared tokens for Tailwind and navigation                                      |
+| `src/theme/`         | Shared light/dark theme tokens, appearance preference, and navigation colors           |
 | `src/lib/`           | Future shared utilities                                                                |
 | `assets/`            | Local app assets; the starter icons are temporary                                      |
 
 `@/` resolves to `src/`. Route files export their feature screens; screens will access SQLite through feature repository functions rather than embedding SQL in UI components.
 
-Append migrations to `src/db/migrations/index.ts` when introducing tables. Migrations run transactionally and track their version through SQLite's `user_version`. There are no fitness tables or sample records yet. Feature code can access the connection using `useSQLiteContext()` from `expo-sqlite`.
+Append migrations to `src/db/migrations/index.ts` when introducing tables. Migrations run transactionally and track their version through SQLite's `user_version`. The first migration creates body records and unit preferences; no sample records are inserted. Feature code accesses the connection using `useSQLiteContext()` from `expo-sqlite`.
 
 ## Checks
 
@@ -94,6 +104,7 @@ Use `npm run format` to format project files. Formatting excludes the original `
 ## Continuous integration
 
 GitHub Actions runs independent Quality and Tests jobs on every branch push, pull requests targeting `main`, and manual runs. Quality checks lint, TypeScript, and formatting. Tests run Jest with the Expo preset and report line, statement, function, and branch coverage in the Actions summary. Coverage is informational; failing tests still fail CI.
+
 An independent Container smoke job builds the Docker image, verifies lint/types/tests using the isolated tooling service, waits for Metro readiness, and exports Android JavaScript. It prints diagnostics on failure and cleans up its job-specific containers and volumes.
 
 Download the coverage artifact from an Actions run, extract it, and open `index.html` for file-level results. Reports are retained for 14 days. Coverage includes untested application files, excluding route/layout files, declarations, and tests. Native SQLite persistence and navigation still require device testing.
@@ -102,7 +113,7 @@ Use `npm test` for one test run, `npm run test:watch` while developing, or `npm 
 
 ## Later work
 
-The visual design and feature implementation will be planned separately. Add state management, form, chart, and notification packages when their features need them.
+Body tracking defaults to a white/light theme with a Light/Dark toggle in its header. The choice is saved locally and also updates navigation, date pickers, and native controls. Both modes use compact controls, teal/cyan accents, and bundled offline Inter and JetBrains Mono fonts. Home charts, workouts, routines, and exercises remain to be implemented. Add chart and notification packages when those features need them.
 
 Start with Expo Go. When validating custom notification sounds and Android native configuration, add `expo-dev-client` with `npx expo install expo-dev-client` and create a development build. A local Android build requires Android Studio and an SDK-compatible JDK; run `npx expo run:android --device` once configured. Native folders are generated by Expo, not maintained by hand.
 

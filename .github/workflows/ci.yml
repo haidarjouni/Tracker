@@ -39,6 +39,7 @@ jobs:
       - name: Clean up job containers and volumes
         if: always()
         run: docker compose down --volumes --remove-orphans
+
   quality:
     name: Quality
     runs-on: ubuntu-latest

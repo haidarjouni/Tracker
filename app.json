@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "tracker",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.haidar.tracker",
       "adaptiveIcon": {
@@ -22,7 +22,8 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#F7F8FA",
+          "dark": { "backgroundColor": "#121212" }
         }
       ]
     ],

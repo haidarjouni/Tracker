@@ -1,21 +1,31 @@
-import { ActivityIndicator, Button, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useAppTheme } from '@/theme/AppThemeProvider';
+
+import { ActionButton } from './ActionButton';
+
 export function AppStartup({ onRetry }: { onRetry?: () => void }) {
+  const { colors } = useAppTheme();
   return (
-    <SafeAreaView style={{ flex: 1 }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <View className="flex-1 items-center justify-center gap-4 bg-background px-6">
         {onRetry ? (
           <>
-            <Text className="text-center text-base text-foreground">
+            <Text className="text-center font-body text-body text-foreground">
               Tracker couldn&apos;t open your local data.
             </Text>
-            <Button title="Try again" onPress={onRetry} />
+            <ActionButton title="Try again" onPress={onRetry} />
           </>
         ) : (
           <>
-            <ActivityIndicator accessibilityLabel="Loading Tracker" />
-            <Text className="text-base text-muted">Preparing Tracker...</Text>
+            <ActivityIndicator
+              color={colors.accent}
+              accessibilityLabel="Loading Tracker"
+            />
+            <Text className="font-body text-body text-muted">
+              Preparing Tracker...
+            </Text>
           </>
         )}
       </View>

@@ -9,7 +9,7 @@ function createDatabase(version: number | null = 0) {
     getFirstAsync: jest
       .fn()
       .mockResolvedValue(version === null ? null : { user_version: version }),
-    withTransactionAsync: jest.fn(),
+    withTransactionAsync: jest.fn(async (task: () => Promise<void>) => task()),
   };
   return {
     methods,
@@ -32,17 +32,41 @@ describe('database startup', () => {
     );
   });
 
-  it.each([0, null])('accepts a fresh/current schema (%s)', async (version) => {
+  it.each([0, null])('migrates a fresh schema (%s)', async (version) => {
     const { database, methods } = createDatabase(version);
 
     await expect(migrateDatabase(database)).resolves.toBeUndefined();
 
+    expect(methods.withTransactionAsync).toHaveBeenCalledTimes(1);
+    expect(methods.execAsync).toHaveBeenCalledWith(
+      expect.stringContaining('CREATE TABLE body_records'),
+    );
+    expect(methods.execAsync).toHaveBeenLastCalledWith(
+      'PRAGMA user_version = 1;',
+    );
+  });
+
+  it('does not rerun the current schema', async () => {
+    const { database, methods } = createDatabase(1);
+    await migrateDatabase(database);
     expect(methods.withTransactionAsync).not.toHaveBeenCalled();
-    expect(methods.execAsync).not.toHaveBeenCalled();
+  });
+
+  it('does not advance the version after a failed migration and can retry', async () => {
+    const { database, methods } = createDatabase(0);
+    methods.execAsync.mockRejectedValueOnce(new Error('Disk full'));
+    await expect(migrateDatabase(database)).rejects.toThrow('Disk full');
+    expect(methods.execAsync).not.toHaveBeenCalledWith(
+      'PRAGMA user_version = 1;',
+    );
+    await expect(migrateDatabase(database)).resolves.toBeUndefined();
+    expect(methods.execAsync).toHaveBeenLastCalledWith(
+      'PRAGMA user_version = 1;',
+    );
   });
 
   it('rejects a newer schema without changing it', async () => {
-    const { database, methods } = createDatabase(1);
+    const { database, methods } = createDatabase(2);
 
     await expect(migrateDatabase(database)).rejects.toThrow(
       'This database requires a newer version of Tracker.',

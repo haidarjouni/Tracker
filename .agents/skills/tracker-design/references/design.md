@@ -1,318 +1,138 @@
 # Tracker design system
 
-## Purpose and implementation status
+## Purpose and scope
 
-Adapted from the user-supplied **StarChart Design System**. Keep its deep-space backgrounds, nebula purple, star yellow, rounded forms, fonts, and celebratory highlights. Tracker is a personal offline fitness app: examples refer to routines, workout sessions, completed sets, body measurements, and personal records. The theme does not introduce rewards, chores, child-oriented copy, or new app behavior.
+Adapted from the user-supplied **WattVision** design document. Retain its calm, technical character: charcoal backgrounds, cyan data and actions, restrained red/green states, rounded cards, Inter typography, and monospaced measurements. Tracker is a personal offline fitness app; examples use body measurements, routines, workouts, completed sets, and personal records.
 
-This reference is self-contained. The original Downloads file is not required.
+This reference is self-contained; the original Downloads file is not needed. It defines future UI work. Updating this skill does not change existing screens, theme tokens, dependencies, or fonts.
 
-At authoring, the project uses Expo SDK 57, NativeWind 4.2.7, and Tailwind CSS 3.4.17. `src/theme/tokens.json` currently registers only `background: #ffffff`, `foreground: #111827`, and `muted: #6b7280`; Tailwind imports its `colors`. Custom fonts and the proposed tokens below are **not installed** by this skill. Reinspect the app before future implementation.
+Contents: [palette](#palette), [typography](#typography), [spacing and layout](#spacing-and-layout), [component guidance](#component-guidance), [implementation and migration](#implementation-and-migration), [verification](#verification).
 
-Contents: [colors](#colors), [typography](#typography), [spacing-and-radius](#spacing-and-radius), [glows](#glows), [proposed-tailwind-setup](#proposed-tailwind-setup), [component-recipes](#component-recipes), [mobile-behavior-and-verification](#mobile-behavior-and-verification).
+## Palette
 
-## Colors
+Use these semantic colors as the target contract. Additional surfaces and control outlines fill gaps in the source while preserving its palette.
 
-Store shared colors in the existing JSON token source when implementation requires them. Names below define the proposed contract, including compatibility aliases for current classes.
+| Token / class suffix                             | Value     | Role                                                |
+| ------------------------------------------------ | --------- | --------------------------------------------------- |
+| `background`, `surface`                          | `#121212` | App background                                      |
+| `surface-raised`                                 | `#1E1E1E` | Cards                                               |
+| `surface-sunken`                                 | `#121212` | Inputs within cards                                 |
+| `surface-overlay`                                | `#252525` | Sheets, menus, pressed rows                         |
+| `accent`                                         | `#00E5FF` | Primary actions, selected states, main chart series |
+| `success`                                        | `#32D74B` | Successful save or completed workout                |
+| `error`                                          | `#FF453A` | Invalid input, failures, destructive actions        |
+| `foreground`, `content-primary`                  | `#FFFFFF` | Main text                                           |
+| `muted`, `content-secondary`, `content-tertiary` | `#98989D` | Labels, supporting text, metadata                   |
+| `border-default`                                 | `#2C2C2E` | Decorative card borders, dividers, chart grid       |
+| `border-control`                                 | `#707075` | Essential control outlines                          |
+| `alert-surface`                                  | `#3A1C1C` | Error panel background                              |
+| `chart-area`                                     | `#30D158` | Optional secondary area-chart tint                  |
 
-| Token / class suffix            | Value     | Role                                               |
-| ------------------------------- | --------- | -------------------------------------------------- |
-| `background`, `surface`         | `#1E1B4B` | Deep Space, app background and headers             |
-| `surface-raised`                | `#2E2A6E` | Cards                                              |
-| `surface-sunken`                | `#141136` | Inputs                                             |
-| `surface-overlay`               | `#3D3890` | Tooltips and floating surfaces                     |
-| `nebula`                        | `#A78BFA` | Interactive accents and selection                  |
-| `star`                          | `#FDE047` | Primary actions and accomplishments                |
-| `success`                       | `#4ADE80` | Completed sets and successful saves                |
-| `warning`                       | `#FBBF24` | Reminders or attention needed                      |
-| `error`                         | `#F87171` | Validation feedback and destructive controls       |
-| `info`                          | `#60A5FA` | Guidance                                           |
-| `locked`                        | `#8B82C3` | Unavailable state accent, only where applicable    |
-| `foreground`, `content-primary` | `#F5F3FF` | Main text; added default                           |
-| `content-secondary`             | `#DDD6FE` | Labels and supporting text; added default          |
-| `muted`, `content-tertiary`     | `#C4B5FD` | Helper text and inactive navigation; added default |
-| `border-default`                | `#8B82C3` | Dividers and control outlines; added default       |
+Cyan is the dominant accent. Use green and red only for meaningful states with a text label or icon; do not label an increase in body weight or a decrease in waist size as good or bad without feature context. Keep backgrounds dark and neutral. Use icons that identify Tracker actions, such as a dumbbell, ruler, or history symbol, with visible labels where meaning is unclear.
 
-The source left content colors and the default border undefined. These added defaults fill those gaps. Use dark surfaces throughout; white can appear in content, not as a page background.
+### Contrast and state
 
-### Contrast corrections
-
-Require at least 4.5:1 for enabled text, including helper text. Default primary/secondary/tertiary text meets this on all four opaque surfaces above; the lowest ratio is tertiary on overlay, approximately 5.25:1. Recheck composed colors, transparency, and interaction states.
-
-- Primary labels: Deep Space on star yellow, approximately 12.13:1.
-- Selected filter labels: Deep Space on nebula, approximately 5.87:1. Replace the source's white label, which is approximately 2.72:1.
-- Destructive labels: Deep Space on error red, approximately 5.78:1. Replace the source's white label, which is approximately 2.77:1.
-- Nebula and red text narrowly meet 4.5:1 on raised surfaces and fail on overlays. Use primary/secondary text for overlay content and for tinted status fills; retain the accent as a border, dot, or icon with a text label.
-- Use secondary text for locked labels: the original locked accent fails 4.5:1 on raised cards. Keep the locked color as decoration.
-- Default borders exceed 3:1 against background, raised, and sunken surfaces. On overlays use nebula or a stronger outline for essential control boundaries. Do not convey state through color alone.
-
-Reserve red-filled destructive actions for deletion or similarly irreversible operations. Red error text may still identify invalid input; it does not imply a destructive action.
+- Require at least 4.5:1 for ordinary enabled text. Secondary text meets this on the opaque neutral surfaces above, including overlays (approximately 5.34:1).
+- Cyan-filled actions and selected chips use `#121212` labels and icons, not white. Dark labels on cyan provide approximately 12.18:1 contrast. Use dark labels on filled red or green controls too.
+- The source's `#2C2C2E` border is decorative. It must not be the only way to locate an input, selection control, or focus state. Essential boundaries use `border-control`, which exceeds 3:1 against the listed neutral surfaces; focus uses a visible cyan outline.
+- Source red text on `alert-surface` narrowly clears 4.5:1 (approximately 4.52:1). Prefer white explanatory text with a red label, icon, or edge. Recheck any opacity or tint rather than assuming the opaque ratios still apply.
+- Disabled controls expose their disabled state and remain identifiable. Avoid blanket opacity reductions that make necessary labels unreadable. Selection, success, and errors must remain understandable without color.
 
 ## Typography
 
-Preserve the original families and roles. Values are design sizes in CSS pixels, interpreted as logical layout units on native. Keep system text scaling enabled and let controls grow vertically.
+Use **Inter** for headings, body, labels, and editable fields. Use **JetBrains Mono** as the default numeric family for prominent measurements, timers, and aligned history values. Fira Code was an alternative in the source; use it only if a future task explicitly chooses it.
 
-| Role  | Family / weight | Size | Line height | Class pair after setup          |
-| ----- | --------------- | ---- | ----------- | ------------------------------- |
-| h1    | Fredoka 700     | 36   | 43.2 (1.2)  | `font-heading-bold text-h1`     |
-| h2    | Fredoka 700     | 28   | 35 (1.25)   | `font-heading-bold text-h2`     |
-| h3    | Fredoka 600     | 22   | 28.6 (1.3)  | `font-heading-semibold text-h3` |
-| h4    | Fredoka 600     | 18   | 24.3 (1.35) | `font-heading-semibold text-h4` |
-| body  | DM Sans 400     | 16   | 24 (1.5)    | `font-body text-body`           |
-| small | DM Sans 400     | 14   | 21 (1.5)    | `font-body text-small`          |
-| tiny  | DM Sans 500     | 12   | 16.8 (1.4)  | `font-body-medium text-tiny`    |
-| mono  | Space Mono 400  | 14   | 22.4 (1.6)  | `font-mono text-mono`           |
+Sizes below are CSS px for web and logical layout units for native, with system text scaling enabled. Use minimum heights and allow wrapping instead of clipping enlarged text.
 
-Use 16 for body copy, at least 14 for explanatory text, and 12 only for short metadata or status labels. Labels use DM Sans 600 at 14; helpers use DM Sans 400 at 12. Space Mono suits timers and aligned numeric values with explicit units such as kg, reps, and cm. Do not turn fitness copy into astronomical jargon.
+| Role                             | Family / weight                    | Size  | Line height |
+| -------------------------------- | ---------------------------------- | ----- | ----------- |
+| Screen heading                   | Inter 600                          | 24    | 30          |
+| Section heading                  | Inter 600                          | 20    | 26          |
+| Prominent measurement            | JetBrains Mono 700                 | 24–28 | 32–36       |
+| Body and action label            | Inter 400 / 600                    | 14–16 | 20–24       |
+| Editable input                   | Inter 400                          | 16    | 24          |
+| Supporting label / history value | Inter 400–500 / JetBrains Mono 400 | 14    | 20          |
+| Brief metadata                   | Inter 400–500                      | 12    | 16          |
 
-### Font prerequisite
+Default to 14 for compact body copy and 16 for longer reading or primary actions. Reserve 12 for brief metadata, not instructions or editable text. Keep units visible: `78.4 kg`, `84 cm`, `3 × 10 reps`, or `42:15`. A measurement can use a smaller adjacent unit if both remain readable and announced together.
 
-NativeWind's font utilities select fonts; they do not load them. Before using the proposed families, bundle licensed font files for offline operation and load or embed the required weights using the installed Expo version's supported font workflow. Verify actual family names on Android and iOS. The example aliases below assume a runtime font map with exactly those keys; an embedding workflow must map to its actual native family names instead.
+The desktop source uses 32px KPIs. Tracker's phone default is 24–28; avoid large hero numbers and oversized headers. Use typography and alignment to clarify information, with one prominent value per card when useful.
 
-Use real weight files or verified variable-font support; do not assume `font-semibold` synthesizes the correct custom font. Do not ship font arrays as native fallback chains. This skill adds no font assets or dependencies.
+## Spacing and layout
 
-## Spacing and radius
+Use a compact rhythm of 4, 8, 12, 16, 24, and 32 logical units. Default card padding is **12–16**, related-element gaps **8–12**, and screen horizontal padding **16**. Use 20–24 between distinct sections when needed; large empty bands are not a default.
 
-The original scale describes an 8-unit rhythm with a 4-unit half step. Its `sp-3` means 16, unlike Tailwind's `3`. Keep Tailwind's standard spacing keys intact; extend with named `sp-*` keys.
+Cards retain the source's **16** corner radius with a subtle 1-unit decorative border. Use **12** for controls and **9999** for compact pill chips; actions can use a 12-unit radius. Keep effects minimal: flat surfaces, clear outlines, and no decorative halos or animated data-card effects.
 
-| Source token | Exact value | Example after setup |
-| ------------ | ----------- | ------------------- |
-| sp-1         | 4           | `gap-sp-1`          |
-| sp-2         | 8           | `gap-sp-2`          |
-| sp-3         | 16          | `px-sp-3`           |
-| sp-4         | 24          | `p-sp-4`            |
-| sp-5         | 32          | `gap-sp-5`          |
-| sp-6         | 48          | `py-sp-6`           |
-| sp-7         | 64          | `mt-sp-7`           |
-| sp-8         | 96          | `pb-sp-8`           |
+The source's 12-column desktop dashboard becomes:
 
-The current NativeWind Metro setup leaves `inlineRem` at its default 14, while browser rem sizing can differ. A standard `p-6` therefore must not be described as exactly 24 on native. Use the explicit px-valued tokens below or static arbitrary values such as `px-[16px]`. Do not change global rem behavior merely to style one screen.
+- A single-column scrollable phone screen with a short title, the main measurement or action, and relevant history.
+- One or two measurement cards per row only when labels, units, and scaled text fit comfortably; stack them on narrow phones.
+- A full-width trend chart with supporting feedback inline below it. Do not reserve a narrow side panel for alerts.
+- Additional columns on tablets or web only when they improve reading order. Do not require horizontal scrolling to read ordinary forms or history.
 
-| Radius | Value             | Use / class after setup                                               |
-| ------ | ----------------- | --------------------------------------------------------------------- |
-| sm     | 8                 | Badges and tooltips: `rounded-badge`                                  |
-| md     | 12                | Inputs: `rounded-control`                                             |
-| lg     | 16                | Cards and modals: `rounded-card`                                      |
-| pill   | 9999              | Buttons and pills: `rounded-pill`                                     |
-| circle | 50% visual intent | Equal width/height with `rounded-pill` for avatars and radio controls |
+Keep content flexible across safe areas and keyboard changes. Use at least **44 × 44** logical units for every interactive target, including icons and small visual chips. Compact refers to information density, not smaller touch areas. Use minimum heights, generous enough internal padding, and wrapping so controls can grow with system font scaling.
 
-Checkboxes use the source's separate 6-unit radius. Avoid percentage border radii as a cross-platform assumption.
+## Component guidance
 
-## Glows
+### Measurement and workout cards
 
-Keep glow color families separate on each element. These values retain the source's visual intent; native shadows are approximations and require device inspection.
+Use a raised charcoal surface, 16 radius, 12–16 padding, and a decorative border. Show a short label, the value with unit, and only useful supporting context such as the date. A workout card can show routine name, duration, and completed sets without forcing every value into a tiny cell.
 
-| Glow      | Radius | Color     | Opacity | Typical use                       |
-| --------- | ------ | --------- | ------- | --------------------------------- |
-| nebula-sm | 8      | `#A78BFA` | 0.30    | Focus or interaction              |
-| nebula-md | 16     | `#A78BFA` | 0.40    | Focused card                      |
-| nebula-lg | 32     | `#A78BFA` | 0.50    | Modal or hero                     |
-| star-sm   | 8      | `#FDE047` | 0.35    | Primary action or idle badge      |
-| star-md   | 16     | `#FDE047` | 0.50    | Achievement card                  |
-| star-lg   | 32     | `#FDE047` | 0.60    | Brief personal-record celebration |
+Keep the primary measurement cyan where emphasis helps; routine content stays white or secondary gray. A personal record may receive a concise label or icon rather than an elaborate celebration.
 
-Web can use named single-layer Tailwind shadows. NativeWind 4 translates named shadows to native shadow properties, including Android elevation; exact colored glow appearance is not guaranteed. Test named `shadow-glow-*` utilities on devices before relying on them. On iOS use a supported native shadow style when necessary. On Android prefer a colored border and subtle tinted surface when a halo cannot render consistently; do not add a library just for blur parity. Use a non-clipping outer wrapper if the inner card clips its children.
+### Actions and selection
 
-Apply glows sparingly. Do not animate shadows across every list row. Keep achievements brief and disable nonessential pulsing, scaling, and bursts when reduced motion is enabled. A static accent border must still communicate the state without motion or glow.
+- Primary: cyan fill, dark Inter 600 label, 12 radius, minimum 44 height, and about 12–16 horizontal / 10 vertical padding.
+- Secondary: neutral surface, white label, and a visible control outline. Use cyan for selected or focused state.
+- Destructive: a clearly labeled red action for deletion; filled variants use dark text. Use error feedback for validation without making an ordinary save action destructive.
+- Filters: compact pills with a minimum 44 target. Selected pills can use cyan fill and dark text; expose selected state.
+- Pressed feedback: a subtle neutral surface change or tested color adjustment. Keep focus visible and do not depend on web hover for mobile operation.
 
-## Proposed Tailwind setup
+Favor labels such as "Save", "Add measurement", and "Start workout". One clear primary action per task is usually enough.
 
-**Documentation only.** Merge these foundations when a UI task needs them; do not replace unrelated existing configuration. Colors belong in `src/theme/tokens.json`, with this proposed shape:
+### Forms
 
-```json
-{
-  "colors": {
-    "background": "#1E1B4B",
-    "foreground": "#F5F3FF",
-    "muted": "#C4B5FD",
-    "surface": {
-      "DEFAULT": "#1E1B4B",
-      "raised": "#2E2A6E",
-      "sunken": "#141136",
-      "overlay": "#3D3890"
-    },
-    "content": {
-      "primary": "#F5F3FF",
-      "secondary": "#DDD6FE",
-      "tertiary": "#C4B5FD"
-    },
-    "border": { "default": "#8B82C3" },
-    "nebula": "#A78BFA",
-    "star": "#FDE047",
-    "success": "#4ADE80",
-    "warning": "#FBBF24",
-    "error": "#F87171",
-    "info": "#60A5FA",
-    "locked": "#8B82C3"
-  }
-}
-```
+Use persistent labels, 16-unit editable text, 12 radius, minimum 44 height, and `border-control` for the resting input boundary. Use cyan on focus and red plus a concise explanation for invalid values. Keep units next to the field, avoid placeholders as the only label, and provide an appropriate keyboard without changing validation rules.
 
-Tailwind 3 configuration example, preserving the project's existing preset and content glob:
+Helpers appear only when they resolve ambiguity. Keep values, validation, and the main action visible or reachable with the keyboard open. Preserve existing behavior for dates, decimals, draft edits, and saving.
 
-```js
-const { colors } = require('./src/theme/tokens.json');
+### History and lists
 
-module.exports = {
-  content: ['./src/**/*.{ts,tsx}'],
-  presets: [require('nativewind/preset')],
-  theme: {
-    extend: {
-      colors,
-      spacing: {
-        'sp-1': '4px',
-        'sp-2': '8px',
-        'sp-3': '16px',
-        'sp-4': '24px',
-        'sp-5': '32px',
-        'sp-6': '48px',
-        'sp-7': '64px',
-        'sp-8': '96px',
-      },
-      borderRadius: {
-        badge: '8px',
-        control: '12px',
-        card: '16px',
-        checkbox: '6px',
-        pill: '9999px',
-      },
-      fontFamily: {
-        'heading-bold': ['Fredoka_700Bold'],
-        'heading-semibold': ['Fredoka_600SemiBold'],
-        body: ['DMSans_400Regular'],
-        'body-medium': ['DMSans_500Medium'],
-        'body-semibold': ['DMSans_600SemiBold'],
-        mono: ['SpaceMono_400Regular'],
-      },
-      fontSize: {
-        h1: ['36px', { lineHeight: '43.2px' }],
-        h2: ['28px', { lineHeight: '35px' }],
-        h3: ['22px', { lineHeight: '28.6px' }],
-        h4: ['18px', { lineHeight: '24.3px' }],
-        body: ['16px', { lineHeight: '24px' }],
-        small: ['14px', { lineHeight: '21px' }],
-        tiny: ['12px', { lineHeight: '16.8px' }],
-        mono: ['14px', { lineHeight: '22.4px' }],
-      },
-      boxShadow: {
-        'glow-nebula-sm': '0 0 8px rgba(167, 139, 250, 0.30)',
-        'glow-nebula-md': '0 0 16px rgba(167, 139, 250, 0.40)',
-        'glow-nebula-lg': '0 0 32px rgba(167, 139, 250, 0.50)',
-        'glow-star-sm': '0 0 8px rgba(253, 224, 71, 0.35)',
-        'glow-star-md': '0 0 16px rgba(253, 224, 71, 0.50)',
-        'glow-star-lg': '0 0 32px rgba(253, 224, 71, 0.60)',
-      },
-      // Restrain Android elevation; halo radius is not elevation height.
-      elevation: {
-        'glow-nebula-sm': '2',
-        'glow-nebula-md': '4',
-        'glow-nebula-lg': '6',
-        'glow-star-sm': '2',
-        'glow-star-md': '4',
-        'glow-star-lg': '6',
-      },
-    },
-  },
-  plugins: [],
-};
-```
+Translate desktop tables to compact rows: date or workout at the leading edge, measurement and unit aligned at the trailing edge, and optional secondary context below. Use monospaced values, 8–12 vertical spacing, and subtle dividers. Interactive rows retain a minimum 44 height and can grow for large text.
 
-Continue using `className` on React Native components and the existing `@tailwind` CSS directives. Do not introduce Tailwind 4 `@theme` syntax or NativeWind 5 setup into this stack. Keep full class alternatives in source; avoid constructions such as `bg-${color}`. Use the shared color tokens for navigator options or native props that need values rather than class strings.
+Stack secondary details when a row gets crowded. Essential actions stay discoverable without hover. Use the existing list infrastructure appropriate to data size and avoid rendering long histories all at once.
 
-## Component recipes
+### Charts and feedback
 
-These recipes require the proposed tokens and loaded font aliases. Text color and font classes go on `Text`, not its wrapping `View` or `Pressable`; native text styling does not inherit like browser CSS. Reuse shared primitives where present.
+Use cyan for the main series, thin `#2C2C2E` grid lines, muted axis labels, and explicit units. An optional green area tint follows the source; use it only if it clarifies the data. Plot actual Tracker values faithfully without smoothing away meaningful changes. Keep labels legible, avoid thick borders, and pair the chart with a readable latest value or summary.
 
-### Buttons
+Errors may use the source's dark-red panel and 4-unit red leading edge with white explanation text. Use a short message and a clear recovery action such as "Try again". Empty and loading states should be brief and useful. Essential feedback belongs inline or in an accessible existing sheet, not in hover-only tooltips.
 
-All variants are pill-shaped. Source sizes are small 14 text / 32 height / 6-by-16 padding, medium 16 / 40 / 10-by-24, and large 18 / 48 / 14-by-32. These nominal heights conflict with touch targets and text-plus-padding dimensions: retain the text and padding, use **minimum height 44**, and allow the content to grow. Do not enforce fixed heights.
+## Implementation and migration
 
-| Variant     | Container recipe                                                     | Label recipe                                          | Feedback                                                 |
-| ----------- | -------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------- |
-| Primary     | `rounded-pill bg-star px-sp-4 py-[10px] min-h-[44px]`                | `font-body-semibold text-body text-background`        | Pressed: slight opacity change; optional small star glow |
-| Secondary   | `rounded-pill border-2 border-nebula px-sp-4 py-[10px] min-h-[44px]` | `font-body-semibold text-body text-nebula`            | Pressed: nebula at 15%; focus: nebula outline/glow       |
-| Ghost       | `rounded-pill px-sp-4 py-[10px] min-h-[44px]`                        | `font-body-semibold text-body text-content-secondary` | Pressed: nebula at 10%                                   |
-| Destructive | `rounded-pill bg-error px-sp-4 py-[10px] min-h-[44px]`               | `font-body-semibold text-body text-background`        | Pressed: slight opacity change; optional red glow        |
+### Installed state at this update
 
-Use `items-center justify-center` on each button. Secondary and ghost fills are transparent at rest. A destructive focus glow, if used, follows the source's 12 radius / red / 40% opacity; do not use it as the only focus indicator.
+The working tree uses Expo **58** (`~58.0.21`), NativeWind **4.2.7**, and Tailwind CSS **3.4.17**. Reinspect these files before implementation; this snapshot can change.
 
-Disabled controls use actual disabled semantics, 0.4 opacity, no interaction feedback, and no glow. For secondary buttons, use a primary-content label while the purple tint is visible, and on overlay surfaces even at rest; nebula text may fail contrast against those backgrounds. Opacity recipes require contrast inspection against their actual background. Web hover may brighten or tint, but mobile interaction must not depend on hover.
+- `src/theme/tokens.json` currently contains the purple theme: background `#1E1B4B`, raised `#2E2A6E`, sunken `#141136`, overlay `#3D3890`, purple `nebula: #A78BFA`, yellow `star: #FDE047`, success `#4ADE80`, and error `#F87171`. Its content colors are `#F5F3FF`, `#DDD6FE`, and `#C4B5FD`, with border `#8B82C3`.
+- `tailwind.config.js` imports those colors. Its font aliases use Fredoka 600/700 for headings, DM Sans 400/500/600 for body, and Space Mono 400 for numbers. Its `h1` size is 36. These are migration inputs, not the target design.
+- `package.json` includes `@expo-google-fonts/fredoka`, `@expo-google-fonts/dm-sans`, and `@expo-google-fonts/space-mono`. `src/app/_layout.tsx` loads those families. Inter and JetBrains Mono are not yet installed or registered.
+- The root navigation theme uses `colors.nebula`; `src/app/(tabs)/_layout.tsx` uses `colors.star` for the active tab and DM Sans for tab labels. Shared `ActionButton`, `AppStartup`, and body feature UI also consume existing tokens or font classes.
 
-Example primary action after foundation setup:
+### Future UI migration
 
-```tsx
-import { Pressable, Text } from 'react-native';
+When a UI task authorizes applying this contract, update the relevant shared foundations and consumers together:
 
-export function StartWorkoutButton({
-  disabled = false,
-  onPress,
-}: {
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      className={`rounded-pill bg-star px-sp-4 min-h-[44px] items-center justify-center py-[10px] ${disabled ? 'opacity-40' : 'active:opacity-90'}`}
-    >
-      <Text className="font-body-semibold text-body text-background">
-        Start workout
-      </Text>
-    </Pressable>
-  );
-}
-```
+1. Put target colors in `src/theme/tokens.json`; preserve compatible semantic aliases such as `foreground` and `muted`. Replace direct uses of old accent keys with `accent` in the affected UI, navigation, and startup surfaces. Do not leave undefined token references; remove old keys only after checking their consumers.
+2. Bundle licensed Inter 400/500/600 and JetBrains Mono 400/700 fonts for offline use using the installed Expo version's supported workflow. Follow `AGENTS.md` for versioned docs and SDK-compatible package installation. Update the root loader, Tailwind aliases, and any direct family names together, including error/fallback startup paths. Verify actual Android and iOS family names and weight support; a font utility alone does not load a font.
+3. Remap existing `heading-bold` and `heading-semibold` aliases to Inter 600 if retained, body aliases to the appropriate Inter weights, and `mono` to JetBrains Mono 400; add a dedicated numeric bold alias for measurements. Reduce the heading scale and add 24–28 measurement styles. Avoid relying on synthesized custom-font weights.
+4. Keep the NativeWind 4 preset, Tailwind 3 setup, and existing CSS directives. Use complete class alternatives. Put text colors and families on text components rather than assuming wrapper inheritance.
+5. Express exact design sizes in px-valued theme extensions or static arbitrary utilities such as `p-[12px]` and `gap-[8px]`. Existing `sp-3` is 16, not 12; the current named scale has no 12-unit step. NativeWind's installed default `inlineRem` is 14, so ordinary Tailwind spacing keys must not be described as exact native px values. Do not change global rem sizing for an isolated screen.
+6. Check affected consumers before removing old font dependencies or aliases. This skill update itself performs none of that migration.
 
-### Cards
+## Verification
 
-- Default: `rounded-card border border-border-default bg-surface-raised p-sp-4`.
-- Achievement: replace the default border with `border-star`; optionally use `shadow-glow-star-md` after device verification. Use for an actual personal record or completed milestone, not every workout card.
-- A workout summary can show routine name, date, duration, volume, and completed sets. Labels and units stay visible as text. Avoid fitting all metrics into narrow, fixed-width cells.
+For future UI work, verify a narrow phone layout, system font scaling, at least 44-by-44 targets, actual text/control contrast, pressed and focus states, accessible names and states, and keyboard visibility. Check relevant loading, empty, error, and save states. Preserve existing fitness data semantics and respect reduced motion. Test Android first and iOS where available.
 
-### Inputs
-
-Use a sunken surface, 12 radius, 2-unit default border, 10 vertical / 16 horizontal padding, 16-unit DM Sans text, and minimum height 44. Base recipe: `min-h-[44px] rounded-control border-2 border-border-default bg-surface-sunken px-sp-3 py-[10px] font-body text-body text-content-primary`.
-
-Labels: DM Sans 600 at 14, secondary content, 6-unit bottom margin. Helpers: DM Sans 400 at 12 with `mt-sp-1`, tertiary content. Use `TextInput` with a persistent visible label and an accessible name; use the native placeholder color prop when required.
-
-Focused border: nebula with optional small nebula glow. Error: red border, red helper text on sunken/background surfaces, and optional red 8-radius / 30% glow. On low-contrast raised/tinted backgrounds keep error explanation in primary text with a red accent. Disabled: default border and 0.4 opacity, with non-editable semantics. On web, hover may change the border to nebula. Supply a suitable numeric keyboard for measurements while preserving the feature's existing input rules.
-
-### Chips
-
-- Filter: transparent fill, secondary text, default 1-unit border, pill radius, 4 vertical / 14 horizontal padding. Selected: nebula fill and Deep Space label, optional small nebula glow. Expose selected state and ensure an interactive chip's target is at least 44 even if its visual pill is smaller.
-- Status: pill radius, DM Sans 600 at 12, 4 vertical / 12 horizontal padding. Source tints are 20% success for completed, warning for pending, error for missed, and locked for unavailable. Use primary text over those tints and a matching accent dot/border to retain contrast; include the status word. Only show states that exist in the feature.
-
-### Lists and selection controls
-
-- List: transparent surface, 1-unit default dividers, 12 vertical / 16 horizontal row padding, minimum 44 interactive row height. A 32-unit leading icon area is centered. Pressed tint: nebula 8%; selected tint: nebula 15%. Trailing content can be set counts, status labels, or chevrons. Use complete classes such as `bg-nebula/[0.08]` and `bg-nebula/[0.15]` when the named token is registered.
-- Checkbox: 22-square visual, 6 radius, 2-unit default outline; checked fill nebula with a white 2-unit-stroke checkmark. White here is an icon, not text; it is marginal against nebula, so use Deep Space for the checkmark to exceed 3:1. Wrap in a labeled target of at least 44 and expose checked state. Add focus feedback and 0.4 opacity when disabled.
-- Radio: 22-square circle, 2-unit default outline; selected nebula border and 10-unit nebula inner dot. Use a labeled target of at least 44, selected/checked semantics appropriate to the control, focus feedback, and disabled semantics.
-- Keep icon text labels visible when meaning is otherwise unclear. Pure decoration need not receive a redundant label. Do not introduce an icon dependency for a single state indicator.
-
-### Tooltips and overlays
-
-Source tooltip: overlay surface, primary content at 13, 8 radius, 6 vertical / 12 horizontal padding, optional small nebula glow, maximum width 240, and optional matching 6-unit arrow. Source pointer delays are 300ms show / 100ms hide on web. On mobile use an explicit accessible info action when needed; essential guidance belongs inline and must not rely on hover or long press. Verify overlay dismissal, focus, and screen-reader behavior when implementing one.
-
-## Mobile behavior and verification
-
-- Honor safe areas and existing Expo Router structure. Include startup, navigation, and modal surfaces in theme work when the requested change affects them; do not leave unreadable light-shell/dark-content combinations.
-- Keep at least 44-by-44 logical touch areas. Use minimum sizes, wrapping, scrolling, and flexible rows so labels, units, and large text are not clipped.
-- Keep state in the feature's existing model. Visual examples are not new data requirements; target reps and actual reps remain distinct, and historical records retain their existing behavior.
-- Confirm offline fonts, contrast of actual composite colors, focus and pressed feedback, accessible names/states, disabled behavior, and keyboard visibility. Use a visible outline or text for state even when glow or animation is unavailable.
-- Test a narrow phone and larger text, Android first and iOS where available. Inspect empty/loading/error states that the requested feature exposes. Honor reduced-motion preferences using the installed platform APIs after reading their current documentation.
-- Run lint and typecheck. Report runtime or platform checks that were unavailable instead of claiming they passed.
-
-## Implementation sources
-
-These clarify implementation mechanics; the tables above contain the maintained Tracker design contract. Read current matching docs again if installed versions change.
-
-- [Tailwind CSS 3 theme extension](https://v3.tailwindcss.com/docs/theme)
-- [NativeWind font family and loading limitations](https://www.nativewind.dev/docs/tailwind/typography/font-family)
-- [NativeWind shadow compatibility](https://www.nativewind.dev/docs/tailwind/effects/box-shadow)
-- [Expo SDK 57 reference](https://docs.expo.dev/versions/v57.0.0/)
-- [Expo SDK 57 fonts](https://docs.expo.dev/versions/v57.0.0/sdk/font/)
-- [Expo documentation index for other topics](https://docs.expo.dev/llms.txt)
-
-The 14-unit rem default and named-shadow behavior were also checked against the project's installed NativeWind 4 sources. Do not copy older `styled()` examples or migrate to another major version just because a documentation page advertises it.
+Run project lint and typecheck. Report unavailable runtime checks clearly. A documentation-only update needs skill/frontmatter validation, working reference links, Markdown/YAML formatting, and confirmation that the target guidance is consistent throughout.

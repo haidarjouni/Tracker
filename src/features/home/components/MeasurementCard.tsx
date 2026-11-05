@@ -1,0 +1,169 @@
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Text, View } from 'react-native';
+
+import {
+  measurementUnits,
+  type BodyRecord,
+  type UnitSystem,
+} from '@/features/body/types';
+import { useAppTheme } from '@/theme/AppThemeProvider';
+
+import {
+  formatValue,
+  fullDate,
+  measurementPoints,
+  periodChange,
+  weeklyAverage,
+  shortDate,
+} from '../model';
+import type { ChartWindow, Metric } from '../types';
+import { HomeButton } from './HomeButton';
+import { MeasurementChart } from './MeasurementChart';
+
+export function MeasurementCard({
+  metric,
+  records,
+  unit,
+  today,
+  window,
+  loading,
+  error,
+}: {
+  metric: Metric;
+  records: BodyRecord[];
+  unit: UnitSystem;
+  today: string;
+  window: ChartWindow;
+  loading: boolean;
+  error: boolean;
+}) {
+  const { colors } = useAppTheme();
+  const title = metric === 'weight' ? 'Weight' : 'Waist';
+  const suffix = measurementUnits[unit][metric];
+  const points = useMemo(
+    () => measurementPoints(records, metric, unit, window),
+    [records, metric, unit, window],
+  );
+  const [selection, setSelection] = useState<number | null>(null);
+  const selectedIndex = Math.min(
+    selection ?? points.length - 1,
+    points.length - 1,
+  );
+  const point = points[selectedIndex];
+  const change = periodChange(points);
+  const average = useMemo(
+    () => weeklyAverage(records, metric, unit, today),
+    [records, metric, unit, today],
+  );
+  const busy = loading || error;
+
+  return (
+    <View
+      accessibilityLabel={`${title} chart card`}
+      className="rounded-card border border-border-default bg-surface-raised p-compact"
+    >
+      <View className="flex-row flex-wrap items-center justify-between gap-x-sp-2">
+        <Text
+          accessibilityRole="header"
+          className="font-body-semibold text-small text-foreground"
+        >
+          {title}
+        </Text>
+        {!busy && (
+          <Text className="font-body text-tiny text-muted">
+            {change === null
+              ? 'Not enough entries for change'
+              : `${change > 0 ? '+' : change < 0 ? '\u2212' : ''}${formatValue(Math.abs(change))} ${suffix} in period`}
+          </Text>
+        )}
+      </View>
+      {busy ? (
+        <View className="min-h-[184px] items-center justify-center gap-sp-2">
+          {loading && <ActivityIndicator color={colors.accent} />}
+          <Text className="font-body text-small text-muted">
+            {loading ? `Loading ${metric}...` : `${title} unavailable`}
+          </Text>
+        </View>
+      ) : point ? (
+        <>
+          <View className="flex-row flex-wrap items-center justify-between gap-x-sp-2">
+            <View className="min-w-0 shrink grow">
+              <Text
+                accessibilityLiveRegion="polite"
+                className="font-mono-bold text-[24px] leading-[32px] text-accent"
+              >
+                {formatValue(point.value)} {suffix}
+              </Text>
+              <Text className="font-body text-tiny text-muted">
+                {fullDate(point.date)} ·{' '}
+                {selectedIndex === points.length - 1 ? 'Latest' : 'Selected'}
+              </Text>
+            </View>
+            <View className="flex-row gap-sp-1">
+              <HomeButton
+                label={`Previous ${metric} measurement`}
+                disabled={selectedIndex <= 0}
+                onPress={() => setSelection(selectedIndex - 1)}
+              >
+                {'\u2039'}
+              </HomeButton>
+              <HomeButton
+                label={`Next ${metric} measurement`}
+                disabled={selectedIndex >= points.length - 1}
+                onPress={() => setSelection(selectedIndex + 1)}
+              >
+                {'\u203a'}
+              </HomeButton>
+            </View>
+          </View>
+          <MeasurementChart
+            points={points}
+            window={window}
+            selectedIndex={selectedIndex}
+            onSelect={setSelection}
+            label={`${title} (${suffix})`}
+          />
+        </>
+      ) : (
+        <View className="min-h-[184px] justify-center">
+          <Text className="font-body text-small text-muted">
+            {records.some(
+              (record) => record.weightKg !== null || record.waistCm !== null,
+            )
+              ? `No ${metric} entries in this period`
+              : `Add a measurement to see your ${metric} chart.`}
+          </Text>
+        </View>
+      )}
+      {!busy && (
+        <View className="flex-row flex-wrap items-center justify-between gap-x-sp-1">
+          <View className="min-w-0 shrink grow">
+            <Text className="font-body text-tiny text-muted">
+              This week&apos;s average:{' '}
+              <Text className="font-mono text-tiny text-foreground">
+                {average.count
+                  ? `${average.formatted} ${suffix}`
+                  : 'No entries this week'}
+              </Text>
+            </Text>
+            <Text className="font-body text-tiny text-muted">
+              {shortDate(average.start)}–{shortDate(average.end)} ·{' '}
+              {average.count} logged {average.count === 1 ? 'day' : 'days'}
+            </Text>
+          </View>
+          <HomeButton
+            label={`How this week's ${metric} average is calculated`}
+            onPress={() =>
+              Alert.alert(
+                "How this week's average is calculated",
+                average.explanation,
+              )
+            }
+          >
+            {'\u24d8'}
+          </HomeButton>
+        </View>
+      )}
+    </View>
+  );
+}

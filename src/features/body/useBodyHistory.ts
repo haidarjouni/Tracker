@@ -8,11 +8,16 @@ import type { BodyRecord } from './types';
 export function useBodyHistory(today: string, revision: number) {
   const db = useSQLiteContext();
   const [count, setCount] = useState(30);
-  const [earliest, setEarliest] = useState<string | null>(null);
-  const [records, setRecords] = useState<BodyRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [result, setResult] = useState({
+    records: [] as BodyRecord[],
+    earliest: null as string | null,
+    key: '',
+    error: false,
+  });
+  const key = `${today}-${revision}-${count}-${retry}`;
+  const loading = result.key !== key;
+  const error = !loading && result.error;
 
   useEffect(() => {
     let active = true;
@@ -20,34 +25,29 @@ export function useBodyHistory(today: string, revision: number) {
       getEarliestBodyDate(db),
       getBodyRange(db, shiftDate(today, -(count - 1)), today),
     ])
-      .then(([start, rows]) => {
-        if (active) {
-          setEarliest(start);
-          setRecords(rows);
-          setError(false);
-        }
+      .then(([earliest, records]) => {
+        if (active) setResult({ earliest, records, key, error: false });
       })
       .catch(() => {
-        if (active) setError(true);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        if (active) setResult((current) => ({ ...current, key, error: true }));
       });
     return () => {
       active = false;
     };
-  }, [db, today, revision, count, retry]);
+  }, [db, today, count, key]);
 
   const dates = useMemo(
-    () => historyDates(today, earliest, count),
-    [today, earliest, count],
+    () => historyDates(today, result.earliest, count),
+    [today, result.earliest, count],
   );
   const byDate = useMemo(
-    () => new Map(records.map((record) => [record.date, record])),
-    [records],
+    () => new Map(result.records.map((record) => [record.date, record])),
+    [result.records],
   );
   const hasMore =
-    !!earliest && dates.length > 0 && dates[dates.length - 1] > earliest;
+    !!result.earliest &&
+    dates.length > 0 &&
+    dates[dates.length - 1] > result.earliest;
   return {
     dates,
     byDate,
@@ -55,15 +55,8 @@ export function useBodyHistory(today: string, revision: number) {
     error,
     hasMore,
     loadMore: () => {
-      if (!loading && !error && hasMore) {
-        setLoading(true);
-        setCount((value) => value + 30);
-      }
+      if (!loading && !error && hasMore) setCount((value) => value + 30);
     },
-    retry: () => {
-      setLoading(true);
-      setError(false);
-      setRetry((value) => value + 1);
-    },
+    retry: () => setRetry((value) => value + 1),
   };
 }

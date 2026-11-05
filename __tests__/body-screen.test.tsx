@@ -13,27 +13,19 @@ import {
   NavigationGuardProvider,
   useNavigationGuard,
 } from '@/components/ui/NavigationGuard';
+import { SaveNotice, SaveNoticeProvider } from '@/components/ui/SaveNotice';
 import { localDate, shiftDate } from '@/features/body/model';
 import * as repository from '@/features/body/repository';
 import BodyScreen from '@/features/body/screens/BodyScreen';
 import type { BodyRecord } from '@/features/body/types';
-import { AppThemeProvider } from '@/theme/AppThemeProvider';
-import Storage from 'expo-sqlite/kv-store';
 
-jest.mock('expo-sqlite/kv-store', () => ({
-  __esModule: true,
-  default: { getItem: jest.fn(), setItem: jest.fn() },
-}));
-
-// The first screen render initializes React Native's virtualized list modules.
+// Allow React Native's first cold module initialization on Windows.
 jest.setTimeout(20_000);
 
-const mockNavigation = {
-  canGoBack: () => true,
-  goBack: jest.fn(),
-  dispatch: jest.fn(),
-};
+const mockNavigation = { canGoBack: jest.fn(() => true), goBack: jest.fn() };
+const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
+  router: { replace: (...args: unknown[]) => mockReplace(...args) },
   useNavigation: () => mockNavigation,
   useFocusEffect: (effect: () => void | (() => void)) =>
     jest
@@ -54,167 +46,107 @@ jest.mock(
 const repo = jest.mocked(repository);
 const db = {} as SQLiteDatabase;
 let saved: BodyRecord | null;
-let alert: jest.SpyInstance;
-
-function NavigationProbe({ leave }: { leave: () => void }) {
-  const guard = useNavigationGuard();
-  return <Button title="Switch tab" onPress={() => guard.leave(leave)} />;
-}
-
+let popup: jest.SpyInstance;
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(Storage.getItem).mockResolvedValue(null);
-  jest.mocked(Storage.setItem).mockResolvedValue(undefined);
+  mockNavigation.canGoBack.mockReturnValue(true);
   saved = null;
   jest.mocked(useSQLiteContext).mockReturnValue(db);
   repo.getBodyRecord.mockImplementation(async () => saved);
   repo.getUnitSystem.mockResolvedValue('metric');
-  repo.getEarliestBodyDate.mockResolvedValue(shiftDate(localDate(), -2));
-  repo.getBodyRange.mockResolvedValue([]);
   repo.saveBodyRecord.mockImplementation(async (_, record) => {
     saved = record;
   });
-  alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  popup = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
+afterEach(() => popup.mockRestore());
+async function mount(initialDate?: string) {
+  return render(
+    <NavigationGuardProvider>
+      <SaveNoticeProvider>
+        <BodyScreen initialDate={initialDate} />
+        <SaveNotice />
+      </SaveNoticeProvider>
+    </NavigationGuardProvider>,
+  );
+}
+function choose(text: string) {
+  popup.mock.lastCall[2]
+    .find((button: { text: string }) => button.text === text)
+    .onPress();
+}
 
 it.each([
   ['2', 2000, '2k'],
   ['20', 20000, '20k'],
   ['800', 800, '0.8k'],
-  ['1000', 1000, '1k'],
-])('previews and saves %s as %i steps', async (input, total, shorthand) => {
-  await render(
-    <NavigationGuardProvider>
-      <BodyScreen />
-    </NavigationGuardProvider>,
-  );
-  await fireEvent.changeText(
-    screen.getByLabelText('Daily steps (steps)'),
-    input,
-  );
-  expect(
-    screen.getByText(
-      `${shorthand} steps (${total.toLocaleString('en-US')} total)`,
-    ),
-  ).toBeTruthy();
-  await fireEvent.press(
-    screen.getByRole('button', { name: 'Save measurements' }),
-  );
-  await waitFor(() => expect(saved?.steps).toBe(total));
-});
-
-it('switches light and dark mode without discarding a measurement draft', async () => {
-  await render(
-    <AppThemeProvider>
-      <NavigationGuardProvider>
-        <BodyScreen />
-      </NavigationGuardProvider>
-    </AppThemeProvider>,
-  );
-  const toggle = screen.getByRole('switch', { name: 'Dark mode' });
-  expect(toggle.props.accessibilityState.checked).toBe(false);
-  await fireEvent.changeText(screen.getByLabelText('Weight (kg)'), '80');
-  await fireEvent.press(toggle);
-  await waitFor(() =>
+  ['0', 0, '0k'],
+])(
+  'previews and saves %s as %i steps, then returns once with feedback',
+  async (input, total, shorthand) => {
+    await mount();
+    await fireEvent.changeText(
+      screen.getByLabelText('Daily steps (steps)'),
+      input,
+    );
     expect(
-      screen.getByRole('switch', { name: 'Dark mode' }).props.accessibilityState
-        .checked,
-    ).toBe(true),
-  );
-  expect(screen.getByLabelText('Weight (kg)').props.value).toBe('80');
-  expect(Storage.setItem).toHaveBeenCalledWith('tracker.theme', 'dark');
-  expect(alert).not.toHaveBeenCalled();
-});
-afterEach(() => alert.mockRestore());
+      screen.getByText(
+        `${shorthand} steps (${total.toLocaleString('en-US')} total)`,
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByText('Save measurements'));
+    await waitFor(() => expect(saved?.steps).toBe(total));
+    expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Measurements saved.')).toBeTruthy();
+  },
+);
 
-it('renders optional inputs, empty history days, and saves a steps-only record', async () => {
-  await render(
-    <NavigationGuardProvider>
-      <BodyScreen />
-    </NavigationGuardProvider>,
-  );
-  expect(screen.getByLabelText('Weight (kg)')).toBeTruthy();
-  expect(screen.getByLabelText('Waist (cm)')).toBeTruthy();
-  expect(screen.getAllByText('No entry')).toHaveLength(3);
-  await fireEvent.changeText(screen.getByLabelText('Daily steps (steps)'), '0');
-  await fireEvent.press(
-    screen.getByRole('button', { name: 'Save measurements' }),
-  );
-  await waitFor(() =>
-    expect(saved).toEqual({
-      date: localDate(),
-      weightKg: null,
-      waistCm: null,
-      steps: 0,
-    }),
-  );
-  expect(screen.getByText('Measurements saved.')).toBeTruthy();
+it('shows shorthand guidance only while the steps field is focused', async () => {
+  await mount();
+  expect(screen.queryByText('2 = 2k; 20 = 20k; 800 = 0.8k')).toBeNull();
+  await fireEvent(screen.getByLabelText('Daily steps (steps)'), 'focus');
+  expect(screen.getByText('2 = 2k; 20 = 20k; 800 = 0.8k')).toBeTruthy();
+  await fireEvent(screen.getByLabelText('Daily steps (steps)'), 'blur');
+  expect(screen.queryByText('2 = 2k; 20 = 20k; 800 = 0.8k')).toBeNull();
 });
 
-it('routes a tab change through the editor popup and saves before leaving', async () => {
-  const leave = jest.fn();
-  await render(
-    <NavigationGuardProvider>
-      <BodyScreen />
-      <NavigationProbe leave={leave} />
-    </NavigationGuardProvider>,
-  );
+it('opens the requested history date and retains edits when saving fails', async () => {
+  const date = shiftDate(localDate(), -2);
+  await mount(date);
+  expect(repo.getBodyRecord).toHaveBeenCalledWith(db, date);
+  repo.saveBodyRecord.mockRejectedValueOnce(new Error('Disk full'));
   await fireEvent.changeText(screen.getByLabelText('Weight (kg)'), '80');
-  await fireEvent.press(screen.getByRole('button', { name: 'Switch tab' }));
-  expect(leave).not.toHaveBeenCalled();
-  expect(alert.mock.calls[0][0]).toBe('Save your changes?');
-  const save = alert.mock.calls[0][2].find(
-    (button: { text: string }) => button.text === 'Save',
-  );
-  await act(() => save.onPress());
-  await waitFor(() => expect(leave).toHaveBeenCalledTimes(1));
-  expect(saved?.weightKg).toBe(80);
+  await fireEvent.press(screen.getByText('Save measurements'));
+  expect(screen.getByText(/edits are still here/)).toBeTruthy();
+  expect(screen.getByLabelText('Weight (kg)').props.value).toBe('80');
+  expect(mockNavigation.goBack).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByText('Save measurements'));
+  expect(saved?.date).toBe(date);
+  expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
 });
 
-it('keeps the selected date when canceling an unsaved-date change', async () => {
-  await render(
-    <NavigationGuardProvider>
-      <BodyScreen />
-    </NavigationGuardProvider>,
-  );
+it('keeps the selected date when canceling an unsaved date change', async () => {
+  await mount();
   await fireEvent.changeText(screen.getByLabelText('Waist (cm)'), '90');
-  await fireEvent.press(screen.getByRole('button', { name: 'Previous day' }));
-  const keep = alert.mock.calls[0][2].find(
-    (button: { text: string }) => button.text === 'Keep editing',
-  );
-  await act(() => keep.onPress());
+  await fireEvent.press(screen.getByLabelText('Previous day'));
+  await act(() => choose('Keep editing'));
   expect(screen.getByLabelText(`Choose date, ${localDate()}`)).toBeTruthy();
   expect(screen.getByLabelText('Waist (cm)').props.value).toBe('90');
-  expect(repo.saveBodyRecord).not.toHaveBeenCalled();
 });
 
-it('loads earlier days from the history scroller without replacing a measurement draft', async () => {
-  const today = localDate();
-  repo.getEarliestBodyDate.mockResolvedValue(shiftDate(today, -60));
-  await render(
-    <NavigationGuardProvider>
-      <BodyScreen />
-    </NavigationGuardProvider>,
-  );
+it('can save before changing date without also closing the editor', async () => {
+  await mount();
   await fireEvent.changeText(screen.getByLabelText('Weight (kg)'), '80');
-  await fireEvent(screen.getByLabelText('Daily history'), 'endReached');
-  await waitFor(() =>
-    expect(repo.getBodyRange).toHaveBeenCalledWith(
-      db,
-      shiftDate(today, -59),
-      today,
-    ),
-  );
-  expect(screen.getByLabelText('Weight (kg)').props.value).toBe('80');
-  expect(repo.saveBodyRecord).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByLabelText('Previous day'));
+  await act(() => choose('Save'));
+  expect(
+    screen.getByLabelText(`Choose date, ${shiftDate(localDate(), -1)}`),
+  ).toBeTruthy();
+  expect(mockNavigation.goBack).not.toHaveBeenCalled();
 });
 
-it('resumes a blocked SDK 58 navigation action only after saving', async () => {
-  await render(
-    <NavigationGuardProvider>
-      <BodyScreen />
-    </NavigationGuardProvider>,
-  );
+it('resumes a blocked stack Back only after saving and clearing the dirty draft', async () => {
+  await mount();
   await fireEvent.changeText(screen.getByLabelText('Weight (kg)'), '80');
   const prevention = jest.mocked(usePreventRemove).mock.lastCall;
   expect(prevention?.[0]).toBe(true);
@@ -223,11 +155,54 @@ it('resumes a blocked SDK 58 navigation action only after saving', async () => {
     prevention?.[1]?.({ data: { action: { type: 'GO_BACK' } }, repeat }),
   );
   expect(repeat).not.toHaveBeenCalled();
-  const save = alert.mock.calls[0][2].find(
-    (button: { text: string }) => button.text === 'Save',
-  );
-  await act(() => save.onPress());
-  await waitFor(() => expect(repeat).toHaveBeenCalledTimes(1));
+  await act(() => choose('Save'));
+  expect(repeat).toHaveBeenCalledTimes(1);
   expect(saved?.weightKg).toBe(80);
   expect(jest.mocked(usePreventRemove).mock.lastCall?.[0]).toBe(false);
+  expect(mockNavigation.goBack).not.toHaveBeenCalled();
+});
+
+it('confirms deleting the last measurement and returns only after confirmation', async () => {
+  saved = { date: localDate(), weightKg: 80, waistCm: null, steps: null };
+  await mount();
+  await fireEvent.changeText(screen.getByLabelText('Weight (kg)'), '');
+  await fireEvent.press(screen.getByText('Save measurements'));
+  expect(popup.mock.lastCall[0]).toBe('Delete this day’s record?');
+  expect(mockNavigation.goBack).not.toHaveBeenCalled();
+  await act(() => choose('Delete record'));
+  expect(screen.getByText('Record removed.')).toBeTruthy();
+  expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+});
+
+it('guards a direct-link Back and returns to Today without exiting the app', async () => {
+  mockNavigation.canGoBack.mockReturnValue(false);
+  await mount();
+  await fireEvent.changeText(screen.getByLabelText('Weight (kg)'), '80');
+  await fireEvent.press(screen.getByLabelText('Back'));
+  expect(mockReplace).toHaveBeenCalledWith('/');
+  const repeat = jest.fn();
+  await act(() =>
+    jest
+      .mocked(usePreventRemove)
+      .mock.lastCall?.[1]?.({ data: { action: { type: 'REPLACE' } }, repeat }),
+  );
+  expect(repeat).not.toHaveBeenCalled();
+  await act(() => choose('Discard'));
+  expect(repeat).toHaveBeenCalledTimes(1);
+});
+
+it('continues protecting external navigation actions', async () => {
+  function Probe() {
+    const guard = useNavigationGuard();
+    return <Button title="Leave" onPress={() => guard.leave(jest.fn())} />;
+  }
+  await render(
+    <NavigationGuardProvider>
+      <BodyScreen />
+      <Probe />
+    </NavigationGuardProvider>,
+  );
+  await fireEvent.changeText(screen.getByLabelText('Weight (kg)'), '80');
+  await fireEvent.press(screen.getByText('Leave'));
+  expect(popup.mock.lastCall[0]).toBe('Save your changes?');
 });

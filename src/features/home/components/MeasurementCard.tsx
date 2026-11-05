@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Text, View } from 'react-native';
 
 import { type BodyRecord, type UnitSystem } from '@/features/body/types';
 import { useAppTheme } from '@/theme/AppThemeProvider';
+import { IconButton } from '@/components/ui/IconButton';
 
 import {
   formatValue,
@@ -14,7 +15,6 @@ import {
   shortDate,
 } from '../model';
 import type { ChartWindow, Metric } from '../types';
-import { HomeButton } from './HomeButton';
 import { MeasurementChart } from './MeasurementChart';
 
 export function MeasurementCard({
@@ -25,6 +25,7 @@ export function MeasurementCard({
   window,
   loading,
   error,
+  preview = false,
 }: {
   metric: Metric;
   records: BodyRecord[];
@@ -33,6 +34,7 @@ export function MeasurementCard({
   window: ChartWindow;
   loading: boolean;
   error: boolean;
+  preview?: boolean;
 }) {
   const { colors } = useAppTheme();
   const title = { weight: 'Weight', waist: 'Waist', steps: 'Steps' }[metric];
@@ -57,7 +59,7 @@ export function MeasurementCard({
   return (
     <View
       accessibilityLabel={`${title} chart card`}
-      className="rounded-card border border-border-default bg-surface-raised p-compact"
+      className="gap-compact rounded-card border border-border-default bg-surface-raised p-sp-3"
     >
       <View className="flex-row flex-wrap items-center justify-between gap-x-sp-2">
         <Text
@@ -66,7 +68,7 @@ export function MeasurementCard({
         >
           {title}
         </Text>
-        {!busy && (
+        {!busy && !preview && (
           <Text className="font-body text-tiny text-muted">
             {change === null
               ? 'Not enough entries for change'
@@ -96,22 +98,22 @@ export function MeasurementCard({
                 {selectedIndex === points.length - 1 ? 'Latest' : 'Selected'}
               </Text>
             </View>
-            <View className="flex-row gap-sp-1">
-              <HomeButton
-                label={`Previous ${metric} measurement`}
-                disabled={selectedIndex <= 0}
-                onPress={() => setSelection(selectedIndex - 1)}
-              >
-                {'\u2039'}
-              </HomeButton>
-              <HomeButton
-                label={`Next ${metric} measurement`}
-                disabled={selectedIndex >= points.length - 1}
-                onPress={() => setSelection(selectedIndex + 1)}
-              >
-                {'\u203a'}
-              </HomeButton>
-            </View>
+            {!preview && (
+              <View className="flex-row gap-sp-1">
+                <IconButton
+                  icon="left"
+                  label={`Previous ${metric} measurement`}
+                  disabled={selectedIndex <= 0}
+                  onPress={() => setSelection(selectedIndex - 1)}
+                />
+                <IconButton
+                  icon="right"
+                  label={`Next ${metric} measurement`}
+                  disabled={selectedIndex >= points.length - 1}
+                  onPress={() => setSelection(selectedIndex + 1)}
+                />
+              </View>
+            )}
           </View>
           <MeasurementChart
             points={points}
@@ -120,10 +122,18 @@ export function MeasurementCard({
             onSelect={setSelection}
             label={`${title} (${suffix})`}
             wholeNumbers={metric === 'steps'}
+            compact={preview}
+            interactive={!preview}
           />
         </>
       ) : (
-        <View className="min-h-[184px] justify-center">
+        <View
+          className={
+            preview
+              ? 'min-h-[112px] justify-center'
+              : 'min-h-[184px] justify-center'
+          }
+        >
           <Text className="font-body text-small text-muted">
             {records.some(
               (record) =>
@@ -136,12 +146,12 @@ export function MeasurementCard({
           </Text>
         </View>
       )}
-      {!busy && (
+      {!busy && !preview && (
         <View className="flex-row flex-wrap items-center justify-between gap-x-sp-1">
           <View className="min-w-0 shrink grow">
             <Text className="font-body text-tiny text-muted">
               This week&apos;s average:{' '}
-              <Text className="font-mono text-tiny text-foreground">
+              <Text className="font-body-medium text-tiny text-foreground">
                 {average.count
                   ? `${average.formatted} ${suffix}`
                   : 'No entries this week'}
@@ -152,7 +162,8 @@ export function MeasurementCard({
               {average.count} logged {average.count === 1 ? 'day' : 'days'}
             </Text>
           </View>
-          <HomeButton
+          <IconButton
+            icon="info"
             label={`How this week's ${metric} average is calculated`}
             onPress={() =>
               Alert.alert(
@@ -160,9 +171,7 @@ export function MeasurementCard({
                 average.explanation,
               )
             }
-          >
-            {'\u24d8'}
-          </HomeButton>
+          />
         </View>
       )}
     </View>

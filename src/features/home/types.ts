@@ -1,4 +1,10 @@
 export type Metric = 'weight' | 'waist' | 'steps';
+
+export const metricOptions = [
+  { label: 'Weight', value: 'weight' },
+  { label: 'Waist', value: 'waist' },
+  { label: 'Steps', value: 'steps' },
+] as const;
 export type HomeRange = 7 | 30 | 90 | 'all';
 
 export type ChartWindow = {

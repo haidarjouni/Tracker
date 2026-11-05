@@ -2,26 +2,16 @@ import { Tabs } from 'expo-router';
 import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useNavigationGuard } from '@/components/ui/NavigationGuard';
+import { Icon } from '@/components/ui/Icon';
 import { useAppTheme } from '@/theme/AppThemeProvider';
 
 export default function TabsLayout() {
-  const guard = useNavigationGuard();
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
-  const tabHeight = Math.max(44, Math.ceil(16 * fontScale + 12));
+  const height = Math.max(60, Math.ceil(24 + 16 * fontScale + 16));
   return (
     <Tabs
-      screenListeners={({ navigation, route }) => ({
-        tabPress: (event) => {
-          const state = navigation.getState();
-          const current = state.routes[state.index];
-          if (current.name !== 'body' || current.key === route.key) return;
-          event.preventDefault();
-          guard.leave(() => navigation.navigate(route.name));
-        },
-      })}
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: colors.background },
@@ -29,29 +19,38 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.muted,
         tabBarAllowFontScaling: true,
         tabBarStyle: {
-          backgroundColor: colors.surface.sunken,
+          backgroundColor: colors.surface.raised,
           borderTopColor: colors.border.default,
-          height: tabHeight + insets.bottom,
-          minHeight: tabHeight + insets.bottom,
-          paddingTop: 0,
-          paddingBottom: insets.bottom,
+          height: height + insets.bottom,
+          paddingTop: 6,
+          paddingBottom: insets.bottom + 4,
         },
-        tabBarItemStyle: { minHeight: tabHeight, paddingVertical: 0 },
         tabBarLabelStyle: {
-          fontFamily: 'Inter_600SemiBold',
+          fontFamily: 'Inter_500Medium',
           fontSize: 12,
           lineHeight: 16,
-          margin: 0,
         },
+        tabBarLabelPosition: 'below-icon',
         tabBarHideOnKeyboard: true,
-        tabBarIconStyle: { display: 'none' },
-        tabBarLabelPosition: 'beside-icon',
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home' }} />
-      <Tabs.Screen name="body" options={{ title: 'Body' }} />
-      <Tabs.Screen name="workouts" options={{ title: 'Workouts' }} />
-      <Tabs.Screen name="exercises" options={{ title: 'Exercises' }} />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Today',
+          tabBarIcon: ({ color }) => <Icon name="today" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="history"
+        options={{
+          title: 'History',
+          tabBarIcon: ({ color }) => <Icon name="history" color={color} />,
+        }}
+      />
+      <Tabs.Screen name="body" options={{ href: null }} />
+      <Tabs.Screen name="workouts" options={{ href: null }} />
+      <Tabs.Screen name="exercises" options={{ href: null }} />
     </Tabs>
   );
 }

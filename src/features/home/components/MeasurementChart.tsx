@@ -21,6 +21,8 @@ export function MeasurementChart({
   onSelect,
   label,
   wholeNumbers = false,
+  compact = false,
+  interactive = true,
 }: {
   points: MeasurementPoint[];
   window: ChartWindow;
@@ -28,6 +30,8 @@ export function MeasurementChart({
   onSelect: (index: number) => void;
   label: string;
   wholeNumbers?: boolean;
+  compact?: boolean;
+  interactive?: boolean;
 }) {
   const { colors } = useAppTheme();
   const { fontScale } = useWindowDimensions();
@@ -42,7 +46,7 @@ export function MeasurementChart({
     ) * fontScale,
   );
   const plotWidth = Math.max(24, width - axisWidth);
-  const plotHeight = Math.max(140, Math.ceil(fontScale * 56));
+  const plotHeight = Math.max(compact ? 100 : 140, Math.ceil(fontScale * 56));
   const geometry = useMemo(
     () => chartGeometry(points, window, plotWidth),
     [points, window, plotWidth],
@@ -85,6 +89,7 @@ export function MeasurementChart({
     <View
       testID={`${label.toLowerCase()}-chart-layout`}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      style={{ paddingTop: 12, paddingBottom: 8 }}
     >
       {width > 0 && (
         <View>
@@ -136,36 +141,38 @@ export function MeasurementChart({
               isAnimated={false}
             />
           </View>
+          {interactive && (
+            <View
+              testID={`${label.toLowerCase()}-chart-touch`}
+              accessibilityLabel={`${label} chart. Tap or drag horizontally to inspect recorded measurements.`}
+              accessible={false}
+              style={{
+                position: 'absolute',
+                left: axisWidth,
+                right: 0,
+                top: 0,
+                height: plotHeight + 10,
+              }}
+              onTouchStart={(event) => {
+                touch.current = {
+                  x: event.nativeEvent.locationX,
+                  y: event.nativeEvent.locationY,
+                  dragged: false,
+                };
+              }}
+              onTouchEnd={(event) => {
+                if (
+                  !touch.current.dragged &&
+                  Math.abs(event.nativeEvent.locationX - touch.current.x) < 8 &&
+                  Math.abs(event.nativeEvent.locationY - touch.current.y) < 8
+                )
+                  select(event);
+              }}
+              {...pan.panHandlers}
+            />
+          )}
           <View
-            testID={`${label.toLowerCase()}-chart-touch`}
-            accessibilityLabel={`${label} chart. Tap or drag horizontally to inspect recorded measurements.`}
-            accessible={false}
-            style={{
-              position: 'absolute',
-              left: axisWidth,
-              right: 0,
-              top: 0,
-              height: plotHeight + 10,
-            }}
-            onTouchStart={(event) => {
-              touch.current = {
-                x: event.nativeEvent.locationX,
-                y: event.nativeEvent.locationY,
-                dragged: false,
-              };
-            }}
-            onTouchEnd={(event) => {
-              if (
-                !touch.current.dragged &&
-                Math.abs(event.nativeEvent.locationX - touch.current.x) < 8 &&
-                Math.abs(event.nativeEvent.locationY - touch.current.y) < 8
-              )
-                select(event);
-            }}
-            {...pan.panHandlers}
-          />
-          <View
-            style={{ marginLeft: axisWidth }}
+            style={{ marginLeft: axisWidth, marginTop: 12 }}
             className="flex-row flex-wrap justify-between gap-sp-1"
           >
             <Text className="font-body text-tiny text-muted">

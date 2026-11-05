@@ -18,13 +18,18 @@ import type {
 } from './types';
 
 function storedMeasurement(record: BodyRecord, metric: Metric) {
+  if (metric === 'steps') return record.steps;
   return metric === 'weight' ? record.weightKg : record.waistCm;
 }
 
 function convertedValue(value: number, unit: UnitSystem, metric: Metric) {
-  return unit === 'metric'
+  return unit === 'metric' || metric === 'steps'
     ? value
     : value / (metric === 'weight' ? 0.45359237 : 2.54);
+}
+
+export function metricUnit(metric: Metric, unit: UnitSystem): string {
+  return metric === 'steps' ? 'steps' : measurementUnits[unit][metric];
 }
 
 export function formatValue(value: number): string {
@@ -66,7 +71,9 @@ export function earliestMeasurementDate(
   return records.reduce<string | null>((earliest, record) => {
     if (
       record.date > today ||
-      (record.weightKg === null && record.waistCm === null)
+      (record.weightKg === null &&
+        record.waistCm === null &&
+        record.steps === null)
     )
       return earliest;
     return earliest === null || record.date < earliest ? record.date : earliest;
@@ -129,7 +136,7 @@ export function periodChange(points: MeasurementPoint[]): number | null {
     : points[points.length - 1].value - points[0].value;
 }
 
-export function yAxisBounds(points: MeasurementPoint[]) {
+export function yAxisBounds(points: MeasurementPoint[], wholeNumbers = false) {
   if (!points.length) return { min: 0, max: 1, step: 0.25 };
   let low = points[0].value;
   let high = low;
@@ -138,6 +145,11 @@ export function yAxisBounds(points: MeasurementPoint[]) {
     high = Math.max(high, point.value);
   }
   const padding = Math.max((high - low) * 0.15, Math.abs(low) * 0.005, 0.1);
+  if (wholeNumbers) {
+    const min = Math.max(0, Math.floor(low - padding));
+    const step = Math.max(1, Math.ceil((high + padding - min) / 4));
+    return { min, max: min + step * 4, step };
+  }
   const roughStep = (high - low + padding * 2) / 4;
   const magnitude = 10 ** Math.floor(Math.log10(roughStep));
   const normalized = roughStep / magnitude;
@@ -166,8 +178,13 @@ export function weeklyAverage(
     ? points.reduce((sum, point) => sum + point.storedValue / count, 0)
     : null;
   const value = mean === null ? null : convertedValue(mean, unit, metric);
-  const formatted = displayMeasurement(mean, unit, metric);
-  const suffix = measurementUnits[unit][metric];
+  const formatted =
+    metric === 'steps'
+      ? mean === null
+        ? ''
+        : formatValue(mean)
+      : displayMeasurement(mean, unit, metric);
+  const suffix = metricUnit(metric, unit);
   const terms = points.map((point) => formatValue(point.value));
   const rounded =
     value !== null &&

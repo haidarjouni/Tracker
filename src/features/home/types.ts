@@ -1,4 +1,4 @@
-export type Metric = 'weight' | 'waist';
+export type Metric = 'weight' | 'waist' | 'steps';
 export type HomeRange = 7 | 30 | 90 | 'all';
 
 export type ChartWindow = {

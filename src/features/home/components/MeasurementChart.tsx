@@ -20,17 +20,19 @@ export function MeasurementChart({
   selectedIndex,
   onSelect,
   label,
+  wholeNumbers = false,
 }: {
   points: MeasurementPoint[];
   window: ChartWindow;
   selectedIndex: number;
   onSelect: (index: number) => void;
   label: string;
+  wholeNumbers?: boolean;
 }) {
   const { colors } = useAppTheme();
   const { fontScale } = useWindowDimensions();
   const [width, setWidth] = useState(0);
-  const bounds = yAxisBounds(points);
+  const bounds = yAxisBounds(points, wholeNumbers);
   const axisWidth = Math.ceil(
     Math.max(
       40,

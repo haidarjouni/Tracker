@@ -2,6 +2,14 @@
 
 Verified on November 5, 2026. Device checks are deferred to the user at their request.
 
+## Steps extension
+
+The dashboard now includes a third Steps card using the same chart, selection controls, periods, and independent current-week average. The read-only query includes steps-only records, and shared history limits include their dates. Logged zero-step days remain actual entries and count toward the average; missing days are excluded. Step totals are unchanged by unit preferences, and chart axes use whole-number ticks.
+
+After this extension, all 131 tests in 12 suites passed. Additional tests cover zero-step values, independent step averages and selections, history navigation, refreshed units and records, and empty/loading states across all three cards. Lint, typecheck, formatting, and diff checks passed. Phone and emulator checks remain deferred to the user.
+
+Security review: the query remains read-only with a bound date parameter. This extension adds no dependencies, permissions, network calls, credentials, data writes, or logging. The dependency advisory findings below still apply.
+
 ## Automated checks
 
 - `npm test -- --runInBand`: 12 suites, 128 tests passed.

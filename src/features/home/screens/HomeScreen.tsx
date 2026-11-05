@@ -103,7 +103,7 @@ export default function HomeScreen() {
             />
           </View>
         )}
-        {(['weight', 'waist'] as const).map((metric) => (
+        {(['weight', 'waist', 'steps'] as const).map((metric) => (
           <MeasurementCard
             key={`${metric}-${range}-${window.start}-${window.end}-${data.revision}`}
             metric={metric}

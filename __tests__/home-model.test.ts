@@ -26,6 +26,64 @@ const records = [
   record('2026-11-05', 79.6),
 ];
 
+describe('steps dashboard', () => {
+  const rows: BodyRecord[] = [
+    { ...record('2026-10-01', null), steps: 4000 },
+    { ...record('2026-11-01', null), steps: 9000 },
+    { ...record('2026-11-02', null), steps: 0 },
+    record('2026-11-03', 80),
+    { ...record('2026-11-04', null), steps: 1000 },
+    { ...record(today, null), steps: 2000 },
+  ];
+
+  it('includes zero and steps-only history with proportional gaps in either unit system', () => {
+    const window = chartWindow(today, 7);
+    const points = measurementPoints(rows, 'steps', 'metric', window);
+    expect(points.map(({ value }) => value)).toEqual([9000, 0, 1000, 2000]);
+    expect(points.map(({ day }) => day)).toEqual([2, 3, 5, 6]);
+    expect(measurementPoints(rows, 'steps', 'imperial', window)).toEqual(
+      points,
+    );
+    expect(periodChange(points)).toBe(-7000);
+    expect(earliestMeasurementDate(rows, today)).toBe('2026-10-01');
+    expect(
+      chartWindow(today, 'all', 0, earliestMeasurementDate(rows, today)).start,
+    ).toBe('2026-10-01');
+  });
+
+  it('averages only logged step days, including zero, independently of chart history', () => {
+    const average = weeklyAverage(rows, 'steps', 'metric', today);
+    expect(average).toMatchObject({
+      count: 3,
+      value: 1000,
+      formatted: '1000',
+      calculation: '(0 + 1000 + 2000) ÷ 3 = 1000 steps.',
+    });
+    expect(weeklyAverage(rows, 'steps', 'imperial', today)).toEqual(average);
+    expect(weeklyAverage(rows, 'weight', 'metric', today)).toMatchObject({
+      count: 1,
+      value: 80,
+    });
+    expect(weeklyAverage(rows, 'steps', 'metric', '2026-11-09')).toMatchObject({
+      count: 0,
+      value: null,
+    });
+    const zero = measurementPoints(
+      [rows[2]],
+      'steps',
+      'metric',
+      chartWindow(today, 7),
+    );
+    expect(periodChange(zero)).toBeNull();
+    expect(yAxisBounds(zero, true)).toEqual({ min: 0, max: 4, step: 1 });
+    expect(weeklyAverage([rows[2]], 'steps', 'metric', today)).toMatchObject({
+      count: 1,
+      value: 0,
+      formatted: '0',
+    });
+  });
+});
+
 describe('Monday-through-today averages', () => {
   it('excludes the previous Sunday and missing metrics independently', () => {
     const weight = weeklyAverage(records, 'weight', 'metric', today);
@@ -154,7 +212,7 @@ describe('shared chart windows', () => {
     expect(chartWindow(today, 30, 0, '2026-10-07').canPrevious).toBe(false);
   });
 
-  it('ignores steps-only and future records when finding measurement history', () => {
+  it('ignores empty and future records when finding measurement history', () => {
     expect(
       earliestMeasurementDate(
         [record('2020-01-01', null), record('2030-01-01', 80), ...records],

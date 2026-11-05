@@ -1,17 +1,14 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Text, View } from 'react-native';
 
-import {
-  measurementUnits,
-  type BodyRecord,
-  type UnitSystem,
-} from '@/features/body/types';
+import { type BodyRecord, type UnitSystem } from '@/features/body/types';
 import { useAppTheme } from '@/theme/AppThemeProvider';
 
 import {
   formatValue,
   fullDate,
   measurementPoints,
+  metricUnit,
   periodChange,
   weeklyAverage,
   shortDate,
@@ -38,8 +35,8 @@ export function MeasurementCard({
   error: boolean;
 }) {
   const { colors } = useAppTheme();
-  const title = metric === 'weight' ? 'Weight' : 'Waist';
-  const suffix = measurementUnits[unit][metric];
+  const title = { weight: 'Weight', waist: 'Waist', steps: 'Steps' }[metric];
+  const suffix = metricUnit(metric, unit);
   const points = useMemo(
     () => measurementPoints(records, metric, unit, window),
     [records, metric, unit, window],
@@ -122,13 +119,17 @@ export function MeasurementCard({
             selectedIndex={selectedIndex}
             onSelect={setSelection}
             label={`${title} (${suffix})`}
+            wholeNumbers={metric === 'steps'}
           />
         </>
       ) : (
         <View className="min-h-[184px] justify-center">
           <Text className="font-body text-small text-muted">
             {records.some(
-              (record) => record.weightKg !== null || record.waistCm !== null,
+              (record) =>
+                record.weightKg !== null ||
+                record.waistCm !== null ||
+                record.steps !== null,
             )
               ? `No ${metric} entries in this period`
               : `Add a measurement to see your ${metric} chart.`}

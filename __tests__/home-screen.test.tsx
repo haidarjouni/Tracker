@@ -91,12 +91,13 @@ it('resets to the latest point after refreshed Body data and units arrive', asyn
   expect(card('Weight').getByText('175.49 lb')).toBeTruthy();
 });
 
-it('keeps both cards during loading, read failures, retry, and empty history', async () => {
+it('keeps all three cards during loading, read failures, retry, and empty history', async () => {
   const data = loaded();
   jest.mocked(useHomeData).mockReturnValue({ ...data, loading: true });
   const view = await render(<HomeScreen />);
   expect(screen.getByText('Loading weight...')).toBeTruthy();
   expect(screen.getByText('Loading waist...')).toBeTruthy();
+  expect(screen.getByText('Loading steps...')).toBeTruthy();
   expect(screen.queryByText('79.6 kg')).toBeNull();
   jest.mocked(useHomeData).mockReturnValue({ ...data, error: true });
   await view.rerender(<HomeScreen />);
@@ -112,7 +113,10 @@ it('keeps both cards during loading, read failures, retry, and empty history', a
   expect(
     screen.getByText('Add a measurement to see your waist chart.'),
   ).toBeTruthy();
-  expect(screen.getAllByText('No entries this week')).toHaveLength(2);
+  expect(
+    screen.getByText('Add a measurement to see your steps chart.'),
+  ).toBeTruthy();
+  expect(screen.getAllByText('No entries this week')).toHaveLength(3);
 });
 
 it('shows one selectable entry without a period change', async () => {
@@ -123,5 +127,45 @@ it('shows one selectable entry without a period change', async () => {
   expect(card('Weight').getAllByText('79.6 kg')).toHaveLength(2);
   expect(screen.getByLabelText('Previous weight measurement')).toBeDisabled();
   expect(screen.getByLabelText('Next weight measurement')).toBeDisabled();
-  expect(screen.getAllByText('Not enough entries for change')).toHaveLength(2);
+  expect(screen.getAllByText('Not enough entries for change')).toHaveLength(3);
+});
+
+it('shows independent Steps selection, weekly explanation, history and reloads', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const stepRecords = records.map((record, index) => ({
+    ...record,
+    steps: [4000, 9000, 0, null, 1000, 2000][index],
+  }));
+  jest
+    .mocked(useHomeData)
+    .mockReturnValue({ ...loaded(), records: stepRecords });
+  const view = await render(<HomeScreen />);
+  expect(card('Steps').getByText('2000 steps')).toBeTruthy();
+  expect(card('Steps').getByText('1000 steps')).toBeTruthy();
+  expect(card('Steps').getByText('−7000 steps in period')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText('Previous steps measurement'));
+  expect(card('Steps').getByText(/Nov 4, 2026 · Selected/)).toBeTruthy();
+  expect(card('Weight').getByText(/Nov 5, 2026 · Latest/)).toBeTruthy();
+  await fireEvent.press(
+    screen.getByLabelText("How this week's steps average is calculated"),
+  );
+  expect(alert).toHaveBeenCalledWith(
+    "How this week's average is calculated",
+    expect.stringContaining('(0 + 1000 + 2000) ÷ 3 = 1000 steps'),
+  );
+  await fireEvent.press(screen.getByLabelText('Previous period'));
+  expect(card('Steps').getByText('4000 steps')).toBeTruthy();
+  expect(card('Steps').getByText('1000 steps')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText('30 days'));
+  expect(card('Steps').getByText(/Nov 5, 2026 · Latest/)).toBeTruthy();
+  jest.mocked(useHomeData).mockReturnValue({
+    ...loaded(),
+    unit: 'imperial',
+    revision: 2,
+    records: [{ ...records[5], steps: 0 }],
+  });
+  await view.rerender(<HomeScreen />);
+  expect(card('Steps').getAllByText('0 steps')).toHaveLength(2);
+  expect(screen.getByLabelText('Previous steps measurement')).toBeDisabled();
+  alert.mockRestore();
 });

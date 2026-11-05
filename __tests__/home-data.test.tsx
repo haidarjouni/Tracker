@@ -152,7 +152,7 @@ it('invalidates pending requests on blur and removes the foreground listener on 
   expect(listeners.size).toBe(0);
 });
 
-it('uses a bound, chronological query that excludes steps-only and future records', async () => {
+it('uses a bound, chronological query that includes steps-only records and excludes future records', async () => {
   const actual = jest.requireActual<
     typeof import('@/features/home/repository')
   >('@/features/home/repository');
@@ -163,7 +163,9 @@ it('uses a bound, chronological query that excludes steps-only and future record
   );
   const [sql, date] = getAllAsync.mock.calls[0];
   expect(sql).toContain('date <= ?');
-  expect(sql).toContain('(weight_kg IS NOT NULL OR waist_cm IS NOT NULL)');
+  expect(sql).toContain(
+    '(weight_kg IS NOT NULL OR waist_cm IS NOT NULL OR steps IS NOT NULL)',
+  );
   expect(sql).toContain('ORDER BY date ASC');
   expect(date).toBe('2026-11-05');
 });

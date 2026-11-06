@@ -39,9 +39,10 @@ function confirmDelete(): Promise<boolean> {
   });
 }
 
-export function useBodyEditor() {
+export function useBodyEditor(initialDate = localDate()) {
   const db = useSQLiteContext();
-  const [date, setDate] = useState(localDate);
+  const [openingDate] = useState(initialDate);
+  const [date, setDate] = useState(initialDate);
   const [unit, setUnit] = useState<UnitSystem>('metric');
   const [record, setRecord] = useState<BodyRecord | null>(null);
   const [draft, setDraft] = useState<BodyDraft>(() =>
@@ -100,11 +101,11 @@ export function useBodyEditor() {
   useEffect(() => {
     const requests = loadId;
     operation.current = true;
-    void read(localDate(), ++requests.current);
+    void read(openingDate, ++requests.current);
     return () => {
       requests.current++;
     };
-  }, [read]);
+  }, [read, openingDate]);
 
   useEffect(() => {
     if (!notice) return;

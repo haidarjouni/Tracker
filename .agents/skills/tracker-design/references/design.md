@@ -1,138 +1,88 @@
 # Tracker design system
 
-## Purpose and scope
+## Approved direction
 
-Adapted from the user-supplied **WattVision** design document. Retain its calm, technical character: charcoal backgrounds, cyan data and actions, restrained red/green states, rounded cards, Inter typography, and monospaced measurements. Tracker is a personal offline fitness app; examples use body measurements, routines, workouts, completed sets, and personal records.
+Tracker is a compact offline health utility inspired by the light WattVision dashboard. Lead with today's status and one logging action. Detailed tools belong on focused screens. Use clear hierarchy, compact sections, predictable interactions, and concise feedback; avoid oversized headers, repeated outlined boxes, decorative effects, and permanent forms on Home.
 
-This reference is self-contained; the original Downloads file is not needed. It defines future UI work. Updating this skill does not change existing screens, theme tokens, dependencies, or fonts.
+Update this reference before implementing new design decisions. Keep modules small and focused. Preserve saved records, measurement semantics, step shortcuts, and unsaved-change protection. Startup timing is outside this redesign.
 
-Contents: [palette](#palette), [typography](#typography), [spacing and layout](#spacing-and-layout), [component guidance](#component-guidance), [implementation and migration](#implementation-and-migration), [verification](#verification).
+## Foundations
 
-## Palette
+| Role                       | Light     | Dark      |
+| -------------------------- | --------- | --------- |
+| Background / surface       | `#F7F8FA` | `#121212` |
+| Raised card                | `#FFFFFF` | `#1E1E1E` |
+| Input surface              | `#FFFFFF` | `#121212` |
+| Overlay / pressed          | `#EEF1F4` | `#252525` |
+| Primary text               | `#18232D` | `#FFFFFF` |
+| Secondary text             | `#596573` | `#A1A1AA` |
+| Decorative border          | `#E1E5EA` | `#2C2C2E` |
+| Essential control boundary | `#74808C` | `#707075` |
+| Accent                     | `#2563EB` | `#8AB4FF` |
+| Soft accent                | `#EAF0FE` | `#192D4D` |
+| On accent                  | `#FFFFFF` | `#121212` |
+| Success                    | `#24733D` | `#32D74B` |
+| Error                      | `#B42318` | `#FF5147` |
+| Error surface              | `#FFF0EE` | `#3A1C1C` |
+| Modal scrim                | `#000000` | `#000000` |
 
-Use these semantic colors as the target contract. Additional surfaces and control outlines fill gaps in the source while preserving its palette.
+Keep colors in `src/theme/tokens.json`; navigation and NativeWind consume the same semantic tokens. Modals dim the underlying screen with the scrim token at 50% opacity in both themes. Text requires 4.5:1 contrast; essential boundaries require 3:1. Pair state colors with labels/icons. Do not judge body changes as good/bad without goal context.
 
-| Token / class suffix                             | Value     | Role                                                |
-| ------------------------------------------------ | --------- | --------------------------------------------------- |
-| `background`, `surface`                          | `#121212` | App background                                      |
-| `surface-raised`                                 | `#1E1E1E` | Cards                                               |
-| `surface-sunken`                                 | `#121212` | Inputs within cards                                 |
-| `surface-overlay`                                | `#252525` | Sheets, menus, pressed rows                         |
-| `accent`                                         | `#00E5FF` | Primary actions, selected states, main chart series |
-| `success`                                        | `#32D74B` | Successful save or completed workout                |
-| `error`                                          | `#FF453A` | Invalid input, failures, destructive actions        |
-| `foreground`, `content-primary`                  | `#FFFFFF` | Main text                                           |
-| `muted`, `content-secondary`, `content-tertiary` | `#98989D` | Labels, supporting text, metadata                   |
-| `border-default`                                 | `#2C2C2E` | Decorative card borders, dividers, chart grid       |
-| `border-control`                                 | `#707075` | Essential control outlines                          |
-| `alert-surface`                                  | `#3A1C1C` | Error panel background                              |
-| `chart-area`                                     | `#30D158` | Optional secondary area-chart tint                  |
+- Typography: installed Inter 400/500/600. Headings 24/30, sections 16/24 or 20/26, body 14/21 or 16/24, metadata 12/16, inputs 16/24. Reserve JetBrains Mono 700 at 24–28/32–36 for prominent measurements; history and supporting values use Inter.
+- Spacing: 4, 8, 12, 16, 24, 32 logical units. Screen margins 16, card padding 12–16, related gaps 8–12. Maximum content width 640.
+- Shape: cards 16 radius, controls 12, subtle dividers, no decorative halos or shadows.
+- Preserve minimum 44 × 44 touch targets and system text scaling. Use minimum heights and wrapping; stack paired cards on narrow layouts or large text.
+- Use consistent 20–24-unit Font Awesome Free Solid SVG definitions through the shared Icon wrapper and installed react-native-svg renderer. Import only the icons used; keep them bundled offline. Icon buttons have accessible names and focus/pressed feedback. Tab icons accompany labels.
+- Preserve NativeWind 4 / Tailwind 3 and complete static utility strings. Exact spacing uses px-valued tokens (`compact` = 12, `sp-3` = 16); ordinary Tailwind rem keys are not exact native px.
 
-Cyan is the dominant accent. Use green and red only for meaningful states with a text label or icon; do not label an increase in body weight or a decrease in waist size as good or bad without feature context. Keep backgrounds dark and neutral. Use icons that identify Tracker actions, such as a dumbbell, ruler, or history symbol, with visible labels where meaning is unclear.
+## Screens and navigation
 
-### Contrast and state
+### Today
 
-- Require at least 4.5:1 for ordinary enabled text. Secondary text meets this on the opaque neutral surfaces above, including overlays (approximately 5.34:1).
-- Cyan-filled actions and selected chips use `#121212` labels and icons, not white. Dark labels on cyan provide approximately 12.18:1 contrast. Use dark labels on filled red or green controls too.
-- The source's `#2C2C2E` border is decorative. It must not be the only way to locate an input, selection control, or focus state. Essential boundaries use `border-control`, which exceeds 3:1 against the listed neutral surfaces; focus uses a visible cyan outline.
-- Source red text on `alert-surface` narrowly clears 4.5:1 (approximately 4.52:1). Prefer white explanatory text with a red label, icon, or edge. Recheck any opacity or tint rather than assuming the opaque ratios still apply.
-- Disabled controls expose their disabled state and remain identifiable. Avoid blanket opacity reductions that make necessary labels unreadable. Selection, success, and errors must remain understandable without color.
+Header shows Today, current local date, and settings icon. Weight and Waist share a row when space permits, followed by a compact Steps row. Show today's values only; missing fields say "Not logged". One full-width primary action says "Log measurements" or "Edit today" when any entry exists. At a typical narrow-phone default text scale, this summary and action precede scrolling.
 
-## Typography
+Progress uses one card with Weight / Waist / Steps segmented selection, default Weight over 30 days. Show latest recorded value within the period with its actual date, a compact faithful chart, and "View trends". No period arrows, point steppers, or average help in the preview. Show the three most recent saved check-ins and "View history" below.
 
-Use **Inter** for headings, body, labels, and editable fields. Use **JetBrains Mono** as the default numeric family for prominent measurements, timers, and aligned history values. Fira Code was an alternative in the source; use it only if a future task explicitly chooses it.
+### Navigation and History
 
-Sizes below are CSS px for web and logical layout units for native, with system text scaling enabled. Use minimum heights and allow wrapping instead of clipping enlarged text.
+Today, Workout, and History are visible tabs with icons and labels, in that order. Exercises open from Workout's Explore action in the root stack; there is no visible Exercises tab. Editor, trends, and Settings are root-stack screens above tabs. Legacy `/body` opens today's editor.
 
-| Role                             | Family / weight                    | Size  | Line height |
-| -------------------------------- | ---------------------------------- | ----- | ----------- |
-| Screen heading                   | Inter 600                          | 24    | 30          |
-| Section heading                  | Inter 600                          | 20    | 26          |
-| Prominent measurement            | JetBrains Mono 700                 | 24–28 | 32–36       |
-| Body and action label            | Inter 400 / 600                    | 14–16 | 20–24       |
-| Editable input                   | Inter 400                          | 16    | 24          |
-| Supporting label / history value | Inter 400–500 / JetBrains Mono 400 | 14    | 20          |
-| Brief metadata                   | Inter 400–500                      | 12    | 16          |
+History is one full-height virtualized date list, including unlogged dates back to the earliest record, with incremental loading. Use simple rows and dividers rather than a card around every date. Tap a date to edit it; include an action to log today or choose a past date. Empty history offers the same action. Refresh after returning from edits or Settings.
 
-Default to 14 for compact body copy and 16 for longer reading or primary actions. Reserve 12 for brief metadata, not instructions or editable text. Keep units visible: `78.4 kg`, `84 cm`, `3 × 10 reps`, or `42:15`. A measurement can use a smaller adjacent unit if both remain readable and announced together.
+### Measurement editor
 
-The desktop source uses 32px KPIs. Tracker's phone default is 24–28; avoid large hero numbers and oversized headers. Use typography and alignment to clarify information, with one prominent value per card when useful.
+Dedicated screen with Back, heading, date picker, three persistent labels/unit suffixes, and full-width Save. Keep fields and Save reachable with the keyboard open. Preserve optional fields, decimals, step shortcuts, future-date rejection, validation, delete confirmation, and unsaved-change guards for Back/gestures/date changes. Units live in Settings.
 
-## Spacing and layout
+Show step shorthand help only while that field is focused; continue showing the interpreted total when entered. Removal instructions live behind a small help button. Successful save returns to the originating screen with brief accessible confirmation; failures retain drafts. Direct entry without navigation history returns to Today.
 
-Use a compact rhythm of 4, 8, 12, 16, 24, and 32 logical units. Default card padding is **12–16**, related-element gaps **8–12**, and screen horizontal padding **16**. Use 20–24 between distinct sections when needed; large empty bands are not a default.
+### Trends
 
-Cards retain the source's **16** corner radius with a subtle 1-unit decorative border. Use **12** for controls and **9999** for compact pill chips; actions can use a 12-unit radius. Keep effects minimal: flat surfaces, clear outlines, and no decorative halos or animated data-card effects.
+Show one metric at a time with Weight / Waist / Steps selection. Preserve 7D / 30D / 90D / All, period navigation, point inspection with accessible previous/next controls, weekly averages, and calculation help. Default to the metric passed from Today or Weight. Reset point selection on metric/range/data changes.
 
-The source's 12-column desktop dashboard becomes:
+Separate header, plot, axes, and footer with explicit vertical spacing to prevent collisions. Use blue line/subtle area tint, thin neutral grid, readable units/dates, and actual points without overshooting curve smoothing. The preview can have a shorter chart than detail.
 
-- A single-column scrollable phone screen with a short title, the main measurement or action, and relevant history.
-- One or two measurement cards per row only when labels, units, and scaled text fit comfortably; stack them on narrow phones.
-- A full-width trend chart with supporting feedback inline below it. Do not reserve a narrow side panel for alerts.
-- Additional columns on tablets or web only when they improve reading order. Do not require horizontal scrolling to read ordinary forms or history.
+### Settings and feedback
 
-Keep content flexible across safe areas and keyboard changes. Use at least **44 × 44** logical units for every interactive target, including icons and small visual chips. Compact refers to information density, not smaller touch areas. Use minimum heights, generous enough internal padding, and wrapping so controls can grow with system font scaling.
+Settings contains Light / Dark and Metric / Imperial using existing persistence. New installs default light; saved preferences survive. Read/save failures appear inline with recovery.
 
-## Component guidance
+Primary actions use blue fill, `on-accent` labels, 12 radius, minimum 44 height. Secondary links/icon buttons use quiet surfaces and focus indicators. Inputs retain essential outlines. Segmented choices use a neutral track, raised selected surface, accent label, and accessible selection.
 
-### Measurement and workout cards
+Loading, empty, and error states are local and concise. Successful saves show brief inline status plus screen-reader announcement after returning. Never substitute an old value into today's summary. Extend existing SQLite only for approved exercise features; no onboarding, goals, or streaks.
 
-Use a raised charcoal surface, 16 radius, 12–16 padding, and a decorative border. Show a short label, the value with unit, and only useful supporting context such as the date. A workout card can show routine name, duration, and completed sets without forcing every value into a tiny cell.
+### Exercises-first phase (approved November 2026)
 
-Keep the primary measurement cyan where emphasis helps; routine content stays white or secondary gray. A personal record may receive a concise label or icon rather than an elaborate celebration.
+Workout uses a centered 24-unit title without a chevron or view-switch control, a wide neutral Start Empty Workout button, Routines heading with folder-plus, and side-by-side New Routine / Explore actions. Start Empty, New Routine, and folder-plus are disabled, with one concise Coming later explanation. Explore opens the functional exercise browser. Stack action buttons at narrow widths or large text.
 
-### Actions and selection
+The root-stack browser has Back / centered Exercises / Create, outlined search, equal equipment and muscle filters, and a virtualized list. Header side slots expand with text scaling; Create uses a compact 14-unit single-line label and retains a 44-unit touch target. At large text sizes or very narrow widths, place the title above the Back/action row to preserve readable controls. Sections are Recently Viewed, Custom Exercises, then Exercise Library; each exercise appears once. Rows align a 52-unit static thumbnail, emphasized name, primary target muscle, optional Custom tag, and chevron with subtle dividers. Search and filter state and scroll position survive detail/editor navigation. Filters match primary or secondary muscles. No results offers Create Custom Exercise.
 
-- Primary: cyan fill, dark Inter 600 label, 12 radius, minimum 44 height, and about 12–16 horizontal / 10 vertical padding.
-- Secondary: neutral surface, white label, and a visible control outline. Use cyan for selected or focused state.
-- Destructive: a clearly labeled red action for deletion; filled variants use dark text. Use error feedback for validation without making an ordinary save action destructive.
-- Filters: compact pills with a minimum 44 target. Selected pills can use cyan fill and dark text; expose selected state.
-- Pressed feedback: a subtle neutral surface change or tested color adjustment. Keep focus visible and do not depend on web hover for mobile operation.
+Detail has Back / centered wrapping exercise name / More options and a Summary / History / How to underlined tab row, without bottom tabs. Summary shows one static illustration, primary and secondary muscles (None if empty), logging-help modal, and a heaviest-weight-only line graph with 3 months / year / all-time selection. Each graph point is maximum entered external weight in a completed workout; exclude assisted and non-weight modes. Graph/history show honest empty states until the workout engine exists. No volume, 1RM, leaderboard, sharing, animation, video, or invented records. How to shows the same static illustration and numbered instructions. Preserve image aspect ratio and readable name/text fallbacks.
 
-Favor labels such as "Save", "Add measurement", and "Start workout". One clear primary action per task is usually enough.
+Barbell help includes the bar and plates. Two-dumbbell help sums both dumbbells; single-dumbbell movements explain actual load used. More options persist an exercise-specific kg/lb preference, inheriting global units initially. Custom entries additionally expose Edit, Duplicate, and confirmed Archive.
 
-### Forms
+Custom editor uses persistent labels, required name/equipment/tracking mode/one primary muscle, optional secondary muscles, numbered written instructions, and optional private phone photo. Mode is immutable after first save. Protect unsaved changes and retain forms on failure. Photos can be picked, replaced, or removed; failures leave text usable. Create, edit, duplicate, and archive are functional offline. Bundled definitions are read-only. Catalog entries use one primary (first source-listed) and normalized secondary muscles, stable IDs and licensed local static art.
 
-Use persistent labels, 16-unit editable text, 12 radius, minimum 44 height, and `border-control` for the resting input boundary. Use cyan on focus and red plus a concise explanation for invalid values. Keep units next to the field, avoid placeholders as the only label, and provide an appropriate keyboard without changing validation rules.
-
-Helpers appear only when they resolve ambiguity. Keep values, validation, and the main action visible or reachable with the keyboard open. Preserve existing behavior for dates, decimals, draft edits, and saving.
-
-### History and lists
-
-Translate desktop tables to compact rows: date or workout at the leading edge, measurement and unit aligned at the trailing edge, and optional secondary context below. Use monospaced values, 8–12 vertical spacing, and subtle dividers. Interactive rows retain a minimum 44 height and can grow for large text.
-
-Stack secondary details when a row gets crowded. Essential actions stay discoverable without hover. Use the existing list infrastructure appropriate to data size and avoid rendering long histories all at once.
-
-### Charts and feedback
-
-Use cyan for the main series, thin `#2C2C2E` grid lines, muted axis labels, and explicit units. An optional green area tint follows the source; use it only if it clarifies the data. Plot actual Tracker values faithfully without smoothing away meaningful changes. Keep labels legible, avoid thick borders, and pair the chart with a readable latest value or summary.
-
-Errors may use the source's dark-red panel and 4-unit red leading edge with white explanation text. Use a short message and a clear recovery action such as "Try again". Empty and loading states should be brief and useful. Essential feedback belongs inline or in an accessible existing sheet, not in hover-only tooltips.
-
-## Implementation and migration
-
-### Installed state at this update
-
-The working tree uses Expo **58** (`~58.0.21`), NativeWind **4.2.7**, and Tailwind CSS **3.4.17**. Reinspect these files before implementation; this snapshot can change.
-
-- `src/theme/tokens.json` currently contains the purple theme: background `#1E1B4B`, raised `#2E2A6E`, sunken `#141136`, overlay `#3D3890`, purple `nebula: #A78BFA`, yellow `star: #FDE047`, success `#4ADE80`, and error `#F87171`. Its content colors are `#F5F3FF`, `#DDD6FE`, and `#C4B5FD`, with border `#8B82C3`.
-- `tailwind.config.js` imports those colors. Its font aliases use Fredoka 600/700 for headings, DM Sans 400/500/600 for body, and Space Mono 400 for numbers. Its `h1` size is 36. These are migration inputs, not the target design.
-- `package.json` includes `@expo-google-fonts/fredoka`, `@expo-google-fonts/dm-sans`, and `@expo-google-fonts/space-mono`. `src/app/_layout.tsx` loads those families. Inter and JetBrains Mono are not yet installed or registered.
-- The root navigation theme uses `colors.nebula`; `src/app/(tabs)/_layout.tsx` uses `colors.star` for the active tab and DM Sans for tab labels. Shared `ActionButton`, `AppStartup`, and body feature UI also consume existing tokens or font classes.
-
-### Future UI migration
-
-When a UI task authorizes applying this contract, update the relevant shared foundations and consumers together:
-
-1. Put target colors in `src/theme/tokens.json`; preserve compatible semantic aliases such as `foreground` and `muted`. Replace direct uses of old accent keys with `accent` in the affected UI, navigation, and startup surfaces. Do not leave undefined token references; remove old keys only after checking their consumers.
-2. Bundle licensed Inter 400/500/600 and JetBrains Mono 400/700 fonts for offline use using the installed Expo version's supported workflow. Follow `AGENTS.md` for versioned docs and SDK-compatible package installation. Update the root loader, Tailwind aliases, and any direct family names together, including error/fallback startup paths. Verify actual Android and iOS family names and weight support; a font utility alone does not load a font.
-3. Remap existing `heading-bold` and `heading-semibold` aliases to Inter 600 if retained, body aliases to the appropriate Inter weights, and `mono` to JetBrains Mono 400; add a dedicated numeric bold alias for measurements. Reduce the heading scale and add 24–28 measurement styles. Avoid relying on synthesized custom-font weights.
-4. Keep the NativeWind 4 preset, Tailwind 3 setup, and existing CSS directives. Use complete class alternatives. Put text colors and families on text components rather than assuming wrapper inheritance.
-5. Express exact design sizes in px-valued theme extensions or static arbitrary utilities such as `p-[12px]` and `gap-[8px]`. Existing `sp-3` is 16, not 12; the current named scale has no 12-unit step. NativeWind's installed default `inlineRem` is 14, so ordinary Tailwind spacing keys must not be described as exact native px values. Do not change global rem sizing for an isolated screen.
-6. Check affected consumers before removing old font dependencies or aliases. This skill update itself performs none of that migration.
+Keep catalog/data, repositories, photo handling, forms, detail tabs, and chart modules focused. Do not implement routines, session logging/timers, backup/restore, or workout dashboard changes in this phase.
 
 ## Verification
 
-For future UI work, verify a narrow phone layout, system font scaling, at least 44-by-44 targets, actual text/control contrast, pressed and focus states, accessible names and states, and keyboard visibility. Check relevant loading, empty, error, and save states. Preserve existing fitness data semantics and respect reduced motion. Test Android first and iOS where available.
-
-Run project lint and typecheck. Report unavailable runtime checks clearly. A documentation-only update needs skill/frontmatter validation, working reference links, Markdown/YAML formatting, and confirmation that the target guidance is consistent throughout.
+Run lint, typecheck, and relevant Jest tests. Cover Today logging, dated editing, save failure/deletion, guarded navigation, settings persistence, focus refresh, midnight rollover, partial/empty records, and chart selection. Review narrow layout, large text, keyboard, accessible names/states, and contrast. Do not launch emulators; report unavailable physical-device visual checks honestly.

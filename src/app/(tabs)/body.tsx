@@ -1,1 +1,5 @@
-export { default } from '@/features/body/screens/BodyScreen';
+import { Redirect } from 'expo-router';
+
+export default function BodyRedirect() {
+  return <Redirect href="/measurements" />;
+}

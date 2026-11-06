@@ -20,6 +20,7 @@ export function MeasurementField({
   placeholder = '\u2014',
   onFocus,
   onLayout,
+  onBlur,
 }: {
   label: string;
   unit: string;
@@ -29,8 +30,9 @@ export function MeasurementField({
   disabled: boolean;
   hint?: string;
   placeholder?: string;
-  onFocus: () => void;
-  onLayout: (event: LayoutChangeEvent) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  onLayout?: (event: LayoutChangeEvent) => void;
 }) {
   const [focused, setFocused] = useState(false);
   const { colors } = useAppTheme();
@@ -45,7 +47,7 @@ export function MeasurementField({
       </Text>
       <View
         style={{ width: Math.min(200, 140 * fontScale), maxWidth: '100%' }}
-        className={`min-h-[44px] flex-row items-center gap-sp-1 rounded-[8px] border bg-surface-sunken px-sp-2 ${error ? 'border-error' : focused ? 'border-accent' : 'border-border-control'}`}
+        className={`min-h-[44px] flex-row items-center gap-sp-1 rounded-control border bg-surface-sunken px-sp-2 ${error ? 'border-error' : focused ? 'border-accent' : 'border-border-control'}`}
       >
         <TextInput
           accessibilityLabel={`${label} (${unit})`}
@@ -58,9 +60,12 @@ export function MeasurementField({
           onChangeText={onChange}
           onFocus={() => {
             setFocused(true);
-            onFocus();
+            onFocus?.();
           }}
-          onBlur={() => setFocused(false)}
+          onBlur={() => {
+            setFocused(false);
+            onBlur?.();
+          }}
           keyboardType="decimal-pad"
           placeholder={placeholder}
           placeholderTextColor={colors.muted}

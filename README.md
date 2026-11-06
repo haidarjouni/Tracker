@@ -1,6 +1,33 @@
 # Tracker
 
-Personal, offline fitness tracker for Android. Body tracking is implemented; the remaining planned features are described in [goal.md](goal.md).
+Personal, offline fitness tracker for Android. Home charts and Body tracking are implemented; the remaining planned features are described in [goal.md](goal.md).
+
+## Offline exercise library
+
+Workout's Explore action opens 700 bundled exercises with static illustrations,
+primary/secondary muscles, written instructions, and local search and filters.
+Custom exercises, photos, recently viewed entries, and per-exercise kg/lb choices
+stay on the phone. Workout logging and recorded-performance history come later.
+
+Exercise data by [RepDB (repdb.co)](https://repdb.co). The pinned source,
+normalization, explicit tracking-mode assignments, and reproduction tool are
+documented in [the catalog notes](src/features/exercises/catalog/README.md).
+Data and illustrations are bundled for in-app use under the
+[RepDB Free Tier License](assets/exercises/LICENSE.md).
+
+Interface icons use [Font Awesome Free](https://fontawesome.com/) by Fonticons,
+Inc., licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Only the selected SVG definitions are bundled locally.
+
+## Home dashboard
+
+Home shows stacked Weight, Waist, and Steps cards with shared 7D, 30D, 90D, and All history controls. It opens on the last 30 calendar days, including today. Period arrows move by the selected number of days. Points use elapsed calendar time, so skipped days remain gaps rather than zero measurements.
+
+Tap or drag horizontally to inspect an actual entry, or use each card's previous/next measurement buttons. Selection persists until the window or saved data changes. Straight chart segments avoid overshooting recorded values. Each card shows its period change and an independent Monday-through-today average; browsing older periods does not change the current-week average. The information button explains the calculation using logged values.
+
+Add measurement opens the existing Body editor. Home reloads saved records and unit preferences on return, foregrounding, and local date changes. Everything stays offline in SQLite.
+
+Steps uses manually logged daily totals from Body. Logged zero-step days count toward the weekly average; missing days do not. Steps stay unchanged when switching between metric and imperial units, and steps-only records are included in history navigation.
 
 ## Body tracking
 
@@ -10,7 +37,7 @@ Choose Metric (kg/cm) or Imperial (lb/in). The preference is remembered locally,
 
 Daily history includes empty days between your earliest saved record and today, loading older dates in batches. Tap a day to edit it. Clear a saved field and press Save to remove that value; removing the entire day requires confirmation. Unsaved edits prompt Save, Discard, or Keep editing before changing dates, units, tabs, or navigating back. Drafts remain in memory when backgrounded but do not survive a forced app closure.
 
-All records and preferences live in the phone's SQLite database. Charts, automatic step counting, cloud sync, and workout features are not included yet.
+All records and preferences live in the phone's SQLite database. Automatic step counting, cloud sync, and workout features are not included yet.
 
 ## Run on your phone
 
@@ -113,7 +140,9 @@ Use `npm test` for one test run, `npm run test:watch` while developing, or `npm 
 
 ## Later work
 
-Body tracking defaults to a white/light theme with a Light/Dark toggle in its header. The choice is saved locally and also updates navigation, date pickers, and native controls. Both modes use compact controls, teal/cyan accents, and bundled offline Inter and JetBrains Mono fonts. Home charts, workouts, routines, and exercises remain to be implemented. Add chart and notification packages when those features need them.
+The bottom tabs are Today, Workout, and History. Workout's Explore action opens the offline exercise library: 700 bundled movements with static illustrations, primary/secondary muscles, instructions, search and filters, and Recently Viewed. Custom exercises support creation, editing, duplication, archival, unit preferences, and private resized photos. Exercise Summary, History, and How to screens are available; history and the heaviest-weight graph remain empty until completed-workout logging is implemented.
+
+Settings preserves the Light/Dark and Metric/Imperial choices. Both themes use compact controls, semantic blue accents, and bundled offline Inter and JetBrains Mono fonts. Routines, workout logging/timers, backup/restore, goals, and predictions remain future work; the Workout page labels its future controls as coming later.
 
 Start with Expo Go. When validating custom notification sounds and Android native configuration, add `expo-dev-client` with `npx expo install expo-dev-client` and create a development build. A local Android build requires Android Studio and an SDK-compatible JDK; run `npx expo run:android --device` once configured. Native folders are generated by Expo, not maintained by hand.
 

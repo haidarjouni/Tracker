@@ -14,6 +14,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppStartup } from '@/components/ui/AppStartup';
 import { NavigationGuardProvider } from '@/components/ui/NavigationGuard';
+import { SaveNoticeProvider } from '@/components/ui/SaveNotice';
 import { DATABASE_NAME, initializeDatabase } from '@/db/client';
 import { AppThemeProvider, useAppTheme } from '@/theme/AppThemeProvider';
 
@@ -89,16 +90,19 @@ function RootContent() {
               onError={onError}
             >
               <NavigationGuardProvider>
-                <Stack
-                  screenOptions={{
-                    contentStyle: { backgroundColor: colors.background },
-                  }}
-                >
-                  <Stack.Screen
-                    name="(tabs)"
-                    options={{ headerShown: false }}
-                  />
-                </Stack>
+                <SaveNoticeProvider>
+                  <Stack
+                    screenOptions={{
+                      headerShown: false,
+                      contentStyle: { backgroundColor: colors.background },
+                    }}
+                  >
+                    <Stack.Screen
+                      name="(tabs)"
+                      options={{ headerShown: false }}
+                    />
+                  </Stack>
+                </SaveNoticeProvider>
               </NavigationGuardProvider>
             </SQLiteProvider>
           </>

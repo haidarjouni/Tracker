@@ -42,6 +42,13 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="workouts"
+        options={{
+          title: 'Workout',
+          tabBarIcon: ({ color }) => <Icon name="workout" color={color} />,
+        }}
+      />
+      <Tabs.Screen
         name="history"
         options={{
           title: 'History',
@@ -49,8 +56,6 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen name="body" options={{ href: null }} />
-      <Tabs.Screen name="workouts" options={{ href: null }} />
-      <Tabs.Screen name="exercises" options={{ href: null }} />
     </Tabs>
   );
 }

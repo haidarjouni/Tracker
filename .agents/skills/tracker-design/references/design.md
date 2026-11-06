@@ -24,14 +24,15 @@ Update this reference before implementing new design decisions. Keep modules sma
 | Success                    | `#24733D` | `#32D74B` |
 | Error                      | `#B42318` | `#FF5147` |
 | Error surface              | `#FFF0EE` | `#3A1C1C` |
+| Modal scrim                | `#000000` | `#000000` |
 
-Keep colors in `src/theme/tokens.json`; navigation and NativeWind consume the same semantic tokens. Text requires 4.5:1 contrast; essential boundaries require 3:1. Pair state colors with labels/icons. Do not judge body changes as good/bad without goal context.
+Keep colors in `src/theme/tokens.json`; navigation and NativeWind consume the same semantic tokens. Modals dim the underlying screen with the scrim token at 50% opacity in both themes. Text requires 4.5:1 contrast; essential boundaries require 3:1. Pair state colors with labels/icons. Do not judge body changes as good/bad without goal context.
 
 - Typography: installed Inter 400/500/600. Headings 24/30, sections 16/24 or 20/26, body 14/21 or 16/24, metadata 12/16, inputs 16/24. Reserve JetBrains Mono 700 at 24–28/32–36 for prominent measurements; history and supporting values use Inter.
 - Spacing: 4, 8, 12, 16, 24, 32 logical units. Screen margins 16, card padding 12–16, related gaps 8–12. Maximum content width 640.
 - Shape: cards 16 radius, controls 12, subtle dividers, no decorative halos or shadows.
 - Preserve minimum 44 × 44 touch targets and system text scaling. Use minimum heights and wrapping; stack paired cards on narrow layouts or large text.
-- Use consistent 20–24-unit outlined SVG icons with installed `react-native-svg`. Icon buttons have accessible names and focus/pressed feedback. Tab icons accompany labels.
+- Use consistent 20–24-unit Font Awesome Free Solid SVG definitions through the shared Icon wrapper and installed react-native-svg renderer. Import only the icons used; keep them bundled offline. Icon buttons have accessible names and focus/pressed feedback. Tab icons accompany labels.
 - Preserve NativeWind 4 / Tailwind 3 and complete static utility strings. Exact spacing uses px-valued tokens (`compact` = 12, `sp-3` = 16); ordinary Tailwind rem keys are not exact native px.
 
 ## Screens and navigation
@@ -44,7 +45,7 @@ Progress uses one card with Weight / Waist / Steps segmented selection, default 
 
 ### Navigation and History
 
-Only Today and History are visible tabs with icons and labels. Hide Workouts and Exercises until functional. Editor, trends, and Settings are root-stack screens above tabs. Legacy `/body` opens today's editor.
+Today, Workout, and History are visible tabs with icons and labels, in that order. Exercises open from Workout's Explore action in the root stack; there is no visible Exercises tab. Editor, trends, and Settings are root-stack screens above tabs. Legacy `/body` opens today's editor.
 
 History is one full-height virtualized date list, including unlogged dates back to the earliest record, with incremental loading. Use simple rows and dividers rather than a card around every date. Tap a date to edit it; include an action to log today or choose a past date. Empty history offers the same action. Refresh after returning from edits or Settings.
 
@@ -66,7 +67,21 @@ Settings contains Light / Dark and Metric / Imperial using existing persistence.
 
 Primary actions use blue fill, `on-accent` labels, 12 radius, minimum 44 height. Secondary links/icon buttons use quiet surfaces and focus indicators. Inputs retain essential outlines. Segmented choices use a neutral track, raised selected surface, accent label, and accessible selection.
 
-Loading, empty, and error states are local and concise. Successful saves show brief inline status plus screen-reader announcement after returning. Never substitute an old value into today's summary. Reuse existing persistence: no new database schema, onboarding, goals, streaks, or training features.
+Loading, empty, and error states are local and concise. Successful saves show brief inline status plus screen-reader announcement after returning. Never substitute an old value into today's summary. Extend existing SQLite only for approved exercise features; no onboarding, goals, or streaks.
+
+### Exercises-first phase (approved November 2026)
+
+Workout uses a centered 24-unit title without a chevron or view-switch control, a wide neutral Start Empty Workout button, Routines heading with folder-plus, and side-by-side New Routine / Explore actions. Start Empty, New Routine, and folder-plus are disabled, with one concise Coming later explanation. Explore opens the functional exercise browser. Stack action buttons at narrow widths or large text.
+
+The root-stack browser has Back / centered Exercises / Create, outlined search, equal equipment and muscle filters, and a virtualized list. Header side slots expand with text scaling; Create uses a compact 14-unit single-line label and retains a 44-unit touch target. At large text sizes or very narrow widths, place the title above the Back/action row to preserve readable controls. Sections are Recently Viewed, Custom Exercises, then Exercise Library; each exercise appears once. Rows align a 52-unit static thumbnail, emphasized name, primary target muscle, optional Custom tag, and chevron with subtle dividers. Search and filter state and scroll position survive detail/editor navigation. Filters match primary or secondary muscles. No results offers Create Custom Exercise.
+
+Detail has Back / centered wrapping exercise name / More options and a Summary / History / How to underlined tab row, without bottom tabs. Summary shows one static illustration, primary and secondary muscles (None if empty), logging-help modal, and a heaviest-weight-only line graph with 3 months / year / all-time selection. Each graph point is maximum entered external weight in a completed workout; exclude assisted and non-weight modes. Graph/history show honest empty states until the workout engine exists. No volume, 1RM, leaderboard, sharing, animation, video, or invented records. How to shows the same static illustration and numbered instructions. Preserve image aspect ratio and readable name/text fallbacks.
+
+Barbell help includes the bar and plates. Two-dumbbell help sums both dumbbells; single-dumbbell movements explain actual load used. More options persist an exercise-specific kg/lb preference, inheriting global units initially. Custom entries additionally expose Edit, Duplicate, and confirmed Archive.
+
+Custom editor uses persistent labels, required name/equipment/tracking mode/one primary muscle, optional secondary muscles, numbered written instructions, and optional private phone photo. Mode is immutable after first save. Protect unsaved changes and retain forms on failure. Photos can be picked, replaced, or removed; failures leave text usable. Create, edit, duplicate, and archive are functional offline. Bundled definitions are read-only. Catalog entries use one primary (first source-listed) and normalized secondary muscles, stable IDs and licensed local static art.
+
+Keep catalog/data, repositories, photo handling, forms, detail tabs, and chart modules focused. Do not implement routines, session logging/timers, backup/restore, or workout dashboard changes in this phase.
 
 ## Verification
 

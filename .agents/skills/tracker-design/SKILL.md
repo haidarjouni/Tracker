@@ -5,7 +5,7 @@ description: 'Implement or restyle screens and UI components in the Tracker Expo
 
 # Tracker Design
 
-Apply Tracker's compact WattVision visual system: cool gray backgrounds, white cards, blue actions, restrained red/green states, Inter text, and JetBrains Mono for prominent measurements. Preserve saved dark-mode preferences. Read the reference for the approved Today, History, editor, trends, and Settings flows.
+Apply Tracker's compact WattVision visual system: cool gray backgrounds, white cards, blue actions, restrained red/green states, Inter text, and JetBrains Mono for prominent measurements. Preserve saved dark-mode preferences. Read the reference for the approved Today, Workout, History, measurement editor, trends, exercise library/details/custom editor, and Settings flows.
 
 ## Before implementation
 

@@ -1,5 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { exerciseSchema } from '@/features/exercises/schema';
+
 type Migration = (database: SQLiteDatabase) => Promise<void>;
 
 // Append migrations; never change a released migration.
@@ -18,6 +20,9 @@ const migrations: Migration[] = [
         unit_system TEXT NOT NULL CHECK (unit_system IN ('metric', 'imperial'))
       );
     `);
+  },
+  async (database) => {
+    await database.execAsync(exerciseSchema);
   },
 ];
 

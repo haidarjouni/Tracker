@@ -2,6 +2,11 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { initializeDatabase } from '@/db/client';
 import { migrateDatabase } from '@/db/migrations';
+import { seedExercises } from '@/features/exercises/catalog/seed';
+
+jest.mock('@/features/exercises/catalog/seed', () => ({
+  seedExercises: jest.fn().mockResolvedValue(undefined),
+}));
 
 function createDatabase(version: number | null = 0) {
   const methods = {
@@ -37,17 +42,17 @@ describe('database startup', () => {
 
     await expect(migrateDatabase(database)).resolves.toBeUndefined();
 
-    expect(methods.withTransactionAsync).toHaveBeenCalledTimes(1);
+    expect(methods.withTransactionAsync).toHaveBeenCalledTimes(2);
     expect(methods.execAsync).toHaveBeenCalledWith(
       expect.stringContaining('CREATE TABLE body_records'),
     );
     expect(methods.execAsync).toHaveBeenLastCalledWith(
-      'PRAGMA user_version = 1;',
+      'PRAGMA user_version = 2;',
     );
   });
 
   it('does not rerun the current schema', async () => {
-    const { database, methods } = createDatabase(1);
+    const { database, methods } = createDatabase(2);
     await migrateDatabase(database);
     expect(methods.withTransactionAsync).not.toHaveBeenCalled();
   });
@@ -57,16 +62,16 @@ describe('database startup', () => {
     methods.execAsync.mockRejectedValueOnce(new Error('Disk full'));
     await expect(migrateDatabase(database)).rejects.toThrow('Disk full');
     expect(methods.execAsync).not.toHaveBeenCalledWith(
-      'PRAGMA user_version = 1;',
+      'PRAGMA user_version = 2;',
     );
     await expect(migrateDatabase(database)).resolves.toBeUndefined();
     expect(methods.execAsync).toHaveBeenLastCalledWith(
-      'PRAGMA user_version = 1;',
+      'PRAGMA user_version = 2;',
     );
   });
 
   it('rejects a newer schema without changing it', async () => {
-    const { database, methods } = createDatabase(2);
+    const { database, methods } = createDatabase(3);
 
     await expect(migrateDatabase(database)).rejects.toThrow(
       'This database requires a newer version of Tracker.',
@@ -83,6 +88,17 @@ describe('database startup', () => {
 
     await expect(initializeDatabase(database)).rejects.toBe(error);
     expect(methods.getFirstAsync).not.toHaveBeenCalled();
+  });
+
+  it('indexes the bundled catalog only after a successful schema migration', async () => {
+    const { database, methods } = createDatabase(2);
+    jest.mocked(seedExercises).mockClear();
+    await initializeDatabase(database);
+    expect(seedExercises).toHaveBeenCalledWith(database);
+    methods.getFirstAsync.mockRejectedValueOnce(new Error('Locked'));
+    jest.mocked(seedExercises).mockClear();
+    await expect(initializeDatabase(database)).rejects.toThrow('Locked');
+    expect(seedExercises).not.toHaveBeenCalled();
   });
 
   it('propagates schema version query failures', async () => {

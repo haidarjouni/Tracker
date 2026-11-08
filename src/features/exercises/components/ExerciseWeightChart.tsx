@@ -1,3 +1,4 @@
+import { MotionView } from '@/components/ui/Motion';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
@@ -56,14 +57,17 @@ export function ExerciseWeightChart({
     )
     .join(' ');
   return (
-    <View className="gap-3 rounded-3xl border border-border-default bg-surface-raised p-5">
+    <MotionView
+      transitionKey={dataKey}
+      className="motion-colors gap-3 rounded-3xl border border-border-default bg-surface-raised p-5"
+    >
       <Text
         accessibilityRole="header"
-        className="font-body-semibold text-base text-foreground"
+        className="motion-colors font-body-semibold text-base text-foreground"
       >
         Heaviest weight
       </Text>
-      <Text className="font-body text-sm text-muted">
+      <Text className="motion-colors font-body text-sm text-muted">
         Highest external load in each completed workout
       </Text>
       <SegmentedControl
@@ -78,17 +82,17 @@ export function ExerciseWeightChart({
       />
       {!selected ? (
         <View className="gap-2 py-4">
-          <Text className="font-body-semibold text-sm text-foreground">
+          <Text className="motion-colors font-body-semibold text-sm text-foreground">
             No weight history yet
           </Text>
-          <Text className="font-body text-sm text-muted">
+          <Text className="motion-colors font-body text-sm text-muted">
             Completed workout weights will appear here when workout logging is
             available.
           </Text>
         </View>
       ) : (
         <>
-          <Text className="font-mono-bold text-3xl text-foreground">
+          <Text className="motion-colors font-mono-bold text-3xl text-foreground">
             {weightValue(selected.weightKg, unit).toLocaleString(undefined, {
               maximumFractionDigits: 1,
             })}{' '}
@@ -96,7 +100,7 @@ export function ExerciseWeightChart({
           </Text>
           <Text
             accessibilityLiveRegion="polite"
-            className="font-body text-sm text-muted"
+            className="motion-colors font-body text-sm text-muted"
           >
             {new Date(selected.completedAt).toLocaleString()} · Workout{' '}
             {index + 1} of {visible.length}
@@ -106,7 +110,7 @@ export function ExerciseWeightChart({
             accessibilityRole="image"
             accessibilityLabel={`Heaviest weight chart, ${visible.length} workouts. Selected ${weightValue(selected.weightKg, unit).toFixed(1)} ${unit}. Use previous and next workout controls to inspect points.`}
           >
-            <Text className="font-body text-xs text-muted">
+            <Text className="motion-colors font-body text-xs text-muted">
               {maxWeight.toFixed(1)} {unit}
             </Text>
             <Svg
@@ -142,10 +146,10 @@ export function ExerciseWeightChart({
               ))}
             </Svg>
             <View className="flex-row justify-between gap-2">
-              <Text className="font-body text-xs text-muted">
+              <Text className="motion-colors font-body text-xs text-muted">
                 {new Date(minTime).toLocaleDateString()}
               </Text>
-              <Text className="font-body text-xs text-muted">
+              <Text className="motion-colors font-body text-xs text-muted">
                 {new Date(maxTime).toLocaleDateString()}
               </Text>
             </View>
@@ -157,7 +161,7 @@ export function ExerciseWeightChart({
               disabled={index <= 0}
               onPress={() => setSelection({ key: dataKey, index: index - 1 })}
             />
-            <Text className="font-body text-sm text-muted">
+            <Text className="motion-colors font-body text-sm text-muted">
               Inspect workout
             </Text>
             <IconButton
@@ -169,6 +173,6 @@ export function ExerciseWeightChart({
           </View>
         </>
       )}
-    </View>
+    </MotionView>
   );
 }

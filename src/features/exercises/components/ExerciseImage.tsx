@@ -24,7 +24,7 @@ export function ExerciseImage({
   const size = large ? undefined : 52;
   return (
     <View
-      className="items-center justify-center overflow-hidden rounded-xl bg-surface-overlay"
+      className="motion-colors items-center justify-center overflow-hidden rounded-xl bg-surface-overlay"
       style={
         large
           ? { width: '100%', aspectRatio: 1.5 }
@@ -42,7 +42,7 @@ export function ExerciseImage({
       ) : (
         <Text
           accessibilityLabel={`Image unavailable for ${exercise.name}`}
-          className={`text-center font-body-semibold text-muted ${large ? 'px-4 text-base' : 'text-sm'}`}
+          className={`motion-colors text-center font-body-semibold text-muted ${large ? 'px-4 text-base' : 'text-sm'}`}
         >
           {large
             ? exercise.name

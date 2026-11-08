@@ -1,3 +1,9 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer utilities {
+  .motion-colors {
+    @apply transition-colors duration-150 ease-out motion-reduce:transition-none;
+  }
+}

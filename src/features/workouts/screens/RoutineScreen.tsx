@@ -1,3 +1,4 @@
+import { MotionView } from '@/components/ui/Motion';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -58,8 +59,8 @@ export default function RoutineScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-background">
-      <View className="border-b border-border-default bg-surface-raised">
+    <SafeAreaView className="motion-colors flex-1 bg-background">
+      <View className="motion-colors border-b border-border-default bg-surface-raised">
         <View className="mx-auto w-full max-w-screen-sm px-5 py-2">
           <View className="min-h-12 flex-row items-center gap-2">
             <IconButton
@@ -70,7 +71,7 @@ export default function RoutineScreen() {
             />
             <Text
               accessibilityRole="header"
-              className="min-w-0 flex-1 text-center font-body-medium text-base text-foreground"
+              className="motion-colors min-w-0 flex-1 text-center font-body-medium text-base text-foreground"
             >
               Routine
             </Text>
@@ -88,95 +89,100 @@ export default function RoutineScreen() {
         contentContainerStyle={screenContent}
         keyboardShouldPersistTaps="handled"
       >
-        {data.routine && (
-          <Text
-            accessibilityRole="header"
-            className="font-heading-semibold text-2xl text-foreground"
-          >
-            {data.routine.name}
-          </Text>
-        )}
-        <SaveNotice />
-        {!!data.error && (
-          <View className="gap-2">
+        <MotionView
+          transitionKey={`${data.loading}:${data.error}:${data.routine?.name}`}
+          className="gap-6"
+        >
+          {data.routine && (
             <Text
-              accessibilityRole="alert"
-              className="font-body text-sm text-error"
+              accessibilityRole="header"
+              className="motion-colors font-heading-semibold text-2xl text-foreground"
             >
-              {data.error}
+              {data.routine.name}
             </Text>
-            <ActionButton
-              title="Retry"
-              secondary
-              onPress={() => void data.reload()}
-            />
-          </View>
-        )}
-        {data.loading && !data.routine ? (
-          <Text
-            accessibilityRole="progressbar"
-            className="font-body text-sm text-muted"
-          >
-            Loading routine…
-          </Text>
-        ) : data.routine ? (
-          <>
-            <ActionButton
-              title="Start Routine"
-              fullWidth
-              disabled
-              onPress={() => {}}
-            />
-            <Text className="font-body text-sm text-muted">
-              Workout logging coming later.
-            </Text>
-            <View className="gap-3">
-              <View
-                className={
-                  stack
-                    ? 'gap-2'
-                    : 'flex-row items-center justify-between gap-2'
-                }
+          )}
+          <SaveNotice />
+          {!!data.error && (
+            <View className="gap-2">
+              <Text
+                accessibilityRole="alert"
+                className="motion-colors font-body text-sm text-error"
               >
-                <Text
-                  accessibilityRole="header"
-                  className="font-body-semibold text-xl text-foreground"
-                >
-                  Exercises
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Edit Routine"
-                  accessibilityState={{ disabled }}
-                  disabled={disabled}
-                  onPress={() => setOverlay('rename')}
-                  className="min-h-12 min-w-12 items-center justify-center self-end rounded-xl border border-transparent px-1 focus:border-accent active:bg-surface-overlay"
+                {data.error}
+              </Text>
+              <ActionButton
+                title="Retry"
+                secondary
+                onPress={() => void data.reload()}
+              />
+            </View>
+          )}
+          {data.loading && !data.routine ? (
+            <Text
+              accessibilityRole="progressbar"
+              className="motion-colors font-body text-sm text-muted"
+            >
+              Loading routine…
+            </Text>
+          ) : data.routine ? (
+            <>
+              <ActionButton
+                title="Start Routine"
+                fullWidth
+                disabled
+                onPress={() => {}}
+              />
+              <Text className="motion-colors font-body text-sm text-muted">
+                Workout logging coming later.
+              </Text>
+              <View className="gap-3">
+                <View
+                  className={
+                    stack
+                      ? 'gap-2'
+                      : 'flex-row items-center justify-between gap-2'
+                  }
                 >
                   <Text
-                    className={`font-body-medium text-base ${disabled ? 'text-muted' : 'text-accent-ink'}`}
+                    accessibilityRole="header"
+                    className="motion-colors font-body-semibold text-xl text-foreground"
                   >
-                    Edit Routine
+                    Exercises
                   </Text>
-                </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Edit Routine"
+                    accessibilityState={{ disabled }}
+                    disabled={disabled}
+                    onPress={() => setOverlay('rename')}
+                    className="min-h-12 min-w-12 items-center justify-center self-end rounded-xl border border-transparent px-1 transition-colors duration-150 ease-out focus:border-accent active:bg-surface-overlay motion-reduce:transition-none"
+                  >
+                    <Text
+                      className={`motion-colors font-body-medium text-base ${disabled ? 'text-muted' : 'text-accent-ink'}`}
+                    >
+                      Edit Routine
+                    </Text>
+                  </Pressable>
+                </View>
+                <View className="motion-colors min-h-24 justify-center border-t border-border-default py-5">
+                  <Text className="motion-colors font-body text-base text-muted">
+                    No exercises yet
+                  </Text>
+                </View>
               </View>
-              <View className="min-h-24 justify-center border-t border-border-default py-5">
-                <Text className="font-body text-base text-muted">
-                  No exercises yet
-                </Text>
-              </View>
+            </>
+          ) : !data.error ? (
+            <View className="gap-3">
+              <Text className="motion-colors font-body text-base text-muted">
+                This routine is unavailable.
+              </Text>
+              <ActionButton
+                title="Return to Workout"
+                onPress={() => router.replace('/(tabs)/workouts')}
+              />
             </View>
-          </>
-        ) : !data.error ? (
-          <View className="gap-3">
-            <Text className="font-body text-base text-muted">
-              This routine is unavailable.
-            </Text>
-            <ActionButton
-              title="Return to Workout"
-              onPress={() => router.replace('/(tabs)/workouts')}
-            />
-          </View>
-        ) : null}
+          ) : null}
+        </MotionView>
       </ScrollView>
       {overlay === 'menu' && data.routine && (
         <RoutineMenu

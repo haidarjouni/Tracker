@@ -22,7 +22,7 @@ export function CenteredHeader({
   const heading = (
     <Text
       accessibilityRole="header"
-      className="min-w-0 flex-1 text-center font-heading-semibold text-3xl text-foreground"
+      className="motion-colors min-w-0 flex-1 text-center font-heading-semibold text-3xl text-foreground"
     >
       {title}
     </Text>

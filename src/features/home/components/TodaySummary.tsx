@@ -1,3 +1,4 @@
+import { MotionView } from '@/components/ui/Motion';
 import { Text, useWindowDimensions, View } from 'react-native';
 
 import { Icon } from '@/components/ui/Icon';
@@ -21,7 +22,11 @@ export function TodaySummary({
   const units = measurementUnits[unit];
   const stacked = width < 340 || fontScale > 1.3;
   return (
-    <View className="gap-2" accessibilityLabel="Today's measurements">
+    <MotionView
+      transitionKey={`${unit}:${record?.date}:${record?.weightKg}:${record?.waistCm}:${record?.steps}`}
+      className="gap-2"
+      accessibilityLabel="Today's measurements"
+    >
       <View className={stacked ? 'gap-2' : 'flex-row gap-2'}>
         {(['weight', 'waist'] as const).map((metric) => {
           const value = displayMeasurement(
@@ -33,13 +38,13 @@ export function TodaySummary({
             <View
               key={metric}
               style={stacked ? undefined : { flex: 1 }}
-              className="min-w-0 gap-3 rounded-3xl border border-border-default bg-surface-raised p-4"
+              className="motion-colors min-w-0 gap-3 rounded-3xl border border-border-default bg-surface-raised p-4"
             >
               <View className="flex-row flex-wrap items-center gap-2">
-                <View className="h-10 w-10 items-center justify-center rounded-full bg-accent-soft">
+                <View className="motion-colors h-10 w-10 items-center justify-center rounded-full bg-accent-soft">
                   <Icon name={metric} size={20} color={colors.accent} />
                 </View>
-                <Text className="shrink font-body-medium text-sm text-muted">
+                <Text className="motion-colors shrink font-body-medium text-sm text-muted">
                   {metric === 'weight' ? 'Weight' : 'Waist'}
                 </Text>
               </View>
@@ -56,10 +61,10 @@ export function TodaySummary({
           );
         })}
       </View>
-      <View className="flex-row flex-wrap items-center justify-between gap-3 rounded-3xl border border-border-default bg-surface-raised p-4">
+      <View className="motion-colors flex-row flex-wrap items-center justify-between gap-3 rounded-3xl border border-border-default bg-surface-raised p-4">
         <View className="flex-row flex-wrap items-center gap-2">
           <Icon name="steps" size={20} color={colors.accent} />
-          <Text className="shrink font-body-medium text-sm text-muted">
+          <Text className="motion-colors shrink font-body-medium text-sm text-muted">
             Steps
           </Text>
         </View>
@@ -75,6 +80,6 @@ export function TodaySummary({
             : 'Not logged'}
         </Text>
       </View>
-    </View>
+    </MotionView>
   );
 }

@@ -9,6 +9,10 @@ import {
 import { FlatList, Text, View, type FlatListProps } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
+import {
+  layoutTransition,
+  useReducedMotionPreference,
+} from '@/components/ui/Motion';
 
 import { type RoutineRow } from '../dragGeometry';
 import type { Routine, RoutineGroup } from '../types';
@@ -21,10 +25,9 @@ type Drag = ReturnType<typeof useRoutineDrag>;
 type CellProps = ComponentProps<
   NonNullable<FlatListProps<RoutineRow>['CellRendererComponent']>
 >;
-const MeasurementContext = createContext<Pick<
-  Drag,
-  'recordFrame' | 'removeFrame'
-> | null>(null);
+const MeasurementContext = createContext<
+  (Pick<Drag, 'recordFrame' | 'removeFrame'> & { animate: boolean }) | null
+>(null);
 const AnimatedRoutineList = Animated.createAnimatedComponent(
   FlatList<RoutineRow>,
 );
@@ -37,13 +40,12 @@ function RoutineCell({
   onFocusCapture,
 }: CellProps) {
   const measurements = useContext(MeasurementContext);
-  useEffect(
-    () => () => measurements?.removeFrame(item.key),
-    [item.key, measurements],
-  );
+  const removeFrame = measurements?.removeFrame;
+  useEffect(() => () => removeFrame?.(item.key), [item.key, removeFrame]);
   return (
-    <View
+    <Animated.View
       style={style}
+      layout={measurements?.animate ? layoutTransition : undefined}
       onFocusCapture={onFocusCapture}
       onLayout={(event) => {
         onLayout?.(event);
@@ -52,7 +54,7 @@ function RoutineCell({
       }}
     >
       {children}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -80,6 +82,7 @@ export function RoutineList({
   onMoveFolder: (routine: Routine) => void;
 }) {
   const drag = useRoutineDrag(groups, onMove);
+  const reduced = useReducedMotionPreference();
   const {
     recordFrame,
     removeFrame,
@@ -91,8 +94,8 @@ export function RoutineList({
     contentHeight,
   } = drag;
   const measurements = useMemo(
-    () => ({ recordFrame, removeFrame }),
-    [recordFrame, removeFrame],
+    () => ({ recordFrame, removeFrame, animate: !reduced && !active }),
+    [recordFrame, removeFrame, reduced, active],
   );
   const blocked = disabled || !!active;
   useEffect(() => {
@@ -132,7 +135,7 @@ export function RoutineList({
                 );
               if (item.type === 'empty')
                 return (
-                  <Text className="min-h-12 px-3 py-3 font-body text-sm text-muted">
+                  <Text className="motion-colors min-h-12 px-3 py-3 font-body text-sm text-muted">
                     No routines yet
                   </Text>
                 );

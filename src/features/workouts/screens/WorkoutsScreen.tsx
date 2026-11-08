@@ -1,3 +1,4 @@
+import { MotionView } from '@/components/ui/Motion';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
@@ -39,11 +40,11 @@ function WorkoutAction({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      className={`min-h-14 flex-1 flex-row items-center gap-3 rounded-2xl border border-transparent bg-surface-overlay px-4 py-4 focus:border-accent active:bg-accent-soft ${disabled ? 'justify-start' : 'justify-center'}`}
+      className={`min-h-12 flex-1 flex-row items-center gap-3 rounded-2xl border border-transparent bg-surface-overlay px-3 py-2 transition-colors duration-150 ease-out focus:border-accent active:bg-accent-soft motion-reduce:transition-none ${disabled ? 'justify-start' : 'justify-center'}`}
     >
       <Icon name={icon} color={disabled ? colors.muted : colors.foreground} />
       <Text
-        className={`shrink font-body-medium text-base ${disabled ? 'text-muted' : 'text-foreground'}`}
+        className={`motion-colors shrink font-body-medium text-base ${disabled ? 'text-muted' : 'text-foreground'}`}
       >
         {title}
       </Text>
@@ -60,11 +61,14 @@ export default function WorkoutsScreen() {
   const [overlay, setOverlay] = useState<RoutineOverlay>(null);
   const disabled = data.loading || data.saving;
   const header = (
-    <View className="gap-5">
+    <MotionView
+      transitionKey={`${organizing}:${data.loading}:${data.error}`}
+      className="gap-5"
+    >
       <View className="min-h-12 flex-row flex-wrap items-center justify-between gap-2">
         <Text
           accessibilityRole="header"
-          className="min-w-0 shrink font-heading-semibold text-3xl text-foreground"
+          className="motion-colors min-w-0 shrink font-heading-semibold text-3xl text-foreground"
         >
           Workout
         </Text>
@@ -74,10 +78,10 @@ export default function WorkoutsScreen() {
           accessibilityState={{ disabled, selected: organizing }}
           disabled={disabled}
           onPress={() => setOrganizing((value) => !value)}
-          className="min-h-12 min-w-12 items-center justify-center rounded-xl border border-transparent px-2 focus:border-accent active:bg-accent-soft"
+          className="min-h-12 min-w-12 items-center justify-center rounded-xl border border-transparent px-2 transition-colors duration-150 ease-out focus:border-accent active:bg-accent-soft motion-reduce:transition-none"
         >
           <Text
-            className={`font-body-medium text-sm ${disabled ? 'text-muted' : 'text-accent-ink'}`}
+            className={`motion-colors font-body-medium text-sm ${disabled ? 'text-muted' : 'text-accent-ink'}`}
           >
             {organizing ? 'Done' : 'Organize'}
           </Text>
@@ -90,7 +94,7 @@ export default function WorkoutsScreen() {
         <View className="min-h-12 flex-row items-center justify-between gap-2">
           <Text
             accessibilityRole="header"
-            className="min-w-0 flex-1 font-body-semibold text-xl text-foreground"
+            className="motion-colors min-w-0 flex-1 font-body-semibold text-xl text-foreground"
           >
             Routines
           </Text>
@@ -115,7 +119,7 @@ export default function WorkoutsScreen() {
             onPress={() => router.push('/exercises')}
           />
         </View>
-        <Text className="font-body text-sm text-muted">
+        <Text className="motion-colors font-body text-sm text-muted">
           Workout logging coming later.
         </Text>
       </View>
@@ -123,7 +127,7 @@ export default function WorkoutsScreen() {
       {data.loading && !data.groups.length && (
         <Text
           accessibilityRole="progressbar"
-          className="font-body text-sm text-muted"
+          className="motion-colors font-body text-sm text-muted"
         >
           Loading routines…
         </Text>
@@ -132,7 +136,7 @@ export default function WorkoutsScreen() {
         <View className="gap-2">
           <Text
             accessibilityRole="alert"
-            className="font-body text-sm text-error"
+            className="motion-colors font-body text-sm text-error"
           >
             {data.error}
           </Text>
@@ -144,11 +148,11 @@ export default function WorkoutsScreen() {
           />
         </View>
       )}
-    </View>
+    </MotionView>
   );
   return (
     <SafeAreaView
-      className="flex-1 bg-background"
+      className="motion-colors flex-1 bg-background"
       edges={['top', 'left', 'right']}
     >
       <RoutineList

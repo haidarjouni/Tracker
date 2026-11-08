@@ -20,11 +20,11 @@ export function RecentCheckIns({
     <View className="gap-2">
       <Text
         accessibilityRole="header"
-        className="font-body-semibold text-xl text-foreground"
+        className="motion-colors font-body-semibold text-xl text-foreground"
       >
         Recent check-ins
       </Text>
-      <View className="rounded-3xl border border-border-default bg-surface-raised px-5">
+      <View className="motion-colors rounded-3xl border border-border-default bg-surface-raised px-5">
         {recent.map((record) => (
           <HistoryRow
             key={record.date}

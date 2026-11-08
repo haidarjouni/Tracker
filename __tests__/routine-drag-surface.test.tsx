@@ -14,6 +14,11 @@ type Handlers = {
 };
 const mockGestures: Handlers[] = [];
 
+jest.mock('@/components/ui/Motion', () => ({
+  MotionView:
+    jest.requireActual<typeof import('react-native')>('react-native').View,
+}));
+
 jest.mock('react-native-gesture-handler', () => ({
   GestureDetector: ({ children }: { children: import('react').ReactNode }) =>
     children,

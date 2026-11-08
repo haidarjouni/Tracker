@@ -110,6 +110,7 @@ export function AppThemeProvider({ children }: PropsWithChildren) {
   return (
     <AppThemeContext.Provider value={value}>
       <View
+        className="motion-colors"
         style={[
           themeStyles[mode],
           { flex: 1, backgroundColor: colors.background },

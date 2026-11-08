@@ -18,7 +18,7 @@ export function ExerciseDetailTabs({
     <View
       accessibilityRole="tablist"
       accessibilityLabel="Exercise detail section"
-      className="flex-row flex-wrap border-b border-border-default"
+      className="motion-colors flex-row flex-wrap border-b border-border-default"
     >
       {tabs.map((tab) => (
         <Pressable
@@ -26,10 +26,10 @@ export function ExerciseDetailTabs({
           accessibilityRole="tab"
           accessibilityState={{ selected: value === tab.value }}
           onPress={() => onChange(tab.value)}
-          className={`min-h-12 min-w-[88px] flex-1 items-center justify-center border-b-2 px-2 py-3 focus:bg-accent-soft active:bg-surface-overlay ${value === tab.value ? 'border-accent' : 'border-transparent'}`}
+          className={`min-h-12 min-w-[88px] flex-1 items-center justify-center border-b-2 px-2 py-3 transition-colors duration-150 ease-out focus:bg-accent-soft active:bg-surface-overlay motion-reduce:transition-none ${value === tab.value ? 'border-accent' : 'border-transparent'}`}
         >
           <Text
-            className={`font-body-semibold text-sm ${value === tab.value ? 'text-accent-ink' : 'text-muted'}`}
+            className={`motion-colors font-body-semibold text-sm ${value === tab.value ? 'text-accent-ink' : 'text-muted'}`}
           >
             {tab.label}
           </Text>

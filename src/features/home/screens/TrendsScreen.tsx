@@ -35,7 +35,7 @@ export default function TrendsScreen({
     earliestMeasurementDate(data.records, data.today),
   );
   return (
-    <SafeAreaView className="flex-1 bg-background">
+    <SafeAreaView className="motion-colors flex-1 bg-background">
       <ScrollView contentContainerStyle={screenContent}>
         <ScreenHeader title="Trends" back />
         <SegmentedControl
@@ -60,7 +60,7 @@ export default function TrendsScreen({
             disabled={data.loading || data.error || !window.canPrevious}
             onPress={() => setOffset(offset + 1)}
           />
-          <Text className="min-w-0 flex-1 text-center font-body text-xs text-muted">
+          <Text className="motion-colors min-w-0 flex-1 text-center font-body text-xs text-muted">
             {shortDate(window.start)}, {window.start.slice(0, 4)} –{' '}
             {shortDate(window.end)}, {window.end.slice(0, 4)}
           </Text>
@@ -72,10 +72,10 @@ export default function TrendsScreen({
           />
         </View>
         {data.error && (
-          <View className="gap-2 rounded-3xl bg-alert-surface p-3">
+          <View className="motion-colors gap-2 rounded-3xl bg-alert-surface p-3">
             <Text
               accessibilityRole="alert"
-              className="font-body text-sm text-foreground"
+              className="motion-colors font-body text-sm text-foreground"
             >
               Couldn&apos;t load measurements.
             </Text>

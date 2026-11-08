@@ -1,3 +1,4 @@
+import { MotionView } from '@/components/ui/Motion';
 import { useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 
@@ -20,9 +21,12 @@ export function MeasurementForm({
   const units = measurementUnits[editor.unit];
   const total = parseSteps(editor.draft.steps);
   return (
-    <View className="gap-4 rounded-3xl border border-border-default bg-surface-raised p-5">
+    <MotionView
+      transitionKey={`${editor.date}:${editor.error}:${JSON.stringify(editor.errors)}`}
+      className="motion-colors gap-4 rounded-3xl border border-border-default bg-surface-raised p-5"
+    >
       <View className="flex-row items-center justify-between gap-2">
-        <Text className="flex-1 font-body text-sm text-muted">
+        <Text className="motion-colors flex-1 font-body text-sm text-muted">
           All measurements are optional.
         </Text>
         <IconButton
@@ -63,14 +67,14 @@ export function MeasurementForm({
         />
       ))}
       {stepsFocused && (
-        <Text className="font-body text-sm text-muted">
+        <Text className="motion-colors font-body text-sm text-muted">
           2 = 2k; 20 = 20k; 800 = 0.8k
         </Text>
       )}
       {typeof total === 'number' && (
         <Text
           accessibilityLiveRegion="polite"
-          className="font-body text-sm text-muted"
+          className="motion-colors font-body text-sm text-muted"
         >
           {formatSteps(total)} steps ({total.toLocaleString('en-US')} total)
         </Text>
@@ -78,7 +82,7 @@ export function MeasurementForm({
       {editor.error ? (
         <Text
           accessibilityRole="alert"
-          className="font-body text-sm text-error"
+          className="motion-colors font-body text-sm text-error"
         >
           {editor.error}
         </Text>
@@ -89,6 +93,6 @@ export function MeasurementForm({
         disabled={!editor.dirty || editor.saving}
         onPress={onSave}
       />
-    </View>
+    </MotionView>
   );
 }

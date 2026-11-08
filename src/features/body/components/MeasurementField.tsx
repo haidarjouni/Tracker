@@ -32,11 +32,11 @@ export function MeasurementField({
   const { colors } = useAppTheme();
   return (
     <View onLayout={onLayout} className="gap-2">
-      <Text className="font-body-medium text-base text-foreground">
+      <Text className="motion-colors font-body-medium text-base text-foreground">
         {label}
       </Text>
       <View
-        className={`min-h-14 flex-row items-center gap-2 rounded-xl border bg-surface-sunken px-4 ${error ? 'border-error' : focused ? 'border-accent' : 'border-border-control'}`}
+        className={`motion-colors min-h-14 flex-row items-center gap-2 rounded-xl border bg-surface-sunken px-4 ${error ? 'border-error' : focused ? 'border-accent' : 'border-border-control'}`}
       >
         <TextInput
           accessibilityLabel={`${label} (${unit})`}
@@ -60,11 +60,11 @@ export function MeasurementField({
           placeholderTextColor={colors.muted}
           selectionColor={colors.accent}
           underlineColorAndroid="transparent"
-          className={`min-h-14 min-w-0 flex-1 py-3 font-body text-base ${disabled ? 'text-muted' : 'text-foreground'}`}
+          className={`motion-colors min-h-14 min-w-0 flex-1 py-3 font-body text-base ${disabled ? 'text-muted' : 'text-foreground'}`}
         />
         <Text
           accessible={false}
-          className="shrink font-body text-sm text-muted"
+          className="motion-colors shrink font-body text-sm text-muted"
         >
           {unit}
         </Text>
@@ -72,7 +72,7 @@ export function MeasurementField({
       {error && (
         <Text
           accessibilityRole="alert"
-          className="w-full font-body text-sm text-error"
+          className="motion-colors w-full font-body text-sm text-error"
         >
           {error}
         </Text>

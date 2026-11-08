@@ -175,11 +175,11 @@ export function MeasurementChart({
             style={{ marginLeft: axisWidth, marginTop: 12 }}
             className="flex-row flex-wrap justify-between gap-1"
           >
-            <Text className="font-body text-xs text-muted">
+            <Text className="motion-colors font-body text-xs text-muted">
               {shortDate(window.start)}
             </Text>
             {window.start !== window.end && (
-              <Text className="font-body text-xs text-muted">
+              <Text className="motion-colors font-body text-xs text-muted">
                 {shortDate(window.end)}
               </Text>
             )}

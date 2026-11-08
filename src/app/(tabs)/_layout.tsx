@@ -3,9 +3,11 @@ import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/Icon';
+import { useReducedMotionPreference } from '@/components/ui/Motion';
 import { useAppTheme } from '@/theme/AppThemeProvider';
 
 export default function TabsLayout() {
+  const reduced = useReducedMotionPreference();
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
@@ -14,6 +16,11 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        animation: reduced ? 'none' : 'fade',
+        transitionSpec: {
+          animation: 'timing',
+          config: { duration: reduced ? 0 : 180 },
+        },
         sceneStyle: { backgroundColor: colors.background },
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.muted,

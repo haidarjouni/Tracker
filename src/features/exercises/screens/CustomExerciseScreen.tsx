@@ -1,3 +1,4 @@
+import { MotionView } from '@/components/ui/Motion';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -40,7 +41,7 @@ export default function CustomExerciseScreen({
   }, [editor.saved, editor.saving, returnAfterSave, show, back]);
 
   return (
-    <SafeAreaView className="flex-1 bg-background">
+    <SafeAreaView className="motion-colors flex-1 bg-background">
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -55,50 +56,55 @@ export default function CustomExerciseScreen({
             title={id ? 'Edit exercise' : 'Create exercise'}
             onBack={back}
           />
-          {editor.loading ? (
-            <ActivityIndicator
-              color={colors.accent}
-              accessibilityLabel="Loading custom exercise"
-            />
-          ) : editor.loadError ? (
-            <View className="gap-2">
-              <Text
-                accessibilityRole="alert"
-                className="font-body text-sm text-error"
-              >
-                {editor.loadError}
-              </Text>
-              <ActionButton
-                title="Retry exercise"
-                secondary
-                onPress={() => void editor.load()}
+          <MotionView
+            transitionKey={`${editor.loading}:${editor.loadError}:${editor.error}`}
+            className="gap-6"
+          >
+            {editor.loading ? (
+              <ActivityIndicator
+                color={colors.accent}
+                accessibilityLabel="Loading custom exercise"
               />
-            </View>
-          ) : (
-            <>
-              <CustomExerciseFields editor={editor} />
-              {editor.error ? (
+            ) : editor.loadError ? (
+              <View className="gap-2">
                 <Text
                   accessibilityRole="alert"
-                  accessibilityLiveRegion="polite"
-                  className="rounded-xl bg-alert-surface p-3 font-body text-sm text-error"
+                  className="motion-colors font-body text-sm text-error"
                 >
-                  {editor.error}
+                  {editor.loadError}
                 </Text>
-              ) : null}
-              <ActionButton
-                title={editor.saving ? 'Saving…' : 'Save exercise'}
-                fullWidth
-                disabled={editor.saving || editor.picking}
-                onPress={() => {
-                  Keyboard.dismiss();
-                  void editor.save().then((success) => {
-                    if (success) setReturnAfterSave(true);
-                  });
-                }}
-              />
-            </>
-          )}
+                <ActionButton
+                  title="Retry exercise"
+                  secondary
+                  onPress={() => void editor.load()}
+                />
+              </View>
+            ) : (
+              <>
+                <CustomExerciseFields editor={editor} />
+                {editor.error ? (
+                  <Text
+                    accessibilityRole="alert"
+                    accessibilityLiveRegion="polite"
+                    className="motion-colors rounded-xl bg-alert-surface p-3 font-body text-sm text-error"
+                  >
+                    {editor.error}
+                  </Text>
+                ) : null}
+                <ActionButton
+                  title={editor.saving ? 'Saving…' : 'Save exercise'}
+                  fullWidth
+                  disabled={editor.saving || editor.picking}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    void editor.save().then((success) => {
+                      if (success) setReturnAfterSave(true);
+                    });
+                  }}
+                />
+              </>
+            )}
+          </MotionView>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

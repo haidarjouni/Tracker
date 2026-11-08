@@ -13,6 +13,10 @@ import { useCallback, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppStartup } from '@/components/ui/AppStartup';
+import {
+  MotionProvider,
+  useReducedMotionPreference,
+} from '@/components/ui/Motion';
 import { NavigationGuardProvider } from '@/components/ui/NavigationGuard';
 import { SaveNoticeProvider } from '@/components/ui/SaveNotice';
 import { DATABASE_NAME, initializeDatabase } from '@/db/client';
@@ -20,13 +24,16 @@ import { AppThemeProvider, useAppTheme } from '@/theme/AppThemeProvider';
 
 export default function RootLayout() {
   return (
-    <AppThemeProvider>
-      <RootContent />
-    </AppThemeProvider>
+    <MotionProvider>
+      <AppThemeProvider>
+        <RootContent />
+      </AppThemeProvider>
+    </MotionProvider>
   );
 }
 
 function RootContent() {
+  const reduced = useReducedMotionPreference();
   const { colors, mode, ready: themeReady } = useAppTheme();
   const baseTheme = mode === 'dark' ? DarkTheme : DefaultTheme;
   const theme = {
@@ -94,6 +101,7 @@ function RootContent() {
                   <Stack
                     screenOptions={{
                       headerShown: false,
+                      animation: reduced ? 'none' : 'slide_from_right',
                       contentStyle: { backgroundColor: colors.background },
                     }}
                   >

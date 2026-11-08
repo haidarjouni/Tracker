@@ -1,3 +1,4 @@
+import { MotionView } from '@/components/ui/Motion';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Text, View } from 'react-native';
 
@@ -57,19 +58,20 @@ export function MeasurementCard({
   const busy = loading || error;
 
   return (
-    <View
+    <MotionView
+      transitionKey={`${metric}:${window.start}:${window.end}:${unit}:${loading}:${error}`}
       accessibilityLabel={`${title} chart card`}
-      className="gap-3 rounded-3xl border border-border-default bg-surface-raised p-5"
+      className="motion-colors gap-3 rounded-3xl border border-border-default bg-surface-raised p-5"
     >
       <View className="flex-row flex-wrap items-center justify-between gap-x-2">
         <Text
           accessibilityRole="header"
-          className="font-body-semibold text-base text-foreground"
+          className="motion-colors font-body-semibold text-base text-foreground"
         >
           {title}
         </Text>
         {!busy && !preview && (
-          <Text className="font-body text-xs text-muted">
+          <Text className="motion-colors font-body text-xs text-muted">
             {change === null
               ? 'Not enough entries for change'
               : `${change > 0 ? '+' : change < 0 ? '\u2212' : ''}${formatValue(Math.abs(change))} ${suffix} in period`}
@@ -79,7 +81,7 @@ export function MeasurementCard({
       {busy ? (
         <View className="min-h-[184px] items-center justify-center gap-2">
           {loading && <ActivityIndicator color={colors.accent} />}
-          <Text className="font-body text-sm text-muted">
+          <Text className="motion-colors font-body text-sm text-muted">
             {loading ? `Loading ${metric}...` : `${title} unavailable`}
           </Text>
         </View>
@@ -89,11 +91,11 @@ export function MeasurementCard({
             <View className="min-w-0 shrink grow">
               <Text
                 accessibilityLiveRegion="polite"
-                className="font-mono-bold text-2xl text-accent-ink"
+                className="motion-colors font-mono-bold text-2xl text-accent-ink"
               >
                 {formatValue(point.value)} {suffix}
               </Text>
-              <Text className="font-body text-xs text-muted">
+              <Text className="motion-colors font-body text-xs text-muted">
                 {fullDate(point.date)} ·{' '}
                 {selectedIndex === points.length - 1 ? 'Latest' : 'Selected'}
               </Text>
@@ -134,7 +136,7 @@ export function MeasurementCard({
               : 'min-h-[184px] justify-center'
           }
         >
-          <Text className="font-body text-sm text-muted">
+          <Text className="motion-colors font-body text-sm text-muted">
             {records.some(
               (record) =>
                 record.weightKg !== null ||
@@ -149,15 +151,15 @@ export function MeasurementCard({
       {!busy && !preview && (
         <View className="flex-row flex-wrap items-center justify-between gap-x-1">
           <View className="min-w-0 shrink grow">
-            <Text className="font-body text-xs text-muted">
+            <Text className="motion-colors font-body text-xs text-muted">
               This week&apos;s average:{' '}
-              <Text className="font-body-medium text-xs text-foreground">
+              <Text className="motion-colors font-body-medium text-xs text-foreground">
                 {average.count
                   ? `${average.formatted} ${suffix}`
                   : 'No entries this week'}
               </Text>
             </Text>
-            <Text className="font-body text-xs text-muted">
+            <Text className="motion-colors font-body text-xs text-muted">
               {shortDate(average.start)}–{shortDate(average.end)} ·{' '}
               {average.count} logged {average.count === 1 ? 'day' : 'days'}
             </Text>
@@ -174,6 +176,6 @@ export function MeasurementCard({
           />
         </View>
       )}
-    </View>
+    </MotionView>
   );
 }

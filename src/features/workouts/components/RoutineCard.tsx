@@ -1,3 +1,4 @@
+import { MotionView } from '@/components/ui/Motion';
 import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -29,7 +30,7 @@ export const RoutineCard = memo(function RoutineCard({
   onMoveFolder: () => void;
 }) {
   return (
-    <View className="gap-4 rounded-2xl border border-border-default bg-background p-5">
+    <View className="motion-colors gap-4 rounded-2xl border border-border-default bg-background p-5">
       <View className="flex-row items-start gap-2">
         <Pressable
           accessibilityRole="button"
@@ -38,15 +39,15 @@ export const RoutineCard = memo(function RoutineCard({
           disabled={disabled || organizing}
           accessibilityState={{ disabled: disabled || organizing }}
           onPress={onOpen}
-          className="min-h-12 min-w-0 flex-1 gap-2 rounded-xl border border-transparent focus:border-accent active:bg-accent-soft"
+          className="min-h-12 min-w-0 flex-1 gap-2 rounded-xl border border-transparent transition-colors duration-150 ease-out focus:border-accent active:bg-accent-soft motion-reduce:transition-none"
         >
-          <Text className="font-body-semibold text-lg text-foreground">
+          <Text className="motion-colors font-body-semibold text-lg text-foreground">
             {routine.name}
           </Text>
           <Text
             numberOfLines={2}
             ellipsizeMode="tail"
-            className="font-body text-sm text-muted"
+            className="motion-colors font-body text-sm text-muted"
           >
             No exercises yet
           </Text>
@@ -67,7 +68,7 @@ export const RoutineCard = memo(function RoutineCard({
         onPress={() => {}}
       />
       {organizing && (
-        <View className="flex-row flex-wrap gap-2">
+        <MotionView className="flex-row flex-wrap gap-2">
           <ActionButton
             title="Move Up"
             accessibilityLabel={`Move ${routine.name} up`}
@@ -89,7 +90,7 @@ export const RoutineCard = memo(function RoutineCard({
             disabled={disabled}
             onPress={onMoveFolder}
           />
-        </View>
+        </MotionView>
       )}
     </View>
   );

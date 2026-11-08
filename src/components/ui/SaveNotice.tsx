@@ -8,6 +8,7 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { AccessibilityInfo, Text } from 'react-native';
+import { MotionView } from './Motion';
 
 const NoticeContext = createContext({
   message: '',
@@ -40,11 +41,13 @@ export function SaveNotice() {
     }, [message]),
   );
   return message ? (
-    <Text
-      accessibilityLiveRegion="polite"
-      className="rounded-xl bg-accent-soft p-3 font-body-medium text-sm text-accent-ink"
-    >
-      {message}
-    </Text>
+    <MotionView transitionKey={message}>
+      <Text
+        accessibilityLiveRegion="polite"
+        className="motion-colors rounded-xl bg-accent-soft p-3 font-body-medium text-sm text-accent-ink"
+      >
+        {message}
+      </Text>
+    </MotionView>
   ) : null;
 }

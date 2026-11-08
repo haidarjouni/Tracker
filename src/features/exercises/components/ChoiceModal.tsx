@@ -1,12 +1,6 @@
+import { MotionModal, MotionView } from '@/components/ui/Motion';
 import { useMemo, useState } from 'react';
-import {
-  FlatList,
-  Modal,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/ui/IconButton';
@@ -41,13 +35,13 @@ export function ChoiceModal({
     [options, query],
   );
   return (
-    <Modal visible={visible} animationType="none" onRequestClose={close}>
-      <SafeAreaView className="flex-1 bg-background">
+    <MotionModal visible={visible} onRequestClose={close}>
+      <SafeAreaView className="motion-colors flex-1 bg-background">
         <View className="mx-auto w-full max-w-screen-sm flex-1 gap-3 p-4">
           <View className="flex-row items-center gap-2">
             <Text
               accessibilityRole="header"
-              className="flex-1 font-heading-semibold text-2xl text-foreground"
+              className="motion-colors flex-1 font-heading-semibold text-2xl text-foreground"
             >
               {title}
             </Text>
@@ -59,42 +53,44 @@ export function ChoiceModal({
             accessibilityLabel={`Search ${title.toLowerCase()}`}
             placeholder="Search choices"
             placeholderTextColor={colors.muted}
-            className="min-h-12 rounded-xl border border-border-control bg-surface-sunken px-3 py-2 font-body text-base text-foreground"
+            className="motion-colors min-h-12 rounded-xl border border-border-control bg-surface-sunken px-3 py-2 font-body text-base text-foreground"
           />
-          <FlatList
-            data={matches}
-            keyExtractor={(item) => item.value}
-            keyboardShouldPersistTaps="handled"
-            ListEmptyComponent={
-              <Text className="p-3 font-body text-sm text-muted">
-                No matching choices
-              </Text>
-            }
-            renderItem={({ item }) => (
-              <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{ checked: item.value === value }}
-                onPress={() => {
-                  onSelect(item.value);
-                  close();
-                }}
-                className="min-h-12 flex-row items-center justify-between gap-3 border-b border-border-default py-3 focus:bg-accent-soft active:bg-surface-overlay"
-              >
-                <Text
-                  className={`flex-1 font-body text-base ${item.value === value ? 'text-accent-ink' : 'text-foreground'}`}
-                >
-                  {item.label}
+          <MotionView className="flex-1" transitionKey={query}>
+            <FlatList
+              data={matches}
+              keyExtractor={(item) => item.value}
+              keyboardShouldPersistTaps="handled"
+              ListEmptyComponent={
+                <Text className="motion-colors p-3 font-body text-sm text-muted">
+                  No matching choices
                 </Text>
-                {item.value === value && (
-                  <Text className="font-body-semibold text-sm text-accent-ink">
-                    Selected
+              }
+              renderItem={({ item }) => (
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: item.value === value }}
+                  onPress={() => {
+                    onSelect(item.value);
+                    close();
+                  }}
+                  className="min-h-12 flex-row items-center justify-between gap-3 border-b border-border-default py-3 transition-colors duration-150 ease-out focus:bg-accent-soft active:bg-surface-overlay motion-reduce:transition-none"
+                >
+                  <Text
+                    className={`motion-colors flex-1 font-body text-base ${item.value === value ? 'text-accent-ink' : 'text-foreground'}`}
+                  >
+                    {item.label}
                   </Text>
-                )}
-              </Pressable>
-            )}
-          />
+                  {item.value === value && (
+                    <Text className="motion-colors font-body-semibold text-sm text-accent-ink">
+                      Selected
+                    </Text>
+                  )}
+                </Pressable>
+              )}
+            />
+          </MotionView>
         </View>
       </SafeAreaView>
-    </Modal>
+    </MotionModal>
   );
 }

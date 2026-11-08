@@ -1,3 +1,4 @@
+import { MotionView } from '@/components/ui/Motion';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -43,7 +44,7 @@ export default function BodyScreen({ initialDate }: { initialDate?: string }) {
     });
   }
   return (
-    <SafeAreaView className="flex-1 bg-background">
+    <SafeAreaView className="motion-colors flex-1 bg-background">
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -61,36 +62,41 @@ export default function BodyScreen({ initialDate }: { initialDate?: string }) {
             disabled={editor.loading || editor.saving}
             onChange={selectDate}
           />
-          {editor.loading ? (
-            <ActivityIndicator
-              color={colors.accent}
-              accessibilityLabel="Loading measurements"
-            />
-          ) : editor.loadError ? (
-            <View className="gap-2 rounded-3xl bg-alert-surface p-3">
-              <Text
-                accessibilityRole="alert"
-                className="font-body text-sm text-foreground"
-              >
-                Couldn&apos;t load this day.
-              </Text>
-              <ActionButton
-                title="Retry measurements"
-                secondary
-                onPress={() => void editor.load(editor.date)}
+          <MotionView
+            transitionKey={`${editor.date}:${editor.loading}:${editor.loadError}`}
+            className="gap-6"
+          >
+            {editor.loading ? (
+              <ActivityIndicator
+                color={colors.accent}
+                accessibilityLabel="Loading measurements"
               />
-            </View>
-          ) : (
-            <MeasurementForm
-              editor={editor}
-              onSave={() => {
-                Keyboard.dismiss();
-                void editor.save().then((saved) => {
-                  if (saved) setReturnAfterSave(true);
-                });
-              }}
-            />
-          )}
+            ) : editor.loadError ? (
+              <View className="motion-colors gap-2 rounded-3xl bg-alert-surface p-3">
+                <Text
+                  accessibilityRole="alert"
+                  className="motion-colors font-body text-sm text-foreground"
+                >
+                  Couldn&apos;t load this day.
+                </Text>
+                <ActionButton
+                  title="Retry measurements"
+                  secondary
+                  onPress={() => void editor.load(editor.date)}
+                />
+              </View>
+            ) : (
+              <MeasurementForm
+                editor={editor}
+                onSave={() => {
+                  Keyboard.dismiss();
+                  void editor.save().then((saved) => {
+                    if (saved) setReturnAfterSave(true);
+                  });
+                }}
+              />
+            )}
+          </MotionView>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

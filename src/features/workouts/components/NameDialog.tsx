@@ -1,7 +1,7 @@
+import { MotionModal, MotionView } from '@/components/ui/Motion';
 import { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   Text,
@@ -48,31 +48,30 @@ export function NameDialog({
   }
 
   return (
-    <Modal
+    <MotionModal
       transparent
       visible
-      animationType="none"
       onRequestClose={() => {
         if (!writing.current) onClose();
       }}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        className="flex-1 justify-center bg-scrim/50 p-4"
+        className="motion-colors flex-1 justify-center bg-scrim/50 p-4"
       >
         <View
           accessibilityViewIsModal
-          className="max-h-[90%] w-full max-w-[480px] self-center rounded-3xl bg-surface-raised p-5"
+          className="motion-colors max-h-[90%] w-full max-w-[480px] self-center rounded-3xl bg-surface-raised p-5"
         >
           <ScrollView keyboardShouldPersistTaps="handled">
-            <View className="gap-3">
+            <MotionView transitionKey={error} className="gap-3">
               <Text
                 accessibilityRole="header"
-                className="border-b border-border-default pb-4 text-center font-heading-semibold text-xl text-foreground"
+                className="motion-colors border-b border-border-default pb-4 text-center font-heading-semibold text-xl text-foreground"
               >
                 {title}
               </Text>
-              <Text className="font-body-medium text-base text-foreground">
+              <Text className="motion-colors font-body-medium text-base text-foreground">
                 {label}
               </Text>
               <TextInput
@@ -84,12 +83,12 @@ export function NameDialog({
                 onSubmitEditing={() => void save()}
                 returnKeyType="done"
                 placeholderTextColor={colors.muted}
-                className="min-h-14 rounded-xl border border-border-control bg-surface-sunken px-4 py-3 font-body text-base text-foreground"
+                className="motion-colors min-h-14 rounded-xl border border-border-control bg-surface-sunken px-4 py-3 font-body text-base text-foreground"
               />
               {!!error && (
                 <Text
                   accessibilityRole="alert"
-                  className="font-body text-sm text-error"
+                  className="motion-colors font-body text-sm text-error"
                 >
                   {error}
                 </Text>
@@ -107,10 +106,10 @@ export function NameDialog({
                   onPress={() => void save()}
                 />
               </View>
-            </View>
+            </MotionView>
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </MotionModal>
   );
 }

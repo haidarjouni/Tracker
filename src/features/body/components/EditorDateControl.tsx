@@ -1,3 +1,4 @@
+import { MotionView } from '@/components/ui/Motion';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { useState } from 'react';
 import { Keyboard, Platform, Pressable, Text, View } from 'react-native';
@@ -23,8 +24,8 @@ export function EditorDateControl({
   const [open, setOpen] = useState(false);
   const { colors, mode } = useAppTheme();
   return (
-    <View className="gap-2">
-      <View className="flex-row items-center gap-1 rounded-xl bg-surface-overlay">
+    <MotionView transitionKey={date} className="gap-2">
+      <View className="motion-colors flex-row items-center gap-1 rounded-xl bg-surface-overlay">
         <IconButton
           icon="left"
           label="Previous day"
@@ -40,10 +41,10 @@ export function EditorDateControl({
             Keyboard.dismiss();
             setOpen(true);
           }}
-          className="min-h-12 min-w-0 flex-1 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-transparent p-2 focus:border-accent active:bg-accent-soft"
+          className="min-h-12 min-w-0 flex-1 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-transparent p-2 transition-colors duration-150 ease-out focus:border-accent active:bg-accent-soft motion-reduce:transition-none"
         >
           <Icon name="calendar" size={20} color={colors.muted} />
-          <Text className="shrink text-center font-body-medium text-sm text-foreground">
+          <Text className="motion-colors shrink text-center font-body-medium text-sm text-foreground">
             {dateLabel(date, today)}
           </Text>
         </Pressable>
@@ -84,6 +85,6 @@ export function EditorDateControl({
           onPress={() => setOpen(false)}
         />
       )}
-    </View>
+    </MotionView>
   );
 }

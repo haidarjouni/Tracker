@@ -1,3 +1,4 @@
+import { MotionView } from '@/components/ui/Motion';
 import { useState } from 'react';
 import { Image, Pressable, Switch, Text, TextInput, View } from 'react-native';
 
@@ -33,16 +34,18 @@ function SelectField({
   const { colors } = useAppTheme();
   return (
     <View className="gap-1">
-      <Text className="font-body-medium text-sm text-foreground">{label}</Text>
+      <Text className="motion-colors font-body-medium text-sm text-foreground">
+        {label}
+      </Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${value}`}
         accessibilityState={{ disabled: Boolean(disabled) }}
         disabled={disabled}
         onPress={onPress}
-        className="min-h-12 flex-row items-center justify-between gap-2 rounded-xl border border-border-control bg-surface-sunken px-4 py-3 focus:border-accent active:bg-accent-soft"
+        className="min-h-12 flex-row items-center justify-between gap-2 rounded-xl border border-border-control bg-surface-sunken px-4 py-3 transition-colors duration-150 ease-out focus:border-accent active:bg-accent-soft motion-reduce:transition-none"
       >
-        <Text className="flex-1 font-body text-base text-foreground">
+        <Text className="motion-colors flex-1 font-body text-base text-foreground">
           {value}
         </Text>
         {!disabled && <Icon name="down" color={colors.muted} size={20} />}
@@ -76,7 +79,7 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
             )
           : muscleOptions;
   const inputClass =
-    'min-h-12 rounded-xl border border-border-control bg-surface-sunken px-4 py-3 font-body text-base text-foreground';
+    'min-h-12 rounded-xl border border-border-control bg-surface-sunken px-4 py-3 font-body text-base text-foreground motion-colors';
 
   function select(value: string) {
     if (choice === 'equipment') editor.edit('equipment', value);
@@ -93,9 +96,14 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
   }
 
   return (
-    <View className="gap-5">
+    <MotionView
+      transitionKey={`${draft.equipment}:${draft.mode}:${draft.primaryMuscle}:${draft.secondaryMuscles.join(',')}:${preview}`}
+      className="gap-5"
+    >
       <View className="gap-1">
-        <Text className="font-body-medium text-sm text-foreground">Name *</Text>
+        <Text className="motion-colors font-body-medium text-sm text-foreground">
+          Name *
+        </Text>
         <TextInput
           accessibilityLabel="Exercise name"
           value={draft.name}
@@ -123,7 +131,7 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
         onPress={() => setChoice('mode')}
       />
       {editor.id && (
-        <Text className="-mt-2 font-body text-xs text-muted">
+        <Text className="motion-colors -mt-2 font-body text-xs text-muted">
           Tracking mode is fixed after saving. Create a new exercise to use a
           different mode.
         </Text>
@@ -139,7 +147,7 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
         onPress={() => setChoice('primary')}
       />
       <View className="gap-2">
-        <Text className="font-body-medium text-sm text-foreground">
+        <Text className="motion-colors font-body-medium text-sm text-foreground">
           Secondary muscles
         </Text>
         {draft.secondaryMuscles.length ? (
@@ -156,9 +164,9 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
                     draft.secondaryMuscles.filter((value) => value !== muscle),
                   )
                 }
-                className="min-h-12 flex-row items-center gap-2 rounded-full border border-border-control bg-accent-soft px-3 py-2 focus:border-accent active:bg-accent-soft"
+                className="min-h-12 flex-row items-center gap-2 rounded-full border border-border-control bg-accent-soft px-3 py-2 transition-colors duration-150 ease-out focus:border-accent active:bg-accent-soft motion-reduce:transition-none"
               >
-                <Text className="shrink font-body text-sm text-foreground">
+                <Text className="motion-colors shrink font-body text-sm text-foreground">
                   {labelFor(muscle)}
                 </Text>
                 <Icon name="close" size={16} color={colors.muted} />
@@ -166,7 +174,9 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
             ))}
           </View>
         ) : (
-          <Text className="font-body text-sm text-muted">None</Text>
+          <Text className="motion-colors font-body text-sm text-muted">
+            None
+          </Text>
         )}
         <ActionButton
           title="Add secondary muscle"
@@ -176,7 +186,7 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
         />
       </View>
       <View className="min-h-12 flex-row items-center justify-between gap-3">
-        <Text className="flex-1 font-body text-sm text-foreground">
+        <Text className="motion-colors flex-1 font-body text-sm text-foreground">
           Single-side movement
         </Text>
         <Switch
@@ -188,7 +198,7 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
         />
       </View>
       <View className="gap-1">
-        <Text className="font-body-medium text-sm text-foreground">
+        <Text className="motion-colors font-body-medium text-sm text-foreground">
           Instructions (optional)
         </Text>
         <TextInput
@@ -204,7 +214,7 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
         />
       </View>
       <View className="gap-2">
-        <Text className="font-body-medium text-sm text-foreground">
+        <Text className="motion-colors font-body-medium text-sm text-foreground">
           Photo (optional)
         </Text>
         {preview && !imageFailed ? (
@@ -215,10 +225,10 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
             onError={() => setImageFailed(true)}
             accessibilityLabel="Custom exercise photo preview"
             resizeMode="contain"
-            className="h-[180px] w-full rounded-xl bg-surface-overlay"
+            className="motion-colors h-[180px] w-full rounded-xl bg-surface-overlay"
           />
         ) : (
-          <Text className="font-body text-sm text-muted">
+          <Text className="motion-colors font-body text-sm text-muted">
             {preview
               ? 'Photo unavailable. Choose a different photo or remove it.'
               : 'No photo selected'}
@@ -249,7 +259,7 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
             />
           )}
         </View>
-        <Text className="font-body text-xs text-muted">
+        <Text className="motion-colors font-body text-xs text-muted">
           A resized copy stays privately on this device.
         </Text>
       </View>
@@ -275,6 +285,6 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
         onSelect={select}
         onClose={() => setChoice(null)}
       />
-    </View>
+    </MotionView>
   );
 }

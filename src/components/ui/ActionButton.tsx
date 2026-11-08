@@ -22,10 +22,10 @@ export function ActionButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      className={`min-h-[44px] min-w-[44px] items-center justify-center rounded-control border px-compact py-compact ${fullWidth ? 'self-stretch' : 'self-start'} ${disabled ? 'border-transparent bg-surface-overlay' : secondary ? 'border-transparent bg-surface-overlay focus:border-accent active:bg-accent-soft' : 'border-accent bg-accent focus:border-foreground active:bg-accent/90'}`}
+      className={`min-w-12 items-center justify-center rounded-2xl border px-4 py-3 ${secondary ? 'min-h-12' : 'min-h-14'} ${fullWidth ? 'self-stretch' : 'self-start'} ${disabled ? 'border-transparent bg-surface-overlay' : secondary ? 'border-transparent bg-accent-soft focus:border-accent active:bg-surface-overlay' : 'border-accent bg-accent focus:border-foreground active:bg-accent-pressed'}`}
     >
       <Text
-        className={`text-center font-body-semibold text-small ${disabled ? 'text-muted' : secondary ? 'text-foreground' : 'text-on-accent'}`}
+        className={`text-center font-body-semibold text-base ${disabled ? 'text-muted' : secondary ? 'text-foreground' : 'text-on-accent'}`}
       >
         {title}
       </Text>

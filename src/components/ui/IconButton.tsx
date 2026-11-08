@@ -22,7 +22,7 @@ export function IconButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      className="min-h-[44px] min-w-[44px] items-center justify-center rounded-control border border-transparent focus:border-accent active:bg-surface-overlay"
+      className="min-h-12 min-w-12 items-center justify-center rounded-full border border-transparent bg-surface-raised focus:border-accent active:bg-accent-soft"
     >
       <Icon name={icon} color={disabled ? colors.muted : colors.foreground} />
     </Pressable>

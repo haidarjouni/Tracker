@@ -42,7 +42,7 @@ export function SaveNotice() {
   return message ? (
     <Text
       accessibilityLiveRegion="polite"
-      className="rounded-control bg-accent-soft p-compact font-body-medium text-small text-accent"
+      className="rounded-xl bg-accent-soft p-3 font-body-medium text-sm text-accent-ink"
     >
       {message}
     </Text>

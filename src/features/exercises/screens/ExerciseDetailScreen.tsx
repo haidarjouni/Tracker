@@ -43,8 +43,8 @@ function ExerciseDetail({ id }: { id: string }) {
   const help = exercise ? loggingHelp(exercise) : null;
   return (
     <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-background">
-      <View className="mx-auto w-full max-w-[640px] flex-1">
-        <View className="gap-compact px-sp-3 pb-compact pt-compact">
+      <View className="mx-auto w-full max-w-screen-sm flex-1">
+        <View className="gap-3 px-5 pb-3 pt-3">
           <CenteredHeader
             title={exercise?.name ?? 'Exercise'}
             right={
@@ -59,10 +59,10 @@ function ExerciseDetail({ id }: { id: string }) {
           />
           <SaveNotice />
           {!!detail.error && (
-            <View className="gap-sp-2">
+            <View className="gap-2">
               <Text
                 accessibilityRole="alert"
-                className="font-body text-small text-error"
+                className="font-body text-sm text-error"
               >
                 {detail.error}
               </Text>
@@ -82,33 +82,33 @@ function ExerciseDetail({ id }: { id: string }) {
           />
         ) : !exercise ? (
           !detail.error && (
-            <Text className="px-sp-3 py-sp-4 font-body text-body text-muted">
+            <Text className="px-4 py-6 font-body text-base text-muted">
               Exercise not found.
             </Text>
           )
         ) : (
           <ScrollView
             contentContainerStyle={{
-              padding: 16,
+              padding: 20,
               paddingTop: 0,
-              gap: 16,
+              gap: 24,
               paddingBottom: 32,
             }}
           >
             {exercise.archived && (
-              <Text className="rounded-control bg-surface-overlay p-compact font-body text-small text-muted">
+              <Text className="rounded-xl bg-surface-overlay p-3 font-body text-sm text-muted">
                 Archived exercise · retained for existing records
               </Text>
             )}
             {tab === 'history' ? (
-              <View className="gap-sp-2 py-sp-4">
+              <View className="gap-2 py-6">
                 <Text
                   accessibilityRole="header"
-                  className="font-body-semibold text-body text-foreground"
+                  className="font-body-semibold text-base text-foreground"
                 >
                   No exercise history yet
                 </Text>
-                <Text className="font-body text-small text-muted">
+                <Text className="font-body text-sm text-muted">
                   Completed sets for this exercise will appear here when workout
                   logging is available.
                 </Text>
@@ -116,25 +116,25 @@ function ExerciseDetail({ id }: { id: string }) {
             ) : (
               <>
                 <ExerciseImage exercise={exercise} large />
-                <View className="gap-sp-2">
+                <View className="gap-2">
                   <Text
                     accessibilityRole="header"
-                    className="font-heading-semibold text-h3 text-foreground"
+                    className="font-heading-semibold text-2xl text-foreground"
                   >
                     {exercise.name}
                   </Text>
                   {tab === 'summary' && (
                     <>
-                      <Text className="font-body text-small text-foreground">
+                      <Text className="font-body text-sm text-foreground">
                         Primary: {labelFor(exercise.primaryMuscle)}
                       </Text>
-                      <Text className="font-body text-small text-muted">
+                      <Text className="font-body text-sm text-muted">
                         Secondary:{' '}
                         {exercise.secondaryMuscles.length
                           ? exercise.secondaryMuscles.map(labelFor).join(', ')
                           : 'None'}
                       </Text>
-                      <Text className="font-body text-small text-muted">
+                      <Text className="font-body text-sm text-muted">
                         Equipment: {labelFor(exercise.equipment)}
                       </Text>
                     </>
@@ -145,10 +145,10 @@ function ExerciseDetail({ id }: { id: string }) {
                     <Pressable
                       accessibilityRole="button"
                       onPress={() => setHelpOpen(true)}
-                      className="min-h-[48px] flex-row items-center gap-compact rounded-control bg-surface-raised p-compact focus:bg-accent-soft active:bg-accent-soft"
+                      className="min-h-12 flex-row items-center gap-3 rounded-xl bg-surface-raised p-3 focus:bg-accent-soft active:bg-accent-soft"
                     >
                       <Icon name="info" color={colors.accent} />
-                      <Text className="flex-1 font-body-medium text-small text-foreground">
+                      <Text className="flex-1 font-body-medium text-sm text-foreground">
                         {help?.title}
                       </Text>
                       <Icon name="right" color={colors.muted} />
@@ -161,20 +161,20 @@ function ExerciseDetail({ id }: { id: string }) {
                     )}
                   </>
                 ) : exercise.instructions.length ? (
-                  <View className="gap-compact">
+                  <View className="gap-3">
                     {exercise.instructions.map((instruction, index) => (
-                      <View key={index} className="flex-row gap-compact">
-                        <Text className="min-w-[24px] font-body-semibold text-body text-accent">
+                      <View key={index} className="flex-row gap-3">
+                        <Text className="min-w-[24px] font-body-semibold text-base text-accent-ink">
                           {index + 1}.
                         </Text>
-                        <Text className="min-w-0 flex-1 font-body text-body text-foreground">
+                        <Text className="min-w-0 flex-1 font-body text-base text-foreground">
                           {instruction}
                         </Text>
                       </View>
                     ))}
                   </View>
                 ) : (
-                  <Text className="font-body text-small text-muted">
+                  <Text className="font-body text-sm text-muted">
                     No written instructions yet.
                     {exercise.isCustom
                       ? ' Add them using Edit Exercise in the options menu.'

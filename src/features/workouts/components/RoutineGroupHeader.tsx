@@ -18,21 +18,21 @@ export function RoutineGroupHeader({
 }) {
   const { colors } = useAppTheme();
   return (
-    <View className="min-h-[44px] flex-row items-center gap-sp-2">
+    <View className="min-h-12 flex-row items-center gap-2">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${group.name} (${group.routines.length})`}
         accessibilityState={{ expanded: group.expanded, disabled }}
         disabled={disabled}
         onPress={onToggle}
-        className="min-h-[44px] min-w-0 flex-1 flex-row items-center gap-sp-2 rounded-control border border-transparent px-sp-1 focus:border-accent active:bg-surface-overlay"
+        className="min-h-12 min-w-0 flex-1 flex-row items-center gap-2 rounded-xl border border-transparent px-1 focus:border-accent active:bg-surface-overlay"
       >
         <Icon
           name={group.expanded ? 'down' : 'right'}
           color={colors.muted}
           size={20}
         />
-        <Text className="min-w-0 flex-1 font-body-semibold text-h4 text-foreground">
+        <Text className="min-w-0 flex-1 font-body-semibold text-xl text-foreground">
           {group.name} ({group.routines.length})
         </Text>
       </Pressable>

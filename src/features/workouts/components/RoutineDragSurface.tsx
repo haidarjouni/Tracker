@@ -67,8 +67,8 @@ function DragFeedback({ drag }: { drag: Drag }) {
           {
             position: 'absolute',
             top: 0,
-            left: 16,
-            right: 16,
+            left: 20,
+            right: 20,
             height: 3,
             backgroundColor: colors.accent,
           },
@@ -81,11 +81,11 @@ function DragFeedback({ drag }: { drag: Drag }) {
             {
               position: 'absolute',
               top: 0,
-              left: 16,
-              right: 16,
+              left: 20,
+              right: 20,
               borderWidth: 2,
               borderColor: colors.accent,
-              borderRadius: 16,
+              borderRadius: 24,
             },
             floating,
           ]}

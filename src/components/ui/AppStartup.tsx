@@ -12,7 +12,7 @@ export function AppStartup({ onRetry }: { onRetry?: () => void }) {
       <View className="flex-1 items-center justify-center gap-4 bg-background px-6">
         {onRetry ? (
           <>
-            <Text className="text-center font-body text-body text-foreground">
+            <Text className="text-center font-body text-base text-foreground">
               Tracker couldn&apos;t open your local data.
             </Text>
             <ActionButton title="Try again" onPress={onRetry} />
@@ -23,7 +23,7 @@ export function AppStartup({ onRetry }: { onRetry?: () => void }) {
               color={colors.accent}
               accessibilityLabel="Loading Tracker"
             />
-            <Text className="font-body text-body text-muted">
+            <Text className="font-body text-base text-muted">
               Preparing Tracker...
             </Text>
           </>

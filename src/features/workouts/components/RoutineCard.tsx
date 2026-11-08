@@ -29,8 +29,8 @@ export const RoutineCard = memo(function RoutineCard({
   onMoveFolder: () => void;
 }) {
   return (
-    <View className="gap-compact rounded-card bg-surface-raised p-compact">
-      <View className="flex-row items-start gap-sp-2">
+    <View className="gap-3 rounded-3xl border border-border-default bg-surface-raised p-5">
+      <View className="flex-row items-start gap-2">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Open routine ${routine.name}`}
@@ -38,15 +38,15 @@ export const RoutineCard = memo(function RoutineCard({
           disabled={disabled || organizing}
           accessibilityState={{ disabled: disabled || organizing }}
           onPress={onOpen}
-          className="min-h-[44px] min-w-0 flex-1 gap-sp-2 rounded-control border border-transparent focus:border-accent active:bg-accent-soft"
+          className="min-h-12 min-w-0 flex-1 gap-2 rounded-xl border border-transparent focus:border-accent active:bg-accent-soft"
         >
-          <Text className="font-body-semibold text-body text-foreground">
+          <Text className="font-body-semibold text-base text-foreground">
             {routine.name}
           </Text>
           <Text
             numberOfLines={1}
             ellipsizeMode="tail"
-            className="font-body text-small text-muted"
+            className="font-body text-sm text-muted"
           >
             No exercises yet
           </Text>
@@ -66,7 +66,7 @@ export const RoutineCard = memo(function RoutineCard({
         onPress={() => {}}
       />
       {organizing && (
-        <View className="flex-row flex-wrap gap-sp-2">
+        <View className="flex-row flex-wrap gap-2">
           <ActionButton
             title="Move Up"
             accessibilityLabel={`Move ${routine.name} up`}

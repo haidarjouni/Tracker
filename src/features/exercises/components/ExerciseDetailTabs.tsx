@@ -26,10 +26,10 @@ export function ExerciseDetailTabs({
           accessibilityRole="tab"
           accessibilityState={{ selected: value === tab.value }}
           onPress={() => onChange(tab.value)}
-          className={`min-h-[44px] min-w-[88px] flex-1 items-center justify-center border-b-2 px-sp-2 py-compact focus:bg-accent-soft active:bg-surface-overlay ${value === tab.value ? 'border-accent' : 'border-transparent'}`}
+          className={`min-h-12 min-w-[88px] flex-1 items-center justify-center border-b-2 px-2 py-3 focus:bg-accent-soft active:bg-surface-overlay ${value === tab.value ? 'border-accent' : 'border-transparent'}`}
         >
           <Text
-            className={`font-body-semibold text-small ${value === tab.value ? 'text-accent' : 'text-muted'}`}
+            className={`font-body-semibold text-sm ${value === tab.value ? 'text-accent-ink' : 'text-muted'}`}
           >
             {tab.label}
           </Text>

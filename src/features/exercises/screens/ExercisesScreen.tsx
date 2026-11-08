@@ -42,8 +42,8 @@ export default function ExercisesScreen() {
     });
   return (
     <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-background">
-      <View className="mx-auto w-full max-w-[640px] flex-1 px-sp-3">
-        <View className="gap-compact pb-sp-2 pt-compact">
+      <View className="mx-auto w-full max-w-screen-sm flex-1 px-5">
+        <View className="gap-3 pb-2 pt-3">
           <CenteredHeader
             title="Exercises"
             right={
@@ -51,11 +51,11 @@ export default function ExercisesScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Create exercise"
                 onPress={create}
-                className="min-h-[44px] min-w-[44px] items-center justify-center rounded-control border border-transparent px-sp-1 focus:border-accent active:bg-accent-soft"
+                className="min-h-12 min-w-12 items-center justify-center rounded-xl border border-transparent px-1 focus:border-accent active:bg-accent-soft"
               >
                 <Text
                   numberOfLines={1}
-                  className="font-body-semibold text-small text-accent"
+                  className="font-body-semibold text-sm text-accent-ink"
                 >
                   Create
                 </Text>
@@ -63,7 +63,7 @@ export default function ExercisesScreen() {
             }
           />
           <SaveNotice />
-          <View className="min-h-[48px] flex-row items-center gap-sp-2 rounded-control border border-border-control bg-surface-sunken px-compact">
+          <View className="min-h-12 flex-row items-center gap-2 rounded-xl border border-border-control bg-surface-sunken px-3">
             <Icon name="search" color={colors.muted} />
             <TextInput
               accessibilityLabel="Search exercises"
@@ -72,19 +72,19 @@ export default function ExercisesScreen() {
               value={browser.query}
               onChangeText={browser.setQuery}
               autoCorrect={false}
-              className="min-h-[48px] min-w-0 flex-1 py-sp-2 font-body text-body text-foreground"
+              className="min-h-12 min-w-0 flex-1 py-2 font-body text-base text-foreground"
             />
           </View>
-          <View className="flex-row flex-wrap gap-sp-2">
+          <View className="flex-row flex-wrap gap-2">
             {(['equipment', 'muscle'] as const).map((kind) => (
               <Pressable
                 key={kind}
                 accessibilityRole="button"
                 accessibilityLabel={`${kind === 'equipment' ? 'Equipment' : 'Muscle'} filter: ${browser[kind] ? labelFor(browser[kind]) : 'All'}`}
                 onPress={() => setFilter(kind)}
-                className="min-h-[44px] min-w-[132px] flex-1 flex-row items-center justify-between gap-sp-2 rounded-control bg-surface-overlay px-compact py-sp-2 focus:bg-accent-soft active:bg-accent-soft"
+                className="min-h-12 min-w-[132px] flex-1 flex-row items-center justify-between gap-2 rounded-xl bg-surface-overlay px-3 py-2 focus:bg-accent-soft active:bg-accent-soft"
               >
-                <Text className="flex-1 font-body-medium text-small text-foreground">
+                <Text className="flex-1 font-body-medium text-sm text-foreground">
                   {browser[kind]
                     ? labelFor(browser[kind])
                     : kind === 'equipment'
@@ -110,14 +110,14 @@ export default function ExercisesScreen() {
           contentContainerStyle={{ paddingBottom: 24 }}
           ListEmptyComponent={
             !browser.loading && !browser.error ? (
-              <View className="gap-compact py-sp-4">
+              <View className="gap-3 py-6">
                 <Text
                   accessibilityRole="header"
-                  className="font-body-semibold text-body text-foreground"
+                  className="font-body-semibold text-base text-foreground"
                 >
                   No exercises found
                 </Text>
-                <Text className="font-body text-small text-muted">
+                <Text className="font-body text-sm text-muted">
                   Try another search or create your own exercise.
                 </Text>
                 <ActionButton title="Create Custom Exercise" onPress={create} />
@@ -125,7 +125,7 @@ export default function ExercisesScreen() {
             ) : undefined
           }
           ListFooterComponent={
-            <View className="gap-sp-2 py-compact">
+            <View className="gap-2 py-3">
               {browser.loading && (
                 <ActivityIndicator
                   color={colors.accent}
@@ -136,7 +136,7 @@ export default function ExercisesScreen() {
                 <>
                   <Text
                     accessibilityRole="alert"
-                    className="font-body text-small text-error"
+                    className="font-body text-sm text-error"
                   >
                     {browser.error}
                   </Text>
@@ -155,7 +155,7 @@ export default function ExercisesScreen() {
                 browser.rows[index - 1].section !== item.section) && (
                 <Text
                   accessibilityRole="header"
-                  className="pb-sp-2 pt-sp-3 font-body-semibold text-small text-muted"
+                  className="pb-2 pt-4 font-body-semibold text-sm text-muted"
                 >
                   {sections[item.section]}
                 </Text>
@@ -169,21 +169,21 @@ export default function ExercisesScreen() {
                     params: { id: item.id },
                   })
                 }
-                className="min-h-[76px] flex-row items-center gap-compact border-b border-border-default py-compact focus:bg-accent-soft active:bg-surface-overlay"
+                className="min-h-20 flex-row items-center gap-3 border-b border-border-default py-3 focus:bg-accent-soft active:bg-surface-overlay"
               >
                 <ExerciseImage exercise={item} />
-                <View className="min-w-0 flex-1 gap-sp-1">
+                <View className="min-w-0 flex-1 gap-1">
                   <Text
                     numberOfLines={2}
-                    className="font-body-semibold text-body text-foreground"
+                    className="font-body-semibold text-base text-foreground"
                   >
                     {item.name}
                   </Text>
-                  <Text className="font-body text-small text-muted">
+                  <Text className="font-body text-sm text-muted">
                     {labelFor(item.primaryMuscle)}
                   </Text>
                   {item.isCustom && (
-                    <Text className="self-start rounded-[4px] bg-accent-soft px-sp-1 font-body-medium text-tiny text-accent">
+                    <Text className="self-start rounded-full bg-accent-soft px-2 py-1 font-body-medium text-xs text-accent-ink">
                       Custom
                     </Text>
                   )}

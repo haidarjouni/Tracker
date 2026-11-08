@@ -20,9 +20,9 @@ export function MeasurementForm({
   const units = measurementUnits[editor.unit];
   const total = parseSteps(editor.draft.steps);
   return (
-    <View className="gap-sp-3 rounded-card border border-border-default bg-surface-raised p-sp-3">
-      <View className="flex-row items-center justify-between gap-sp-2">
-        <Text className="flex-1 font-body text-small text-muted">
+    <View className="gap-4 rounded-3xl border border-border-default bg-surface-raised p-5">
+      <View className="flex-row items-center justify-between gap-2">
+        <Text className="flex-1 font-body text-sm text-muted">
           All measurements are optional.
         </Text>
         <IconButton
@@ -63,14 +63,14 @@ export function MeasurementForm({
         />
       ))}
       {stepsFocused && (
-        <Text className="font-body text-small text-muted">
+        <Text className="font-body text-sm text-muted">
           2 = 2k; 20 = 20k; 800 = 0.8k
         </Text>
       )}
       {typeof total === 'number' && (
         <Text
           accessibilityLiveRegion="polite"
-          className="font-body text-small text-muted"
+          className="font-body text-sm text-muted"
         >
           {formatSteps(total)} steps ({total.toLocaleString('en-US')} total)
         </Text>
@@ -78,7 +78,7 @@ export function MeasurementForm({
       {editor.error ? (
         <Text
           accessibilityRole="alert"
-          className="font-body text-small text-error"
+          className="font-body text-sm text-error"
         >
           {editor.error}
         </Text>

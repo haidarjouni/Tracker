@@ -73,19 +73,19 @@ export function ExerciseOptions({
         if (!busy) onClose();
       }}
     >
-      <View className="flex-1 items-center justify-center bg-scrim/50 p-sp-3">
+      <View className="flex-1 items-center justify-center bg-scrim/50 p-4">
         <View
           accessibilityViewIsModal
-          className="max-h-[90%] w-full max-w-[480px] rounded-card bg-surface-raised p-sp-3"
+          className="max-h-[90%] w-full max-w-[480px] rounded-3xl bg-surface-raised p-5"
         >
           <ScrollView contentContainerStyle={{ gap: 16 }}>
             <Text
               accessibilityRole="header"
-              className="font-heading-semibold text-h3 text-foreground"
+              className="font-heading-semibold text-2xl text-foreground"
             >
               Exercise options
             </Text>
-            <Text className="font-body text-small text-muted">
+            <Text className="font-body text-sm text-muted">
               Weight display for this exercise
             </Text>
             <SegmentedControl
@@ -154,7 +154,7 @@ export function ExerciseOptions({
             {!!error && (
               <Text
                 accessibilityRole="alert"
-                className="font-body text-small text-error"
+                className="font-body text-sm text-error"
               >
                 {error}
               </Text>

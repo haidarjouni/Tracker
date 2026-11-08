@@ -43,11 +43,11 @@ export function ChoiceModal({
   return (
     <Modal visible={visible} animationType="none" onRequestClose={close}>
       <SafeAreaView className="flex-1 bg-background">
-        <View className="mx-auto w-full max-w-[640px] flex-1 gap-compact p-sp-3">
-          <View className="flex-row items-center gap-sp-2">
+        <View className="mx-auto w-full max-w-screen-sm flex-1 gap-3 p-4">
+          <View className="flex-row items-center gap-2">
             <Text
               accessibilityRole="header"
-              className="flex-1 font-heading-semibold text-h3 text-foreground"
+              className="flex-1 font-heading-semibold text-2xl text-foreground"
             >
               {title}
             </Text>
@@ -59,14 +59,14 @@ export function ChoiceModal({
             accessibilityLabel={`Search ${title.toLowerCase()}`}
             placeholder="Search choices"
             placeholderTextColor={colors.muted}
-            className="min-h-[44px] rounded-control border border-border-control bg-surface-sunken px-compact py-sp-2 font-body text-body text-foreground"
+            className="min-h-12 rounded-xl border border-border-control bg-surface-sunken px-3 py-2 font-body text-base text-foreground"
           />
           <FlatList
             data={matches}
             keyExtractor={(item) => item.value}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
-              <Text className="p-compact font-body text-small text-muted">
+              <Text className="p-3 font-body text-sm text-muted">
                 No matching choices
               </Text>
             }
@@ -78,15 +78,15 @@ export function ChoiceModal({
                   onSelect(item.value);
                   close();
                 }}
-                className="min-h-[48px] flex-row items-center justify-between gap-compact border-b border-border-default py-compact focus:bg-accent-soft active:bg-surface-overlay"
+                className="min-h-12 flex-row items-center justify-between gap-3 border-b border-border-default py-3 focus:bg-accent-soft active:bg-surface-overlay"
               >
                 <Text
-                  className={`flex-1 font-body text-body ${item.value === value ? 'text-accent' : 'text-foreground'}`}
+                  className={`flex-1 font-body text-base ${item.value === value ? 'text-accent-ink' : 'text-foreground'}`}
                 >
                   {item.label}
                 </Text>
                 {item.value === value && (
-                  <Text className="font-body-semibold text-small text-accent">
+                  <Text className="font-body-semibold text-sm text-accent-ink">
                     Selected
                   </Text>
                 )}

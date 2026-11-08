@@ -173,13 +173,13 @@ export function MeasurementChart({
           )}
           <View
             style={{ marginLeft: axisWidth, marginTop: 12 }}
-            className="flex-row flex-wrap justify-between gap-sp-1"
+            className="flex-row flex-wrap justify-between gap-1"
           >
-            <Text className="font-body text-tiny text-muted">
+            <Text className="font-body text-xs text-muted">
               {shortDate(window.start)}
             </Text>
             {window.start !== window.end && (
-              <Text className="font-body text-tiny text-muted">
+              <Text className="font-body text-xs text-muted">
                 {shortDate(window.end)}
               </Text>
             )}

@@ -47,10 +47,10 @@ export default function HomeScreen() {
             accessibilityLabel="Loading measurements"
           />
         ) : data.error ? (
-          <View className="gap-sp-2 rounded-card bg-alert-surface p-compact">
+          <View className="gap-2 rounded-3xl bg-alert-surface p-3">
             <Text
               accessibilityRole="alert"
-              className="font-body text-small text-foreground"
+              className="font-body text-sm text-foreground"
             >
               Couldn&apos;t load measurements.
             </Text>
@@ -73,15 +73,15 @@ export default function HomeScreen() {
                 })
               }
             />
-            <View className="gap-sp-2">
-              <View className="flex-row flex-wrap items-center justify-between gap-sp-2">
+            <View className="gap-2">
+              <View className="flex-row flex-wrap items-center justify-between gap-2">
                 <Text
                   accessibilityRole="header"
-                  className="font-body-semibold text-h4 text-foreground"
+                  className="font-body-semibold text-xl text-foreground"
                 >
                   Your progress
                 </Text>
-                <Text className="font-body text-tiny text-muted">
+                <Text className="font-body text-xs text-muted">
                   Last 30 days
                 </Text>
               </View>

@@ -23,8 +23,8 @@ export function EditorDateControl({
   const [open, setOpen] = useState(false);
   const { colors, mode } = useAppTheme();
   return (
-    <View className="gap-sp-2">
-      <View className="flex-row items-center gap-sp-1 rounded-control bg-surface-overlay">
+    <View className="gap-2">
+      <View className="flex-row items-center gap-1 rounded-xl bg-surface-overlay">
         <IconButton
           icon="left"
           label="Previous day"
@@ -40,10 +40,10 @@ export function EditorDateControl({
             Keyboard.dismiss();
             setOpen(true);
           }}
-          className="min-h-[44px] min-w-0 flex-1 flex-row flex-wrap items-center justify-center gap-sp-2 rounded-control border border-transparent p-sp-2 focus:border-accent active:bg-accent-soft"
+          className="min-h-12 min-w-0 flex-1 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-transparent p-2 focus:border-accent active:bg-accent-soft"
         >
           <Icon name="calendar" size={20} color={colors.muted} />
-          <Text className="shrink text-center font-body-medium text-small text-foreground">
+          <Text className="shrink text-center font-body-medium text-sm text-foreground">
             {dateLabel(date, today)}
           </Text>
         </Pressable>

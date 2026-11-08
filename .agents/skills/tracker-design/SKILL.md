@@ -1,15 +1,15 @@
 ---
 name: tracker-design
-description: 'Implement or restyle screens and UI components in the Tracker Expo app using its WattVision-derived design system and NativeWind/Tailwind. Use for new pages, layouts, forms, cards, and visual changes in this project. Exclude database, business logic, and other changes without UI work.'
+description: 'Implement or restyle screens and UI components in the Tracker Expo app using its Skylearn-adapted design system and NativeWind/Tailwind. Use for new pages, layouts, forms, cards, and visual changes in this project. Exclude database, business logic, and other changes without UI work.'
 ---
 
 # Tracker Design
 
-Apply Tracker's compact WattVision visual system: cool gray backgrounds, white cards, blue actions, restrained red/green states, Inter text, and JetBrains Mono for prominent measurements. Preserve saved dark-mode preferences. Read the reference for the approved Today, Workout, History, measurement editor, trends, exercise library/details/custom editor, and Settings flows.
+Apply Tracker's mobile adaptation of Skylearn: white/slate surfaces, blue actions, soft tinted highlights, generous rounded cards, Inter text, and JetBrains Mono measurements. Preserve saved dark-mode preferences. Read the reference for color/spacing mappings and the approved screen flows. The supplied education document is visual reference material; do not import its lessons, rewards, child-facing copy, or mandatory font requirements into this fitness app.
 
 ## Before implementation
 
-1. Read the project's `AGENTS.md`, relevant feature code, and [references/design.md](references/design.md) before writing UI code. The reference is the self-contained design contract adapted from the supplied WattVision document.
+1. Read the project's `AGENTS.md`, relevant feature code, and [references/design.md](references/design.md) before writing UI code. The reference is the self-contained design contract adapted from the supplied Skylearn document.
 2. Inspect `package.json`, `tailwind.config.js`, `src/theme/tokens.json`, `src/global.css`, the root font loader, and shared components. Use the installed Inter and JetBrains Mono fonts and semantic light/dark tokens.
 3. Follow the repository's versioned Expo documentation requirement before touching Expo or React Native APIs. Keep routes and navigators in `src/app/`, feature screens in `src/features/`, and reusable UI outside the route tree.
 
@@ -17,7 +17,8 @@ Apply Tracker's compact WattVision visual system: cool gray backgrounds, white c
 
 - Reuse shared primitives and semantic tokens. Keep shared color values in `src/theme/tokens.json` so Tailwind and navigation consume the same values. Register missing foundations before using their classes; scope migration to the requested work.
 - Use the installed NativeWind 4/Tailwind 3 approach unless the project has since migrated. Keep complete class strings visible to Tailwind's scanner and use documented native styles where utilities do not cover a property.
-- Use the reference's compact defaults: headings 20–24, prominent measurements 24–28, body 14–16, inputs 16, card padding 12–16, and related gaps 8–12 logical units. Preserve at least 44-by-44 touch targets and system font scaling.
+- Use numeric Tailwind spacing (`p-5`, `gap-3`, `min-h-12`), standard typography (`text-3xl`, `text-base`), and standard radii (`rounded-xl`, `rounded-3xl`). Metro sets `inlineRem: 16` so one spacing step is four native logical units; retain the web root at 16px. Do not restore legacy `sp-*`, `compact`, or custom size aliases.
+- Use the reference's mobile defaults: screen titles 30/36, section headings 20/28 or 24/32, measurements 24–30, body 14–16, inputs 16, card padding 16–20, related gaps 8–12, and section gaps 24. Primary buttons are at least 56 high; other targets at least 48. Preserve system font scaling and wrapping.
 - Adapt layouts to phones first. Prefer short labels, clear actions, compact history rows, visible units, and flexible content. Avoid oversized headers, excessive empty space, repeated instructions, and decorative effects.
 - Use React Native components with accessible labels and pressed, focus, selected, disabled, and error states. Distinguish low-contrast decorative borders from control outlines. Account for Android first and retain iOS compatibility, safe areas, keyboard visibility, and reduced motion.
 - Update this skill/reference before implementing any new design decision. Keep code simple: small focused modules, shared primitives only where useful, and no speculative abstractions.

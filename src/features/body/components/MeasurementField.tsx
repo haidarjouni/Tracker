@@ -1,11 +1,5 @@
 import { useState } from 'react';
-import {
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native';
+import { Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 
 import { useAppTheme } from '@/theme/AppThemeProvider';
 
@@ -36,18 +30,13 @@ export function MeasurementField({
 }) {
   const [focused, setFocused] = useState(false);
   const { colors } = useAppTheme();
-  const { fontScale } = useWindowDimensions();
   return (
-    <View
-      onLayout={onLayout}
-      className="flex-row flex-wrap items-center justify-between gap-sp-2"
-    >
-      <Text className="min-w-[88px] flex-1 font-body-medium text-small text-foreground">
+    <View onLayout={onLayout} className="gap-2">
+      <Text className="font-body-medium text-base text-foreground">
         {label}
       </Text>
       <View
-        style={{ width: Math.min(200, 140 * fontScale), maxWidth: '100%' }}
-        className={`min-h-[44px] flex-row items-center gap-sp-1 rounded-control border bg-surface-sunken px-sp-2 ${error ? 'border-error' : focused ? 'border-accent' : 'border-border-control'}`}
+        className={`min-h-14 flex-row items-center gap-2 rounded-xl border bg-surface-sunken px-4 ${error ? 'border-error' : focused ? 'border-accent' : 'border-border-control'}`}
       >
         <TextInput
           accessibilityLabel={`${label} (${unit})`}
@@ -71,11 +60,11 @@ export function MeasurementField({
           placeholderTextColor={colors.muted}
           selectionColor={colors.accent}
           underlineColorAndroid="transparent"
-          className={`min-h-[44px] min-w-0 flex-1 py-[6px] font-body text-body ${disabled ? 'text-muted' : 'text-foreground'}`}
+          className={`min-h-14 min-w-0 flex-1 py-3 font-body text-base ${disabled ? 'text-muted' : 'text-foreground'}`}
         />
         <Text
           accessible={false}
-          className="shrink font-body text-small text-muted"
+          className="shrink font-body text-sm text-muted"
         >
           {unit}
         </Text>
@@ -83,7 +72,7 @@ export function MeasurementField({
       {error && (
         <Text
           accessibilityRole="alert"
-          className="w-full font-body text-small text-error"
+          className="w-full font-body text-sm text-error"
         >
           {error}
         </Text>

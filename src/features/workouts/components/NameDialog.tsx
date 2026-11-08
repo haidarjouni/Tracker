@@ -58,21 +58,21 @@ export function NameDialog({
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        className="flex-1 justify-center bg-scrim/50 p-sp-3"
+        className="flex-1 justify-center bg-scrim/50 p-4"
       >
         <View
           accessibilityViewIsModal
-          className="max-h-[90%] w-full max-w-[480px] self-center rounded-card bg-surface-raised p-sp-3"
+          className="max-h-[90%] w-full max-w-[480px] self-center rounded-3xl bg-surface-raised p-5"
         >
           <ScrollView keyboardShouldPersistTaps="handled">
-            <View className="gap-compact">
+            <View className="gap-3">
               <Text
                 accessibilityRole="header"
-                className="font-heading-semibold text-h3 text-foreground"
+                className="font-heading-semibold text-2xl text-foreground"
               >
                 {title}
               </Text>
-              <Text className="font-body-medium text-small text-foreground">
+              <Text className="font-body-medium text-sm text-foreground">
                 {label}
               </Text>
               <TextInput
@@ -84,17 +84,17 @@ export function NameDialog({
                 onSubmitEditing={() => void save()}
                 returnKeyType="done"
                 placeholderTextColor={colors.muted}
-                className="min-h-[48px] rounded-control border border-border-control bg-surface-sunken px-compact py-sp-2 font-body text-body text-foreground"
+                className="min-h-12 rounded-xl border border-border-control bg-surface-sunken px-3 py-2 font-body text-base text-foreground"
               />
               {!!error && (
                 <Text
                   accessibilityRole="alert"
-                  className="font-body text-small text-error"
+                  className="font-body text-sm text-error"
                 >
                   {error}
                 </Text>
               )}
-              <View className="flex-row flex-wrap justify-end gap-sp-2">
+              <View className="flex-row flex-wrap justify-end gap-2">
                 <ActionButton
                   title="Cancel"
                   secondary

@@ -39,11 +39,11 @@ function WorkoutAction({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      className="min-h-[52px] flex-1 flex-row items-center justify-center gap-sp-2 rounded-control border border-transparent bg-surface-overlay px-compact py-compact focus:border-accent active:bg-accent-soft"
+      className={`min-h-14 flex-1 flex-row items-center justify-center gap-2 rounded-2xl border border-transparent ${disabled ? 'bg-surface-overlay' : 'bg-accent-soft'} px-4 py-4 focus:border-accent active:bg-surface-overlay`}
     >
-      <Icon name={icon} color={disabled ? colors.muted : colors.foreground} />
+      <Icon name={icon} color={disabled ? colors.muted : colors.accent} />
       <Text
-        className={`shrink font-body-semibold text-body ${disabled ? 'text-muted' : 'text-foreground'}`}
+        className={`shrink font-body-semibold text-base ${disabled ? 'text-muted' : 'text-foreground'}`}
       >
         {title}
       </Text>
@@ -60,11 +60,11 @@ export default function WorkoutsScreen() {
   const [overlay, setOverlay] = useState<RoutineOverlay>(null);
   const disabled = data.loading || data.saving;
   const header = (
-    <View className="gap-sp-3 pb-sp-2">
-      <View className="min-h-[52px] flex-row items-center justify-center">
+    <View className="gap-4 pb-2">
+      <View className="min-h-14 flex-row items-center justify-center">
         <Text
           accessibilityRole="header"
-          className="font-heading-semibold text-h1 text-foreground"
+          className="font-heading-semibold text-3xl text-foreground"
         >
           Workout
         </Text>
@@ -72,21 +72,21 @@ export default function WorkoutsScreen() {
       <View className="flex-row">
         <WorkoutAction title="Start Empty Workout" icon="plus" disabled />
       </View>
-      <View className="gap-sp-2">
+      <View className="gap-2">
         <View
           className={
             stack
-              ? 'gap-sp-1'
-              : 'min-h-[44px] flex-row items-center justify-between gap-sp-2'
+              ? 'gap-1'
+              : 'min-h-12 flex-row items-center justify-between gap-2'
           }
         >
           <Text
             accessibilityRole="header"
-            className="font-body-semibold text-h3 text-foreground"
+            className="font-body-semibold text-2xl text-foreground"
           >
             Routines
           </Text>
-          <View className="flex-row flex-wrap items-center justify-end gap-sp-2">
+          <View className="flex-row flex-wrap items-center justify-end gap-2">
             <ActionButton
               title={organizing ? 'Done' : 'Organize'}
               secondary
@@ -101,7 +101,7 @@ export default function WorkoutsScreen() {
             />
           </View>
         </View>
-        <View className={stack ? 'gap-sp-2' : 'flex-row gap-sp-2'}>
+        <View className={stack ? 'gap-2' : 'flex-row gap-2'}>
           <WorkoutAction
             title="New Routine"
             icon="clipboard"
@@ -114,7 +114,7 @@ export default function WorkoutsScreen() {
             onPress={() => router.push('/exercises')}
           />
         </View>
-        <Text className="font-body text-small text-muted">
+        <Text className="font-body text-sm text-muted">
           Workout logging coming later.
         </Text>
       </View>
@@ -122,16 +122,16 @@ export default function WorkoutsScreen() {
       {data.loading && !data.groups.length && (
         <Text
           accessibilityRole="progressbar"
-          className="font-body text-small text-muted"
+          className="font-body text-sm text-muted"
         >
           Loading routines…
         </Text>
       )}
       {!!data.error && (
-        <View className="gap-sp-2">
+        <View className="gap-2">
           <Text
             accessibilityRole="alert"
-            className="font-body text-small text-error"
+            className="font-body text-sm text-error"
           >
             {data.error}
           </Text>

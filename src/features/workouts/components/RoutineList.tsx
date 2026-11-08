@@ -107,10 +107,8 @@ export function RoutineList({
             data={rows}
             keyExtractor={(row) => row.key}
             CellRendererComponent={RoutineCell}
-            ListHeaderComponent={
-              <View className="gap-sp-3 pb-sp-3">{header}</View>
-            }
-            contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
+            ListHeaderComponent={<View className="gap-4 pb-4">{header}</View>}
+            contentContainerStyle={{ padding: 20, paddingBottom: 32 }}
             scrollEnabled={!active}
             onScroll={onScroll}
             scrollEventThrottle={16}
@@ -123,7 +121,7 @@ export function RoutineList({
             renderItem={({ item }) => {
               if (item.type === 'group')
                 return (
-                  <View className="pb-sp-2 pt-sp-2">
+                  <View className="pb-2 pt-2">
                     <RoutineGroupHeader
                       group={item.group}
                       disabled={blocked}
@@ -134,7 +132,7 @@ export function RoutineList({
                 );
               if (item.type === 'empty')
                 return (
-                  <Text className="min-h-[48px] px-compact py-compact font-body text-small text-muted">
+                  <Text className="min-h-12 px-3 py-3 font-body text-sm text-muted">
                     No routines yet
                   </Text>
                 );
@@ -146,7 +144,7 @@ export function RoutineList({
                 void onMove(routine.id, group.id, next).catch(() => {});
               };
               return (
-                <View className="pb-compact">
+                <View className="pb-3">
                   <RoutineDragSource id={routine.id} drag={drag}>
                     <RoutineCard
                       routine={routine}

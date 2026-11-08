@@ -43,13 +43,13 @@ export const HistoryRow = memo(function HistoryRow({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      className="min-h-[64px] flex-row items-center gap-sp-2 border-b border-border-default py-compact focus:bg-accent-soft active:bg-surface-overlay"
+      className="min-h-16 flex-row items-center gap-2 border-b border-border-default py-3 focus:bg-accent-soft active:bg-surface-overlay"
     >
-      <View className="min-w-0 flex-1 gap-sp-1">
-        <Text className="font-body-semibold text-small text-foreground">
+      <View className="min-w-0 flex-1 gap-1">
+        <Text className="font-body-semibold text-sm text-foreground">
           {dateLabel(date, today)}
         </Text>
-        <Text className="font-body text-small text-muted">
+        <Text className="font-body text-sm text-muted">
           {values || 'No entry'}
         </Text>
       </View>

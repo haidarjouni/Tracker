@@ -5,12 +5,12 @@ import { Text, View } from 'react-native';
 import { IconButton } from './IconButton';
 
 export const screenContent = {
-  padding: 16,
-  gap: 16,
+  padding: 20,
+  gap: 24,
   maxWidth: 640,
   width: '100%' as const,
   alignSelf: 'center' as const,
-  paddingBottom: 24,
+  paddingBottom: 32,
 };
 
 export function goBack() {
@@ -32,17 +32,17 @@ export function ScreenHeader({
   right?: ReactNode;
 }) {
   return (
-    <View className="flex-row items-center gap-sp-2">
+    <View className="flex-row items-center gap-2">
       {back && <IconButton icon="left" label="Back" onPress={onBack} />}
-      <View className="min-w-0 flex-1 gap-sp-1">
+      <View className="min-w-0 flex-1 gap-1">
         <Text
           accessibilityRole="header"
-          className="font-heading-semibold text-h1 text-foreground"
+          className="font-heading-semibold text-3xl text-foreground"
         >
           {title}
         </Text>
         {subtitle && (
-          <Text className="font-body text-small text-muted">{subtitle}</Text>
+          <Text className="font-body text-sm text-muted">{subtitle}</Text>
         )}
       </View>
       {right}

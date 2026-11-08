@@ -21,8 +21,8 @@ export function TodaySummary({
   const units = measurementUnits[unit];
   const stacked = width < 340 || fontScale > 1.3;
   return (
-    <View className="gap-sp-2" accessibilityLabel="Today's measurements">
-      <View className={stacked ? 'gap-sp-2' : 'flex-row gap-sp-2'}>
+    <View className="gap-2" accessibilityLabel="Today's measurements">
+      <View className={stacked ? 'gap-2' : 'flex-row gap-2'}>
         {(['weight', 'waist'] as const).map((metric) => {
           const value = displayMeasurement(
             (metric === 'weight' ? record?.weightKg : record?.waistCm) ?? null,
@@ -33,19 +33,21 @@ export function TodaySummary({
             <View
               key={metric}
               style={stacked ? undefined : { flex: 1 }}
-              className="min-w-0 gap-sp-2 rounded-card border border-border-default bg-surface-raised p-compact"
+              className="min-w-0 gap-3 rounded-3xl border border-border-default bg-surface-raised p-4"
             >
-              <View className="flex-row items-center gap-sp-2">
-                <Icon name={metric} size={20} color={colors.accent} />
-                <Text className="font-body-medium text-small text-muted">
+              <View className="flex-row flex-wrap items-center gap-2">
+                <View className="h-10 w-10 items-center justify-center rounded-full bg-accent-soft">
+                  <Icon name={metric} size={20} color={colors.accent} />
+                </View>
+                <Text className="shrink font-body-medium text-sm text-muted">
                   {metric === 'weight' ? 'Weight' : 'Waist'}
                 </Text>
               </View>
               <Text
                 className={
                   value
-                    ? 'font-mono-bold text-[24px] leading-[32px] text-foreground'
-                    : 'font-body text-small text-muted'
+                    ? 'font-mono-bold text-2xl text-foreground'
+                    : 'font-body text-sm text-muted'
                 }
               >
                 {value ? `${value} ${units[metric]}` : 'Not logged'}
@@ -54,16 +56,18 @@ export function TodaySummary({
           );
         })}
       </View>
-      <View className="flex-row flex-wrap items-center justify-between gap-sp-2 rounded-card border border-border-default bg-surface-raised p-compact">
-        <View className="flex-row items-center gap-sp-2">
+      <View className="flex-row flex-wrap items-center justify-between gap-3 rounded-3xl border border-border-default bg-surface-raised p-4">
+        <View className="flex-row flex-wrap items-center gap-2">
           <Icon name="steps" size={20} color={colors.accent} />
-          <Text className="font-body-medium text-small text-muted">Steps</Text>
+          <Text className="shrink font-body-medium text-sm text-muted">
+            Steps
+          </Text>
         </View>
         <Text
           className={
             record?.steps != null
-              ? 'font-body-semibold text-body text-foreground'
-              : 'font-body text-small text-muted'
+              ? 'font-body-semibold text-base text-foreground'
+              : 'font-body text-sm text-muted'
           }
         >
           {record?.steps != null

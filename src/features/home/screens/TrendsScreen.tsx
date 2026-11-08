@@ -53,14 +53,14 @@ export default function TrendsScreen({
             setOffset(0);
           }}
         />
-        <View className="flex-row items-center gap-sp-1">
+        <View className="flex-row items-center gap-1">
           <IconButton
             icon="left"
             label="Previous period"
             disabled={data.loading || data.error || !window.canPrevious}
             onPress={() => setOffset(offset + 1)}
           />
-          <Text className="min-w-0 flex-1 text-center font-body text-tiny text-muted">
+          <Text className="min-w-0 flex-1 text-center font-body text-xs text-muted">
             {shortDate(window.start)}, {window.start.slice(0, 4)} –{' '}
             {shortDate(window.end)}, {window.end.slice(0, 4)}
           </Text>
@@ -72,10 +72,10 @@ export default function TrendsScreen({
           />
         </View>
         {data.error && (
-          <View className="gap-sp-2 rounded-card bg-alert-surface p-compact">
+          <View className="gap-2 rounded-3xl bg-alert-surface p-3">
             <Text
               accessibilityRole="alert"
-              className="font-body text-small text-foreground"
+              className="font-body text-sm text-foreground"
             >
               Couldn&apos;t load measurements.
             </Text>

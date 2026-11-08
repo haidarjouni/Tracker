@@ -32,19 +32,17 @@ function SelectField({
 }) {
   const { colors } = useAppTheme();
   return (
-    <View className="gap-sp-1">
-      <Text className="font-body-medium text-small text-foreground">
-        {label}
-      </Text>
+    <View className="gap-1">
+      <Text className="font-body-medium text-sm text-foreground">{label}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${value}`}
         accessibilityState={{ disabled: Boolean(disabled) }}
         disabled={disabled}
         onPress={onPress}
-        className="min-h-[48px] flex-row items-center justify-between gap-sp-2 rounded-control border border-border-control bg-surface-sunken px-compact py-sp-2 focus:border-accent active:bg-accent-soft"
+        className="min-h-12 flex-row items-center justify-between gap-2 rounded-xl border border-border-control bg-surface-sunken px-4 py-3 focus:border-accent active:bg-accent-soft"
       >
-        <Text className="flex-1 font-body text-body text-foreground">
+        <Text className="flex-1 font-body text-base text-foreground">
           {value}
         </Text>
         {!disabled && <Icon name="down" color={colors.muted} size={20} />}
@@ -78,7 +76,7 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
             )
           : muscleOptions;
   const inputClass =
-    'min-h-[48px] rounded-control border border-border-control bg-surface-sunken px-compact py-sp-2 font-body text-body text-foreground';
+    'min-h-12 rounded-xl border border-border-control bg-surface-sunken px-4 py-3 font-body text-base text-foreground';
 
   function select(value: string) {
     if (choice === 'equipment') editor.edit('equipment', value);
@@ -95,11 +93,9 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
   }
 
   return (
-    <View className="gap-sp-3">
-      <View className="gap-sp-1">
-        <Text className="font-body-medium text-small text-foreground">
-          Name *
-        </Text>
+    <View className="gap-5">
+      <View className="gap-1">
+        <Text className="font-body-medium text-sm text-foreground">Name *</Text>
         <TextInput
           accessibilityLabel="Exercise name"
           value={draft.name}
@@ -127,7 +123,7 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
         onPress={() => setChoice('mode')}
       />
       {editor.id && (
-        <Text className="-mt-sp-2 font-body text-tiny text-muted">
+        <Text className="-mt-2 font-body text-xs text-muted">
           Tracking mode is fixed after saving. Create a new exercise to use a
           different mode.
         </Text>
@@ -142,12 +138,12 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
         disabled={busy}
         onPress={() => setChoice('primary')}
       />
-      <View className="gap-sp-2">
-        <Text className="font-body-medium text-small text-foreground">
+      <View className="gap-2">
+        <Text className="font-body-medium text-sm text-foreground">
           Secondary muscles
         </Text>
         {draft.secondaryMuscles.length ? (
-          <View className="flex-row flex-wrap gap-sp-2">
+          <View className="flex-row flex-wrap gap-2">
             {draft.secondaryMuscles.map((muscle) => (
               <Pressable
                 key={muscle}
@@ -160,9 +156,9 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
                     draft.secondaryMuscles.filter((value) => value !== muscle),
                   )
                 }
-                className="min-h-[44px] flex-row items-center gap-sp-2 rounded-control border border-border-control bg-surface-raised px-compact py-sp-2 focus:border-accent active:bg-accent-soft"
+                className="min-h-12 flex-row items-center gap-2 rounded-full border border-border-control bg-accent-soft px-3 py-2 focus:border-accent active:bg-accent-soft"
               >
-                <Text className="shrink font-body text-small text-foreground">
+                <Text className="shrink font-body text-sm text-foreground">
                   {labelFor(muscle)}
                 </Text>
                 <Icon name="close" size={16} color={colors.muted} />
@@ -170,7 +166,7 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
             ))}
           </View>
         ) : (
-          <Text className="font-body text-small text-muted">None</Text>
+          <Text className="font-body text-sm text-muted">None</Text>
         )}
         <ActionButton
           title="Add secondary muscle"
@@ -179,8 +175,8 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
           onPress={() => setChoice('secondary')}
         />
       </View>
-      <View className="min-h-[44px] flex-row items-center justify-between gap-compact">
-        <Text className="flex-1 font-body text-small text-foreground">
+      <View className="min-h-12 flex-row items-center justify-between gap-3">
+        <Text className="flex-1 font-body text-sm text-foreground">
           Single-side movement
         </Text>
         <Switch
@@ -191,8 +187,8 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
           trackColor={{ true: colors.accent, false: colors.border.control }}
         />
       </View>
-      <View className="gap-sp-1">
-        <Text className="font-body-medium text-small text-foreground">
+      <View className="gap-1">
+        <Text className="font-body-medium text-sm text-foreground">
           Instructions (optional)
         </Text>
         <TextInput
@@ -207,8 +203,8 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
           className={`${inputClass} min-h-[120px]`}
         />
       </View>
-      <View className="gap-sp-2">
-        <Text className="font-body-medium text-small text-foreground">
+      <View className="gap-2">
+        <Text className="font-body-medium text-sm text-foreground">
           Photo (optional)
         </Text>
         {preview && !imageFailed ? (
@@ -219,16 +215,16 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
             onError={() => setImageFailed(true)}
             accessibilityLabel="Custom exercise photo preview"
             resizeMode="contain"
-            className="h-[180px] w-full rounded-control bg-surface-overlay"
+            className="h-[180px] w-full rounded-xl bg-surface-overlay"
           />
         ) : (
-          <Text className="font-body text-small text-muted">
+          <Text className="font-body text-sm text-muted">
             {preview
               ? 'Photo unavailable. Choose a different photo or remove it.'
               : 'No photo selected'}
           </Text>
         )}
-        <View className="flex-row flex-wrap gap-sp-2">
+        <View className="flex-row flex-wrap gap-2">
           <ActionButton
             title={
               editor.picking
@@ -253,7 +249,7 @@ export function CustomExerciseFields({ editor }: { editor: Editor }) {
             />
           )}
         </View>
-        <Text className="font-body text-tiny text-muted">
+        <Text className="font-body text-xs text-muted">
           A resized copy stays privately on this device.
         </Text>
       </View>

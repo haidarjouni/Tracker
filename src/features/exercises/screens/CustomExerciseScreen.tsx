@@ -61,10 +61,10 @@ export default function CustomExerciseScreen({
               accessibilityLabel="Loading custom exercise"
             />
           ) : editor.loadError ? (
-            <View className="gap-sp-2">
+            <View className="gap-2">
               <Text
                 accessibilityRole="alert"
-                className="font-body text-small text-error"
+                className="font-body text-sm text-error"
               >
                 {editor.loadError}
               </Text>
@@ -81,7 +81,7 @@ export default function CustomExerciseScreen({
                 <Text
                   accessibilityRole="alert"
                   accessibilityLiveRegion="polite"
-                  className="rounded-control bg-alert-surface p-compact font-body text-small text-error"
+                  className="rounded-xl bg-alert-surface p-3 font-body text-sm text-error"
                 >
                   {editor.error}
                 </Text>

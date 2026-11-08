@@ -59,17 +59,17 @@ export function MeasurementCard({
   return (
     <View
       accessibilityLabel={`${title} chart card`}
-      className="gap-compact rounded-card border border-border-default bg-surface-raised p-sp-3"
+      className="gap-3 rounded-3xl border border-border-default bg-surface-raised p-5"
     >
-      <View className="flex-row flex-wrap items-center justify-between gap-x-sp-2">
+      <View className="flex-row flex-wrap items-center justify-between gap-x-2">
         <Text
           accessibilityRole="header"
-          className="font-body-semibold text-small text-foreground"
+          className="font-body-semibold text-base text-foreground"
         >
           {title}
         </Text>
         {!busy && !preview && (
-          <Text className="font-body text-tiny text-muted">
+          <Text className="font-body text-xs text-muted">
             {change === null
               ? 'Not enough entries for change'
               : `${change > 0 ? '+' : change < 0 ? '\u2212' : ''}${formatValue(Math.abs(change))} ${suffix} in period`}
@@ -77,29 +77,29 @@ export function MeasurementCard({
         )}
       </View>
       {busy ? (
-        <View className="min-h-[184px] items-center justify-center gap-sp-2">
+        <View className="min-h-[184px] items-center justify-center gap-2">
           {loading && <ActivityIndicator color={colors.accent} />}
-          <Text className="font-body text-small text-muted">
+          <Text className="font-body text-sm text-muted">
             {loading ? `Loading ${metric}...` : `${title} unavailable`}
           </Text>
         </View>
       ) : point ? (
         <>
-          <View className="flex-row flex-wrap items-center justify-between gap-x-sp-2">
+          <View className="flex-row flex-wrap items-center justify-between gap-x-2">
             <View className="min-w-0 shrink grow">
               <Text
                 accessibilityLiveRegion="polite"
-                className="font-mono-bold text-[24px] leading-[32px] text-accent"
+                className="font-mono-bold text-2xl text-accent-ink"
               >
                 {formatValue(point.value)} {suffix}
               </Text>
-              <Text className="font-body text-tiny text-muted">
+              <Text className="font-body text-xs text-muted">
                 {fullDate(point.date)} ·{' '}
                 {selectedIndex === points.length - 1 ? 'Latest' : 'Selected'}
               </Text>
             </View>
             {!preview && (
-              <View className="flex-row gap-sp-1">
+              <View className="flex-row gap-1">
                 <IconButton
                   icon="left"
                   label={`Previous ${metric} measurement`}
@@ -134,7 +134,7 @@ export function MeasurementCard({
               : 'min-h-[184px] justify-center'
           }
         >
-          <Text className="font-body text-small text-muted">
+          <Text className="font-body text-sm text-muted">
             {records.some(
               (record) =>
                 record.weightKg !== null ||
@@ -147,17 +147,17 @@ export function MeasurementCard({
         </View>
       )}
       {!busy && !preview && (
-        <View className="flex-row flex-wrap items-center justify-between gap-x-sp-1">
+        <View className="flex-row flex-wrap items-center justify-between gap-x-1">
           <View className="min-w-0 shrink grow">
-            <Text className="font-body text-tiny text-muted">
+            <Text className="font-body text-xs text-muted">
               This week&apos;s average:{' '}
-              <Text className="font-body-medium text-tiny text-foreground">
+              <Text className="font-body-medium text-xs text-foreground">
                 {average.count
                   ? `${average.formatted} ${suffix}`
                   : 'No entries this week'}
               </Text>
             </Text>
-            <Text className="font-body text-tiny text-muted">
+            <Text className="font-body text-xs text-muted">
               {shortDate(average.start)}–{shortDate(average.end)} ·{' '}
               {average.count} logged {average.count === 1 ? 'day' : 'days'}
             </Text>

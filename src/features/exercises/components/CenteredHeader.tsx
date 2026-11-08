@@ -18,11 +18,11 @@ export function CenteredHeader({
   const { width, fontScale } = useWindowDimensions();
   const sideWidth = Math.ceil(72 * Math.max(1, fontScale));
   const stacked =
-    sideWidth * 2 + 100 * fontScale + 16 > Math.min(width, 640) - 32;
+    sideWidth * 2 + 120 * fontScale + 16 > Math.min(width, 640) - 40;
   const heading = (
     <Text
       accessibilityRole="header"
-      className="min-w-0 flex-1 text-center font-heading-semibold text-h1 text-foreground"
+      className="min-w-0 flex-1 text-center font-heading-semibold text-3xl text-foreground"
     >
       {title}
     </Text>
@@ -32,9 +32,9 @@ export function CenteredHeader({
   );
   if (stacked) {
     return (
-      <View className="gap-sp-1">
+      <View className="gap-1">
         <View className="flex-row">{heading}</View>
-        <View className="flex-row items-center justify-between gap-sp-2">
+        <View className="flex-row items-center justify-between gap-2">
           <View>{backButton}</View>
           <View className="items-end">{right}</View>
         </View>
@@ -42,7 +42,7 @@ export function CenteredHeader({
     );
   }
   return (
-    <View className="flex-row items-center gap-sp-2">
+    <View className="flex-row items-center gap-2">
       <View style={{ width: sideWidth }} className="shrink-0 items-start">
         {backButton}
       </View>

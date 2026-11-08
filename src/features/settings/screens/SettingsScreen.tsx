@@ -14,10 +14,10 @@ export default function SettingsScreen() {
     <SafeAreaView className="flex-1 bg-background">
       <ScrollView contentContainerStyle={screenContent}>
         <ScreenHeader title="Settings" back />
-        <View className="gap-compact rounded-card bg-surface-raised p-sp-3">
+        <View className="gap-3 rounded-3xl bg-surface-raised p-5">
           <Text
             accessibilityRole="header"
-            className="font-body-semibold text-h4 text-foreground"
+            className="font-body-semibold text-xl text-foreground"
           >
             Appearance
           </Text>
@@ -36,20 +36,20 @@ export default function SettingsScreen() {
           {theme.error ? (
             <Text
               accessibilityRole="alert"
-              className="font-body text-small text-error"
+              className="font-body text-sm text-error"
             >
               {theme.error}
             </Text>
           ) : null}
         </View>
-        <View className="gap-compact rounded-card bg-surface-raised p-sp-3">
+        <View className="gap-3 rounded-3xl bg-surface-raised p-5">
           <Text
             accessibilityRole="header"
-            className="font-body-semibold text-h4 text-foreground"
+            className="font-body-semibold text-xl text-foreground"
           >
             Measurement units
           </Text>
-          <Text className="font-body text-small text-muted">
+          <Text className="font-body text-sm text-muted">
             {preference.loading
               ? 'Loading units…'
               : 'Used throughout your measurements and trends.'}
@@ -69,10 +69,10 @@ export default function SettingsScreen() {
             onChange={(unit) => void preference.save(unit)}
           />
           {preference.error ? (
-            <View className="gap-sp-2">
+            <View className="gap-2">
               <Text
                 accessibilityRole="alert"
-                className="font-body text-small text-error"
+                className="font-body text-sm text-error"
               >
                 {preference.error}
               </Text>

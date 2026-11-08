@@ -67,10 +67,10 @@ export default function BodyScreen({ initialDate }: { initialDate?: string }) {
               accessibilityLabel="Loading measurements"
             />
           ) : editor.loadError ? (
-            <View className="gap-sp-2 rounded-card bg-alert-surface p-compact">
+            <View className="gap-2 rounded-3xl bg-alert-surface p-3">
               <Text
                 accessibilityRole="alert"
-                className="font-body text-small text-foreground"
+                className="font-body text-sm text-foreground"
               >
                 Couldn&apos;t load this day.
               </Text>

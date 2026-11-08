@@ -49,12 +49,12 @@ export function RoutineMenu({
           accessibilityViewIsModal
           accessibilityLabel={`${name} options menu`}
           style={{ paddingBottom: Math.max(16, insets.bottom) }}
-          className="max-h-[85%] w-full max-w-[640px] self-center rounded-t-card bg-surface-raised p-sp-3"
+          className="max-h-[85%] w-full max-w-screen-sm self-center rounded-t-3xl bg-surface-raised p-4"
         >
           <ScrollView contentContainerStyle={{ gap: 12 }}>
             <Text
               accessibilityRole="header"
-              className="font-heading-semibold text-h3 text-foreground"
+              className="font-heading-semibold text-2xl text-foreground"
             >
               {name}
             </Text>
@@ -71,7 +71,7 @@ export function RoutineMenu({
             {!!error && (
               <Text
                 accessibilityRole="alert"
-                className="font-body text-small text-error"
+                className="font-body text-sm text-error"
               >
                 {error}
               </Text>

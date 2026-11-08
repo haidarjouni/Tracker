@@ -59,12 +59,12 @@ export default function RoutineScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <View className="mx-auto w-full max-w-[640px] px-sp-3 py-sp-2">
-        <View className="min-h-[44px] flex-row items-center gap-sp-2">
+      <View className="mx-auto w-full max-w-screen-sm px-5 py-2">
+        <View className="min-h-12 flex-row items-center gap-2">
           <IconButton icon="left" label="Back" onPress={backToWorkouts} />
           <Text
             accessibilityRole="header"
-            className="min-w-0 flex-1 text-center font-body-medium text-body text-foreground"
+            className="min-w-0 flex-1 text-center font-body-medium text-base text-foreground"
           >
             Routine
           </Text>
@@ -83,17 +83,17 @@ export default function RoutineScreen() {
         {data.routine && (
           <Text
             accessibilityRole="header"
-            className="font-heading-semibold text-h1 text-foreground"
+            className="font-heading-semibold text-3xl text-foreground"
           >
             {data.routine.name}
           </Text>
         )}
         <SaveNotice />
         {!!data.error && (
-          <View className="gap-sp-2">
+          <View className="gap-2">
             <Text
               accessibilityRole="alert"
-              className="font-body text-small text-error"
+              className="font-body text-sm text-error"
             >
               {data.error}
             </Text>
@@ -107,7 +107,7 @@ export default function RoutineScreen() {
         {data.loading && !data.routine ? (
           <Text
             accessibilityRole="progressbar"
-            className="font-body text-small text-muted"
+            className="font-body text-sm text-muted"
           >
             Loading routine…
           </Text>
@@ -119,20 +119,20 @@ export default function RoutineScreen() {
               disabled
               onPress={() => {}}
             />
-            <Text className="font-body text-small text-muted">
+            <Text className="font-body text-sm text-muted">
               Workout logging coming later.
             </Text>
-            <View className="gap-compact">
+            <View className="gap-3">
               <View
                 className={
                   stack
-                    ? 'gap-sp-2'
-                    : 'flex-row items-center justify-between gap-sp-2'
+                    ? 'gap-2'
+                    : 'flex-row items-center justify-between gap-2'
                 }
               >
                 <Text
                   accessibilityRole="header"
-                  className="font-body-semibold text-h4 text-foreground"
+                  className="font-body-semibold text-xl text-foreground"
                 >
                   Exercises
                 </Text>
@@ -142,23 +142,23 @@ export default function RoutineScreen() {
                   accessibilityState={{ disabled }}
                   disabled={disabled}
                   onPress={() => setOverlay('rename')}
-                  className="min-h-[44px] min-w-[44px] items-center justify-center self-end rounded-control border border-transparent px-sp-1 focus:border-accent active:bg-surface-overlay"
+                  className="min-h-12 min-w-12 items-center justify-center self-end rounded-xl border border-transparent px-1 focus:border-accent active:bg-surface-overlay"
                 >
                   <Text
-                    className={`font-body-medium text-small ${disabled ? 'text-muted' : 'text-accent'}`}
+                    className={`font-body-medium text-sm ${disabled ? 'text-muted' : 'text-accent-ink'}`}
                   >
                     Edit Routine
                   </Text>
                 </Pressable>
               </View>
-              <Text className="font-body text-small text-muted">
+              <Text className="font-body text-sm text-muted">
                 No exercises yet
               </Text>
             </View>
           </>
         ) : !data.error ? (
-          <View className="gap-compact">
-            <Text className="font-body text-body text-muted">
+          <View className="gap-3">
+            <Text className="font-body text-base text-muted">
               This routine is unavailable.
             </Text>
             <ActionButton

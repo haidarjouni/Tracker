@@ -33,7 +33,7 @@ export default function HistoryScreen() {
         onEndReached={history.loadMore}
         onEndReachedThreshold={0.25}
         ListHeaderComponent={
-          <View className="mb-sp-3 gap-compact">
+          <View className="mb-4 gap-3">
             <ScreenHeader title="History" subtitle="Your daily check-ins" />
             <SaveNotice />
             <ActionButton
@@ -42,10 +42,10 @@ export default function HistoryScreen() {
               onPress={() => openEditor(today)}
             />
             {preference.error ? (
-              <View className="gap-sp-2">
+              <View className="gap-2">
                 <Text
                   accessibilityRole="alert"
-                  className="font-body text-small text-error"
+                  className="font-body text-sm text-error"
                 >
                   {preference.error}
                 </Text>
@@ -72,14 +72,14 @@ export default function HistoryScreen() {
           !history.error &&
           !preference.loading &&
           !preference.error ? (
-            <Text className="font-body text-small text-muted">
+            <Text className="font-body text-sm text-muted">
               No measurements yet. Log today or choose a past date in the
               editor.
             </Text>
           ) : undefined
         }
         ListFooterComponent={
-          <View className="gap-sp-2 py-sp-2">
+          <View className="gap-2 py-2">
             {(history.loading || preference.loading) && (
               <ActivityIndicator
                 color={colors.accent}
@@ -90,7 +90,7 @@ export default function HistoryScreen() {
               <>
                 <Text
                   accessibilityRole="alert"
-                  className="font-body text-small text-error"
+                  className="font-body text-sm text-error"
                 >
                   Couldn&apos;t load history. Your saved measurements are safe.
                 </Text>

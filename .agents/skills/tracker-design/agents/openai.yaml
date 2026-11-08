@@ -1,6 +1,6 @@
 interface:
   display_name: 'Tracker Design'
-  short_description: 'Implement compact Tracker screens with WattVision'
-  default_prompt: 'Use $tracker-design to implement this screen with compact WattVision styling, Tracker tokens, and NativeWind.'
+  short_description: 'Build Tracker UI with Skylearn and NativeWind'
+  default_prompt: 'Use $tracker-design to implement this screen with the Skylearn-adapted reference, semantic Tracker colors, and numeric NativeWind utilities.'
 policy:
   allow_implicit_invocation: true

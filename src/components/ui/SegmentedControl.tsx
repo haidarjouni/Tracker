@@ -17,7 +17,7 @@ export function SegmentedControl<T extends string | number>({
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
-      className="flex-row flex-wrap gap-sp-1 rounded-control bg-surface-overlay p-sp-1"
+      className="flex-row flex-wrap gap-1 rounded-2xl bg-surface-overlay p-1"
     >
       {options.map((option) => (
         <Pressable
@@ -27,10 +27,10 @@ export function SegmentedControl<T extends string | number>({
           accessibilityState={{ checked: option.value === value, disabled }}
           disabled={disabled}
           onPress={() => onChange(option.value)}
-          className={`min-h-[44px] min-w-[64px] flex-1 items-center justify-center rounded-[8px] border border-transparent px-sp-2 py-sp-2 focus:border-accent ${option.value === value ? 'bg-surface-raised' : 'active:bg-accent-soft'}`}
+          className={`min-h-12 min-w-16 flex-1 items-center justify-center rounded-xl border border-transparent px-2 py-2 focus:border-accent ${option.value === value ? 'bg-accent-soft' : 'active:bg-surface-raised'}`}
         >
           <Text
-            className={`text-center font-body-semibold text-small ${option.value === value ? 'text-accent' : 'text-muted'}`}
+            className={`text-center font-body-semibold text-sm ${option.value === value ? 'text-accent-ink' : 'text-muted'}`}
           >
             {option.label}
           </Text>

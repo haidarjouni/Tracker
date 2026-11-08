@@ -17,14 +17,14 @@ export function RecentCheckIns({
   const recent = records.slice(-3).reverse();
   if (!recent.length) return null;
   return (
-    <View className="gap-sp-2">
+    <View className="gap-2">
       <Text
         accessibilityRole="header"
-        className="font-body-semibold text-h4 text-foreground"
+        className="font-body-semibold text-xl text-foreground"
       >
         Recent check-ins
       </Text>
-      <View className="rounded-card bg-surface-raised px-compact">
+      <View className="rounded-3xl border border-border-default bg-surface-raised px-5">
         {recent.map((record) => (
           <HistoryRow
             key={record.date}

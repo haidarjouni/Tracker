@@ -1,12 +1,21 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/ui/ActionButton';
+import { IconButton } from '@/components/ui/IconButton';
 import { SaveNotice, useSaveNotice } from '@/components/ui/SaveNotice';
-import { ScreenHeader, screenContent } from '@/components/ui/ScreenHeader';
+import { screenContent } from '@/components/ui/ScreenHeader';
 import { NameDialog } from '../components/NameDialog';
+import { RoutineMenu } from '../components/RoutineMenu';
 import { useRoutine } from '../useRoutine';
 
 function backToWorkouts() {
@@ -21,18 +30,64 @@ export default function RoutineScreen() {
   const { show } = useSaveNotice();
   const { width, fontScale } = useWindowDimensions();
   const stack = width < 350 || fontScale > 1.3;
-  const [editing, setEditing] = useState(false);
+  const [overlay, setOverlay] = useState<'menu' | 'rename' | null>(null);
+  const disabled = data.loading || data.saving;
+
+  function confirmDelete() {
+    if (!data.routine) return;
+    Alert.alert(
+      `Delete ${data.routine.name}?`,
+      'This routine will be removed.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            void data
+              .remove()
+              .then(() => {
+                show('Routine deleted.');
+                router.dismissTo('/(tabs)/workouts');
+              })
+              .catch(() => {});
+          },
+        },
+      ],
+    );
+  }
+
   return (
     <SafeAreaView className="flex-1 bg-background">
+      <View className="mx-auto w-full max-w-[640px] px-sp-3 py-sp-2">
+        <View className="min-h-[44px] flex-row items-center gap-sp-2">
+          <IconButton icon="left" label="Back" onPress={backToWorkouts} />
+          <Text
+            accessibilityRole="header"
+            className="min-w-0 flex-1 text-center font-body-medium text-body text-foreground"
+          >
+            Routine
+          </Text>
+          <IconButton
+            icon="more"
+            label="Routine options"
+            disabled={disabled || !data.routine}
+            onPress={() => setOverlay('menu')}
+          />
+        </View>
+      </View>
       <ScrollView
         contentContainerStyle={screenContent}
         keyboardShouldPersistTaps="handled"
       >
-        <ScreenHeader
-          title={data.routine?.name ?? 'Routine'}
-          back
-          onBack={backToWorkouts}
-        />
+        {data.routine && (
+          <Text
+            accessibilityRole="header"
+            className="font-heading-semibold text-h1 text-foreground"
+          >
+            {data.routine.name}
+          </Text>
+        )}
         <SaveNotice />
         {!!data.error && (
           <View className="gap-sp-2">
@@ -77,16 +132,24 @@ export default function RoutineScreen() {
               >
                 <Text
                   accessibilityRole="header"
-                  className="font-body-semibold text-h3 text-foreground"
+                  className="font-body-semibold text-h4 text-foreground"
                 >
                   Exercises
                 </Text>
-                <ActionButton
-                  title="Edit Routine"
-                  secondary
-                  disabled={data.saving}
-                  onPress={() => setEditing(true)}
-                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Edit Routine"
+                  accessibilityState={{ disabled }}
+                  disabled={disabled}
+                  onPress={() => setOverlay('rename')}
+                  className="min-h-[44px] min-w-[44px] items-center justify-center self-end rounded-control border border-transparent px-sp-1 focus:border-accent active:bg-surface-overlay"
+                >
+                  <Text
+                    className={`font-body-medium text-small ${disabled ? 'text-muted' : 'text-accent'}`}
+                  >
+                    Edit Routine
+                  </Text>
+                </Pressable>
               </View>
               <Text className="font-body text-small text-muted">
                 No exercises yet
@@ -105,12 +168,31 @@ export default function RoutineScreen() {
           </View>
         ) : null}
       </ScrollView>
-      {editing && data.routine && (
+      {overlay === 'menu' && data.routine && (
+        <RoutineMenu
+          name={data.routine.name}
+          onClose={() =>
+            setOverlay((current) => (current === 'menu' ? null : current))
+          }
+          actions={[
+            {
+              title: 'Duplicate Routine',
+              onPress: async () => {
+                await data.duplicate();
+                show('Routine duplicated.');
+              },
+            },
+            { title: 'Edit Routine', onPress: () => setOverlay('rename') },
+            { title: 'Delete Routine', onPress: confirmDelete },
+          ]}
+        />
+      )}
+      {overlay === 'rename' && data.routine && (
         <NameDialog
           title="Edit Routine"
           label="Routine name"
           initialName={data.routine.name}
-          onClose={() => setEditing(false)}
+          onClose={() => setOverlay(null)}
           onSave={async (name) => {
             await data.rename(name);
             show('Routine renamed.');

@@ -2,7 +2,12 @@ import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useRef, useState } from 'react';
 
-import { getRoutine, renameRoutine } from './repository';
+import {
+  deleteRoutine,
+  duplicateRoutine,
+  getRoutine,
+  renameRoutine,
+} from './repository';
 import type { Routine } from './types';
 
 export function useRoutine(id: string) {
@@ -44,7 +49,7 @@ export function useRoutine(id: string) {
     }, [reload]),
   );
 
-  async function rename(name: string) {
+  async function perform<T>(operation: () => Promise<T>) {
     if (writing.current) throw new Error('A change is already being saved.');
     writing.current = true;
     const token = ++generation.current;
@@ -54,8 +59,9 @@ export function useRoutine(id: string) {
       setError('');
     }
     try {
-      await renameRoutine(db, id, name);
+      const result = await operation();
       if (active.current && token === generation.current) await reload();
+      return result;
     } catch (cause) {
       if (active.current && token === generation.current)
         setError('Couldn’t save this change. Try again.');
@@ -66,5 +72,14 @@ export function useRoutine(id: string) {
     }
   }
 
-  return { routine, loading, saving, error, reload, rename };
+  return {
+    routine,
+    loading,
+    saving,
+    error,
+    reload,
+    rename: (name: string) => perform(() => renameRoutine(db, id, name)),
+    duplicate: () => perform(() => duplicateRoutine(db, id)),
+    remove: () => perform(() => deleteRoutine(db, id)),
+  };
 }

@@ -35,6 +35,8 @@ beforeEach(() => {
   repo.getRoutine.mockResolvedValue(routine);
   repo.createRoutine.mockResolvedValue('new-routine');
   repo.renameRoutine.mockResolvedValue(undefined);
+  repo.duplicateRoutine.mockResolvedValue('copy');
+  repo.deleteRoutine.mockResolvedValue(undefined);
 });
 
 it('loads groups and recovers from a failed initial read', async () => {
@@ -156,5 +158,33 @@ it('retains routine detail after failed rename and reloads its successful retry'
   repo.getRoutine.mockResolvedValueOnce({ ...routine, name: 'Pull A' });
   await act(async () => result.current.rename('Pull A'));
   expect(result.current.routine?.name).toBe('Pull A');
+  expect(result.current.error).toBe('');
+});
+
+it('duplicates the current detail and keeps the original routine loaded', async () => {
+  const { result } = await renderHook(() => useRoutine('pull'));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  await act(async () => {
+    await expect(result.current.duplicate()).resolves.toBe('copy');
+  });
+  expect(repo.duplicateRoutine).toHaveBeenCalledWith(db, 'pull');
+  expect(result.current.routine).toEqual(routine);
+  expect(result.current.saving).toBe(false);
+});
+
+it('retains detail after a failed deletion and permits a successful retry', async () => {
+  const { result } = await renderHook(() => useRoutine('pull'));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  repo.deleteRoutine.mockRejectedValueOnce(new Error('Disk full'));
+  await act(async () => {
+    await expect(result.current.remove()).rejects.toThrow('Disk full');
+  });
+  expect(result.current.routine).toEqual(routine);
+  expect(result.current.error).toMatch(/save/i);
+  expect(result.current.saving).toBe(false);
+  repo.getRoutine.mockResolvedValueOnce(null);
+  await act(async () => result.current.remove());
+  expect(repo.deleteRoutine).toHaveBeenCalledWith(db, 'pull');
+  expect(result.current.routine).toBeNull();
   expect(result.current.error).toBe('');
 });

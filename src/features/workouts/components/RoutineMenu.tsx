@@ -47,6 +47,7 @@ export function RoutineMenu({
         />
         <View
           accessibilityViewIsModal
+          accessibilityLabel={`${name} options menu`}
           style={{ paddingBottom: Math.max(16, insets.bottom) }}
           className="max-h-[85%] w-full max-w-[640px] self-center rounded-t-card bg-surface-raised p-sp-3"
         >

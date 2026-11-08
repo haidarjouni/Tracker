@@ -103,9 +103,11 @@ it('prevents rapid dialog submissions while the first save commits', async () =>
 
 it('shows the selected routine name and exactly the three required menu actions', async () => {
   const close = jest.fn();
-  const actions = ['Duplicate Routine', 'Edit Routine', 'Delete Routine'].map(
-    (title) => ({ title, onPress: jest.fn() }),
-  );
+  const actions = [
+    { title: 'Duplicate Routine', icon: 'duplicate' as const },
+    { title: 'Edit Routine', icon: 'edit' as const },
+    { title: 'Delete Routine', icon: 'close' as const, destructive: true },
+  ].map((action) => ({ ...action, onPress: jest.fn() }));
   await render(
     <RoutineMenu name="Tuesday Pull" actions={actions} onClose={close} />,
   );
@@ -131,7 +133,9 @@ it('dismisses the bottom sheet without running an action and retains failed acti
   await render(
     <RoutineMenu
       name="Pull"
-      actions={[{ title: 'Duplicate Routine', onPress: action }]}
+      actions={[
+        { title: 'Duplicate Routine', icon: 'duplicate', onPress: action },
+      ]}
       onClose={close}
     />,
   );

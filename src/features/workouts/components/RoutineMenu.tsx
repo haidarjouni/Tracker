@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ActionButton } from '@/components/ui/ActionButton';
+import { Icon, type IconName } from '@/components/ui/Icon';
+import { useAppTheme } from '@/theme/AppThemeProvider';
 
 export function RoutineMenu({
   name,
@@ -10,10 +11,16 @@ export function RoutineMenu({
   onClose,
 }: {
   name: string;
-  actions: { title: string; onPress: () => Promise<void> | void }[];
+  actions: {
+    title: string;
+    icon: IconName;
+    destructive?: boolean;
+    onPress: () => Promise<void> | void;
+  }[];
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { colors } = useAppTheme();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const writing = useRef(false);
@@ -48,30 +55,55 @@ export function RoutineMenu({
         <View
           accessibilityViewIsModal
           accessibilityLabel={`${name} options menu`}
-          style={{ paddingBottom: Math.max(16, insets.bottom) }}
-          className="max-h-[85%] w-full max-w-screen-sm self-center rounded-t-3xl bg-surface-raised p-4"
+          style={{ paddingBottom: Math.max(20, insets.bottom + 12) }}
+          className="max-h-[85%] w-full max-w-screen-sm self-center overflow-hidden rounded-t-3xl bg-surface-raised"
         >
-          <ScrollView contentContainerStyle={{ gap: 12 }}>
-            <Text
-              accessibilityRole="header"
-              className="font-heading-semibold text-2xl text-foreground"
-            >
-              {name}
-            </Text>
-            {actions.map((action) => (
-              <ActionButton
-                key={action.title}
-                title={action.title}
-                fullWidth
-                secondary
-                disabled={busy}
-                onPress={() => void perform(action.onPress)}
-              />
-            ))}
+          <View
+            accessible={false}
+            className="mt-2 h-1 w-12 self-center rounded-full bg-muted/50"
+          />
+          <ScrollView>
+            <View className="border-b border-border-default px-5 py-5">
+              <Text
+                accessibilityRole="header"
+                className="text-center font-body-medium text-base text-foreground"
+              >
+                {name}
+              </Text>
+            </View>
+            <View className="mx-5 mt-5 overflow-hidden rounded-2xl bg-background">
+              {actions.map((action, index) => (
+                <Pressable
+                  key={action.title}
+                  accessibilityRole="button"
+                  accessibilityLabel={action.title}
+                  accessibilityState={{ disabled: busy }}
+                  disabled={busy}
+                  onPress={() => void perform(action.onPress)}
+                  className={`min-h-16 flex-row items-center gap-4 border border-transparent px-5 py-4 focus:border-accent active:bg-surface-overlay ${index < actions.length - 1 ? 'border-b-border-default' : ''}`}
+                >
+                  <Icon
+                    name={action.icon}
+                    color={
+                      busy
+                        ? colors.muted
+                        : action.destructive
+                          ? colors.error
+                          : colors.foreground
+                    }
+                  />
+                  <Text
+                    className={`min-w-0 flex-1 font-body text-base ${busy ? 'text-muted' : action.destructive ? 'text-error' : 'text-foreground'}`}
+                  >
+                    {action.title}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
             {!!error && (
               <Text
                 accessibilityRole="alert"
-                className="font-body text-sm text-error"
+                className="px-5 pt-4 font-body text-sm text-error"
               >
                 {error}
               </Text>

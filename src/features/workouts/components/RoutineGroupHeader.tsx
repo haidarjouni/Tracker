@@ -30,14 +30,15 @@ export function RoutineGroupHeader({
         <Icon
           name={group.expanded ? 'down' : 'right'}
           color={colors.muted}
-          size={20}
+          size={12}
         />
-        <Text className="min-w-0 flex-1 font-body-semibold text-xl text-foreground">
+        <Text className="min-w-0 flex-1 font-body text-base text-muted">
           {group.name} ({group.routines.length})
         </Text>
       </Pressable>
       {group.id !== null && (
         <IconButton
+          plain
           icon="more"
           label={`Options for folder ${group.name}`}
           disabled={disabled}

@@ -8,11 +8,13 @@ export function IconButton({
   label,
   onPress,
   disabled = false,
+  plain = false,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  plain?: boolean;
 }) {
   const { colors } = useAppTheme();
   return (
@@ -22,7 +24,7 @@ export function IconButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      className="min-h-12 min-w-12 items-center justify-center rounded-full border border-transparent bg-surface-raised focus:border-accent active:bg-accent-soft"
+      className={`min-h-12 min-w-12 items-center justify-center rounded-full border border-transparent focus:border-accent active:bg-accent-soft ${plain ? 'bg-transparent' : 'bg-surface-raised'}`}
     >
       <Icon name={icon} color={disabled ? colors.muted : colors.foreground} />
     </Pressable>

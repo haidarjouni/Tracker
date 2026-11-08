@@ -29,7 +29,7 @@ export const RoutineCard = memo(function RoutineCard({
   onMoveFolder: () => void;
 }) {
   return (
-    <View className="gap-3 rounded-3xl border border-border-default bg-surface-raised p-5">
+    <View className="gap-4 rounded-2xl border border-border-default bg-background p-5">
       <View className="flex-row items-start gap-2">
         <Pressable
           accessibilityRole="button"
@@ -40,11 +40,11 @@ export const RoutineCard = memo(function RoutineCard({
           onPress={onOpen}
           className="min-h-12 min-w-0 flex-1 gap-2 rounded-xl border border-transparent focus:border-accent active:bg-accent-soft"
         >
-          <Text className="font-body-semibold text-base text-foreground">
+          <Text className="font-body-semibold text-lg text-foreground">
             {routine.name}
           </Text>
           <Text
-            numberOfLines={1}
+            numberOfLines={2}
             ellipsizeMode="tail"
             className="font-body text-sm text-muted"
           >
@@ -52,6 +52,7 @@ export const RoutineCard = memo(function RoutineCard({
           </Text>
         </Pressable>
         <IconButton
+          plain
           icon="more"
           label={`Options for ${routine.name}`}
           disabled={disabled || organizing}

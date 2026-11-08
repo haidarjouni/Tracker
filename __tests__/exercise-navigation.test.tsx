@@ -72,3 +72,24 @@ it('opens exercises from Explore, enables routine creation, and keeps workout lo
   expect(router.push).toHaveBeenCalledTimes(1);
   expect(router.push).toHaveBeenCalledWith('/exercises');
 });
+
+it('keeps organization accessible from the workout header and restores creation on Done', async () => {
+  await render(<WorkoutsScreen />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Organize' }));
+  expect(
+    screen.getByRole('button', { name: 'Done' }).props.accessibilityState,
+  ).toMatchObject({ selected: true });
+  expect(screen.getByRole('button', { name: 'New Routine' })).toBeDisabled();
+  expect(
+    screen.getByRole('button', { name: 'Create routine folder' }),
+  ).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Explore' })).toBeEnabled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+  expect(
+    screen.getByRole('button', { name: 'Organize' }).props.accessibilityState,
+  ).toMatchObject({ selected: false });
+  expect(screen.getByRole('button', { name: 'New Routine' })).toBeEnabled();
+  expect(
+    screen.getByRole('button', { name: 'Create routine folder' }),
+  ).toBeEnabled();
+});

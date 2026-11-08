@@ -39,11 +39,11 @@ function WorkoutAction({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      className={`min-h-14 flex-1 flex-row items-center justify-center gap-2 rounded-2xl border border-transparent ${disabled ? 'bg-surface-overlay' : 'bg-accent-soft'} px-4 py-4 focus:border-accent active:bg-surface-overlay`}
+      className={`min-h-14 flex-1 flex-row items-center gap-3 rounded-2xl border border-transparent bg-surface-overlay px-4 py-4 focus:border-accent active:bg-accent-soft ${disabled ? 'justify-start' : 'justify-center'}`}
     >
-      <Icon name={icon} color={disabled ? colors.muted : colors.accent} />
+      <Icon name={icon} color={disabled ? colors.muted : colors.foreground} />
       <Text
-        className={`shrink font-body-semibold text-base ${disabled ? 'text-muted' : 'text-foreground'}`}
+        className={`shrink font-body-medium text-base ${disabled ? 'text-muted' : 'text-foreground'}`}
       >
         {title}
       </Text>
@@ -60,46 +60,47 @@ export default function WorkoutsScreen() {
   const [overlay, setOverlay] = useState<RoutineOverlay>(null);
   const disabled = data.loading || data.saving;
   const header = (
-    <View className="gap-4 pb-2">
-      <View className="min-h-14 flex-row items-center justify-center">
+    <View className="gap-5">
+      <View className="min-h-12 flex-row flex-wrap items-center justify-between gap-2">
         <Text
           accessibilityRole="header"
-          className="font-heading-semibold text-3xl text-foreground"
+          className="min-w-0 shrink font-heading-semibold text-3xl text-foreground"
         >
           Workout
         </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={organizing ? 'Done' : 'Organize'}
+          accessibilityState={{ disabled, selected: organizing }}
+          disabled={disabled}
+          onPress={() => setOrganizing((value) => !value)}
+          className="min-h-12 min-w-12 items-center justify-center rounded-xl border border-transparent px-2 focus:border-accent active:bg-accent-soft"
+        >
+          <Text
+            className={`font-body-medium text-sm ${disabled ? 'text-muted' : 'text-accent-ink'}`}
+          >
+            {organizing ? 'Done' : 'Organize'}
+          </Text>
+        </Pressable>
       </View>
       <View className="flex-row">
         <WorkoutAction title="Start Empty Workout" icon="plus" disabled />
       </View>
-      <View className="gap-2">
-        <View
-          className={
-            stack
-              ? 'gap-1'
-              : 'min-h-12 flex-row items-center justify-between gap-2'
-          }
-        >
+      <View className="gap-3">
+        <View className="min-h-12 flex-row items-center justify-between gap-2">
           <Text
             accessibilityRole="header"
-            className="font-body-semibold text-2xl text-foreground"
+            className="min-w-0 flex-1 font-body-semibold text-xl text-foreground"
           >
             Routines
           </Text>
-          <View className="flex-row flex-wrap items-center justify-end gap-2">
-            <ActionButton
-              title={organizing ? 'Done' : 'Organize'}
-              secondary
-              disabled={disabled}
-              onPress={() => setOrganizing((value) => !value)}
-            />
-            <IconButton
-              icon="folder"
-              label="Create routine folder"
-              disabled={disabled || organizing}
-              onPress={() => setOverlay({ type: 'new-folder' })}
-            />
-          </View>
+          <IconButton
+            plain
+            icon="folder"
+            label="Create routine folder"
+            disabled={disabled || organizing}
+            onPress={() => setOverlay({ type: 'new-folder' })}
+          />
         </View>
         <View className={stack ? 'gap-2' : 'flex-row gap-2'}>
           <WorkoutAction

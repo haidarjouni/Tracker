@@ -115,6 +115,7 @@ export function RoutineDialogs({
         actions={[
           {
             title: 'Duplicate Routine',
+            icon: 'duplicate',
             onPress: async () => {
               await data.duplicateRoutine(routine.id);
               show('Routine duplicated.');
@@ -122,10 +123,13 @@ export function RoutineDialogs({
           },
           {
             title: 'Edit Routine',
+            icon: 'edit',
             onPress: () => setOverlay({ type: 'rename-routine', routine }),
           },
           {
             title: 'Delete Routine',
+            icon: 'close',
+            destructive: true,
             onPress: () => confirmDelete(routine.name, undefined, routine.id),
           },
         ]}
@@ -141,10 +145,13 @@ export function RoutineDialogs({
         actions={[
           {
             title: 'Rename Folder',
+            icon: 'edit',
             onPress: () => setOverlay({ type: 'rename-folder', group }),
           },
           {
             title: 'Delete Folder',
+            icon: 'close',
+            destructive: true,
             onPress: () => confirmDelete(group.name, group.id!),
           },
         ]}

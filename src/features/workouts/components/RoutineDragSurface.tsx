@@ -85,7 +85,7 @@ function DragFeedback({ drag }: { drag: Drag }) {
               right: 20,
               borderWidth: 2,
               borderColor: colors.accent,
-              borderRadius: 24,
+              borderRadius: 16,
             },
             floating,
           ]}

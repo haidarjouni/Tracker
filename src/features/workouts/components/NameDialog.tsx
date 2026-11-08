@@ -68,11 +68,11 @@ export function NameDialog({
             <View className="gap-3">
               <Text
                 accessibilityRole="header"
-                className="font-heading-semibold text-2xl text-foreground"
+                className="border-b border-border-default pb-4 text-center font-heading-semibold text-xl text-foreground"
               >
                 {title}
               </Text>
-              <Text className="font-body-medium text-sm text-foreground">
+              <Text className="font-body-medium text-base text-foreground">
                 {label}
               </Text>
               <TextInput
@@ -84,7 +84,7 @@ export function NameDialog({
                 onSubmitEditing={() => void save()}
                 returnKeyType="done"
                 placeholderTextColor={colors.muted}
-                className="min-h-12 rounded-xl border border-border-control bg-surface-sunken px-3 py-2 font-body text-base text-foreground"
+                className="min-h-14 rounded-xl border border-border-control bg-surface-sunken px-4 py-3 font-body text-base text-foreground"
               />
               {!!error && (
                 <Text

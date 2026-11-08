@@ -6,6 +6,7 @@ import { faChevronLeft } from '@fortawesome/free-solid-svg-icons/faChevronLeft';
 import { faChevronRight } from '@fortawesome/free-solid-svg-icons/faChevronRight';
 import { faCircleInfo } from '@fortawesome/free-solid-svg-icons/faCircleInfo';
 import { faClipboardList } from '@fortawesome/free-solid-svg-icons/faClipboardList';
+import { faClone } from '@fortawesome/free-solid-svg-icons/faClone';
 import { faClockRotateLeft } from '@fortawesome/free-solid-svg-icons/faClockRotateLeft';
 import { faDumbbell } from '@fortawesome/free-solid-svg-icons/faDumbbell';
 import { faEllipsis } from '@fortawesome/free-solid-svg-icons/faEllipsis';
@@ -29,6 +30,7 @@ const icons = {
   down: faChevronDown,
   folder: faFolderPlus,
   clipboard: faClipboardList,
+  duplicate: faClone,
   more: faEllipsis,
   close: faXmark,
   check: faCheck,

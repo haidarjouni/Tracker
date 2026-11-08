@@ -107,7 +107,7 @@ export function RoutineList({
             data={rows}
             keyExtractor={(row) => row.key}
             CellRendererComponent={RoutineCell}
-            ListHeaderComponent={<View className="gap-4 pb-4">{header}</View>}
+            ListHeaderComponent={<View className="pb-2">{header}</View>}
             contentContainerStyle={{ padding: 20, paddingBottom: 32 }}
             scrollEnabled={!active}
             onScroll={onScroll}
@@ -121,7 +121,7 @@ export function RoutineList({
             renderItem={({ item }) => {
               if (item.type === 'group')
                 return (
-                  <View className="pb-2 pt-2">
+                  <View className="pb-2 pt-6">
                     <RoutineGroupHeader
                       group={item.group}
                       disabled={blocked}
@@ -144,7 +144,7 @@ export function RoutineList({
                 void onMove(routine.id, group.id, next).catch(() => {});
               };
               return (
-                <View className="pb-3">
+                <View className="pb-4">
                   <RoutineDragSource id={routine.id} drag={drag}>
                     <RoutineCard
                       routine={routine}

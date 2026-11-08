@@ -9,6 +9,7 @@ jest.mock('expo-router', () => {
     jest.requireActual<typeof import('react-native')>('react-native');
   return {
     router: { push: jest.fn() },
+    useFocusEffect: jest.fn(),
     Tabs: Object.assign(
       ({ children }: { children: import('react').ReactNode }) => (
         <View>{children}</View>
@@ -24,6 +25,12 @@ jest.mock('expo-router', () => {
     ),
   };
 });
+jest.mock('@/features/workouts/useRoutines', () => ({
+  useRoutines: () => ({ groups: [], loading: false, saving: false, error: '' }),
+}));
+jest.mock('@/features/workouts/components/RoutineList', () => ({
+  RoutineList: ({ header }: { header: import('react').ReactNode }) => header,
+}));
 jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
@@ -45,17 +52,17 @@ it('exposes only Today, Workout, and History in the approved order', async () =>
   ).toEqual(['Tab Today', 'Tab Workout', 'Tab History']);
 });
 
-it('opens exercises from Explore and clearly disables future workout actions', async () => {
+it('opens exercises from Explore, enables routine creation, and keeps workout logging disabled', async () => {
   await render(<WorkoutsScreen />);
-  for (const label of [
-    'Start Empty Workout',
-    'New Routine',
-    'Create routine folder',
-  ]) {
+  for (const label of ['Start Empty Workout']) {
     const control = screen.getByRole('button', { name: label });
     expect(control).toBeDisabled();
     await fireEvent.press(control);
   }
+  expect(screen.getByRole('button', { name: 'New Routine' })).toBeEnabled();
+  expect(
+    screen.getByRole('button', { name: 'Create routine folder' }),
+  ).toBeEnabled();
   expect(router.push).not.toHaveBeenCalled();
   expect(
     screen.queryByRole('button', { name: 'Switch workout view' }),

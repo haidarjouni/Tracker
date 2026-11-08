@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { exerciseSchema } from '@/features/exercises/schema';
+import { routineSchema } from '@/features/workouts/schema';
 
 type Migration = (database: SQLiteDatabase) => Promise<void>;
 
@@ -23,6 +24,9 @@ const migrations: Migration[] = [
   },
   async (database) => {
     await database.execAsync(exerciseSchema);
+  },
+  async (database) => {
+    await database.execAsync(routineSchema);
   },
 ];
 

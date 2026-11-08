@@ -1,14 +1,29 @@
 # Tracker local workout specification
 
-Status: product and engine specification for future implementation. The Workouts and Exercises tabs are placeholders today; Body tracking and Home charts already use the phone's `tracker.db` SQLite database.
+Status: product and engine specification. Body tracking, Home charts, and the exercise library are implemented. The current routine-management phase adds saved empty routines and folder organization; exercise programming, active workouts, timers, history, and backups remain future work.
 
-This document adapts the workout and exercise workflows researched in [the Hevy analysis](../doc/workout_engine_specification.md) to [Tracker's goal](../goal.md). **[H]** marks behavior documented by Hevy and linked below. **[T]** marks a Tracker decision. Neither label claims access to Hevy's private app code or database. The source analysis's published API shapes are evidence about Hevy's external contract, not an interface for Tracker.
+This document adapts the workout and exercise workflows researched in [the Hevy analysis](rea-output.md) to [Tracker's goal](../goal.md). **[H]** marks behavior documented by Hevy and linked below. **[T]** marks a Tracker decision. Neither label claims access to Hevy's private app code or database. The source analysis's published API shapes are evidence about Hevy's external contract, not an interface for Tracker.
+
+## Current phase: routine management (approved November 2026)
+
+This section defines the current implementation boundary and overrides older conflicting workflow requirements below. Empty named routines are permanently valid saved records. Future Start validation, rather than Save, requires an exercise with a valid planned set. No exercise editor, session engine, timer, workout statistics, or backup flow is included in this phase.
+
+- Keep Today, Workout, and History as visible tabs. Exercises opens from Workout's Explore action. Workout retains its centered title and disabled Start Empty Workout button, then Routines with folder-plus and Organize, New Routine / Explore, and the grouped routine list.
+- New Routine opens a labeled name dialog with Cancel and Save. Trim surrounding whitespace, reject blanks, allow duplicate names, commit before opening detail, and append to the permanent first My Routines group while expanding it. Folder-plus uses the same naming rules and creates an expanded, visible group even when empty. Custom folders follow creation order.
+- Group headers contain an expand/collapse arrow, name, and routine count. Cards contain title and three-dot control, a compact exercise preview (currently "No exercises yet"), and disabled Start Routine. Future long previews truncate with an ellipsis. Card navigation, menu presses, and dragging are separate interactions.
+- The routine bottom sheet has the selected name and exactly Duplicate Routine, Edit Routine, and Delete Routine. Duplicate creates a fresh identity named "Name (Copy)" immediately below its source in the same group and stays on the list. Edit opens a prefilled rename dialog. Delete requires confirmation naming the routine and preserves its group.
+- The root-stack routine page contains Back and title, disabled Start Routine, then Exercises with Edit Routine and "No exercises yet". Edit shares the rename dialog. Returning preserves list position and expansion. Missing/deleted routine IDs show an unavailable state and return action. Future exercise image/name, rest, and planned-set sections are deferred.
+- Custom folder menus offer Rename and confirmed Delete. Deletion appends the folder's routines to My Routines in their relative order and expands it. My Routines cannot be renamed or deleted. Folder reordering is deferred.
+- Long-press dragging supports within/between-group ordering, empty destinations, insertion feedback, and edge scrolling. Hovering a collapsed group for 600 ms expands it temporarily. Successful drops persist destination expansion; cancellation/interruption restores the prior arrangement and expansion states.
+- Organize mode disables dragging and exposes Move Up, Move Down, and Move to Folder. Folder selection appends to its destination. Each action commits immediately; Done exits the mode.
+- Persist names, membership, contiguous positions, and group expansion in SQLite. Moves update both affected groups atomically; failures restore committed UI and offer recovery. Prevent repeated submissions and serialize local writes. Use one virtualized list, bulk reads, and no per-frame database writes or whole-list React updates during drag.
+- Validate with real SQLite and component tests, lint, typecheck, and independent review. Cover CRUD, cancel/validation/failure paths, migration preservation, relaunch persistence, rapid writes, all move targets/cancellation, accessibility, themes, narrow layout, and large text. No emulator. Physical-device gesture quality must be reported separately if unavailable.
 
 ## 1. Product boundary
 
 **[T] Tracker is one person's data on one phone installation.** It has no login, user records, account switching, backend, sync queue, remote catalog, telemetry, or runtime API requests. Anyone who builds the app gets their own independent, initially empty personal records and the same bundled exercise catalog. All workout features must work with airplane mode enabled on the first launch and thereafter. Development tools and app distribution are outside this runtime guarantee.
 
-The four product areas remain Home, Body, Workouts, and Exercises. Keep Body's existing weight, waist, steps, and unit preferences. Body weight is never inferred as exercise load. Workout and exercise features described below extend the existing app; they do not rewrite historical Body records.
+The product areas remain Home, Body, Workouts, and Exercises, presented through Today, Workout, and History tabs with Exercises in the root stack. Keep Body's existing weight, waist, steps, and unit preferences. Body weight is never inferred as exercise load. Workout and exercise features described below extend the existing app; they do not rewrite historical Body records.
 
 ```text
 Bundled catalog + local custom exercises
@@ -85,8 +100,8 @@ These are logical tables for future SQLite migrations, not Hevy tables. User-cre
 | `exercise_muscles`     | Exercise ID, muscle code, primary/secondary role; exactly one primary and no duplicate secondary                                                                                                         |
 | `exercise_preferences` | Exercise ID, optional unit preference, manual rest seconds and whether manually set                                                                                                                      |
 | `exercise_notes`       | Exercise ID, ordered persistent notes shown whenever that exercise is used                                                                                                                               |
-| `routine_folders`      | UUID, name, order, timestamps                                                                                                                                                                            |
-| `routines`             | UUID, nullable folder ID, name, notes, local revision, created/updated timestamps, archived flag                                                                                                         |
+| `routine_folders`      | UUID, name, order, expanded flag, timestamps                                                                                                                                                             |
+| `routines`             | UUID, nullable folder ID, name, order within group, local revision, created/updated timestamps, archived flag; notes in the future builder                                                               |
 | `routine_exercises`    | UUID occurrence ID, routine ID, exercise ID, order, rest seconds, notes, nullable superset group                                                                                                         |
 | `routine_sets`         | UUID, occurrence ID, order, set type, target weight/reps or inclusive rep range, optional duration/distance targets                                                                                      |
 | `routine_drafts`       | UUID, optional routine ID and base revision, versioned draft state, updated timestamp                                                                                                                    |
@@ -98,6 +113,8 @@ These are logical tables for future SQLite migrations, not Hevy tables. User-cre
 | `inline_set_timers`    | Set ID, stopped/running/paused state, accumulated time and running anchor                                                                                                                                |
 | `workout_preferences`  | Default rest, Previous scope (`any_workout` by default), RPE visibility and other local workout settings                                                                                                 |
 
+The current routine phase also stores My Routines expansion in a singleton `routine_preferences` row; custom-folder expansion lives on `routine_folders`. My Routines is the virtual group with a null folder ID.
+
 An exercise ID resolves against either bundled or custom definitions; never identify a movement by name. An exercise may occur twice in one routine, so `routine_exercises` and `session_exercises` need their own IDs. Source child IDs in a session are historical lineage, not cascading foreign keys to mutable routine children. Saved sessions retain the name, mode, targets, and structure seen when they started. Editing a routine or custom exercise later never rewrites that history.
 
 Exactly one active, paused, or finishing session may exist on this installation. There is at most one running rest countdown per session. A completed session has an end time and at least one valid, explicitly completed set. Unchecked inputs and discarded sessions are not performed history. Body's existing tables remain in the same database and are included in backup.
@@ -108,7 +125,7 @@ Exactly one active, paused, or finishing session may exist on this installation.
 
 **[H]** Hevy's documented builder supports naming, folders, multiple exercise selection, reordering, replacement, rep ranges, sets, rest, and supersets. [Routine guide](https://help.hevyapp.com/hc/en-us/articles/34953606698903-Build-a-Workout-Program-Create-Organize-Routines) · [Exercise programming](https://www.hevyapp.com/features/exercise-programming-options/).
 
-**[T]** The Workouts tab lists folders and routines, with create, duplicate, edit, delete, and start actions. A routine needs a nonblank name and at least one exercise with one planned set to Save. A new or edited routine is a durable local draft; writes are serialized so fast edits and reorders cannot restore an older state. Leaving the builder preserves the draft; explicit Discard removes it without changing a saved routine.
+**[T]** The Workouts tab lists folders and routines, with create, duplicate, edit, delete, and eventually start actions. A routine needs only a nonblank name to Save; empty routines remain valid. Start requires at least one exercise with one valid planned set. The future content builder uses durable local drafts; writes are serialized so fast edits and reorders cannot restore an older state. Leaving that builder preserves the draft; explicit Discard removes it without changing a saved routine. Current name dialogs commit directly and Cancel makes no change.
 
 Adding exercises gives each selected occurrence a new ID. Initialize planned rows from the last completed performance for that exercise when available, otherwise one blank normal set; targets remain editable. Each set may have its own target weight and either a single target rep count or a complete `min ≤ max` range. Target reps are guidance, never actual reps. Rest resolves from an existing occurrence, then a manual per-exercise preference, then the global default; `0` disables rest. Reordering preserves occurrence and set IDs. Replacing an exercise clears incompatible metrics. Provide a non-drag Move Up/Down action for accessibility.
 

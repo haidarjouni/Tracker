@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-Tracker is an offline Android fitness app built with Expo SDK 57, React Native, strict TypeScript, and SQLite. This guide lives in `src/`; paths below are relative to the repository root (`..` from here).
+Tracker is an offline Android fitness app built with Expo SDK 58, React Native, strict TypeScript, and SQLite. This guide lives in `src/`; paths below are relative to the repository root (`..` from here).
 
 - `src/app/`: thin Expo Router routes and `_layout.tsx` navigation layouts.
 - `src/features/<feature>/screens/`: feature screens; colocate feature components, hooks, types, and repository functions nearby.
@@ -18,7 +18,7 @@ Keep SQL in repository functions rather than UI components. Append schema change
 Run from the repository root using npm and the committed `package-lock.json`:
 
 - `npm ci`: install locked dependencies.
-- `npm start`: start Expo; `npm run android`: open a running Android emulator.
+- `npm start`: start Expo; `npm run android`: start Expo for Android. Use a physical device for verification; do not launch an emulator.
 - `npm run lint` and `npm run typecheck`: required checks before completing changes.
 - `npm run format:check`: check Prettier formatting; `npm run format`: apply it.
 - `npm test -- --runInBand`: run Jest; `npm run test:coverage`: generate CI coverage reports.

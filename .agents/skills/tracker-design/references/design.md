@@ -67,11 +67,11 @@ Settings contains Light / Dark and Metric / Imperial using existing persistence.
 
 Primary actions use blue fill, `on-accent` labels, 12 radius, minimum 44 height. Secondary links/icon buttons use quiet surfaces and focus indicators. Inputs retain essential outlines. Segmented choices use a neutral track, raised selected surface, accent label, and accessible selection.
 
-Loading, empty, and error states are local and concise. Successful saves show brief inline status plus screen-reader announcement after returning. Never substitute an old value into today's summary. Extend existing SQLite only for approved exercise features; no onboarding, goals, or streaks.
+Loading, empty, and error states are local and concise. Successful saves show brief inline status plus screen-reader announcement after returning. Never substitute an old value into today's summary. Extend existing SQLite only for approved exercise and routine features; no onboarding, goals, or streaks.
 
 ### Exercises-first phase (approved November 2026)
 
-Workout uses a centered 24-unit title without a chevron or view-switch control, a wide neutral Start Empty Workout button, Routines heading with folder-plus, and side-by-side New Routine / Explore actions. Start Empty, New Routine, and folder-plus are disabled, with one concise Coming later explanation. Explore opens the functional exercise browser. Stack action buttons at narrow widths or large text.
+Workout uses a centered 24-unit title without a chevron or view-switch control, a wide neutral Start Empty Workout button, Routines heading with folder-plus, and side-by-side New Routine / Explore actions. The routine-management phase below enables New Routine and folder-plus; Start Empty remains disabled. Explore opens the functional exercise browser. Stack action buttons at narrow widths or large text.
 
 The root-stack browser has Back / centered Exercises / Create, outlined search, equal equipment and muscle filters, and a virtualized list. Header side slots expand with text scaling; Create uses a compact 14-unit single-line label and retains a 44-unit touch target. At large text sizes or very narrow widths, place the title above the Back/action row to preserve readable controls. Sections are Recently Viewed, Custom Exercises, then Exercise Library; each exercise appears once. Rows align a 52-unit static thumbnail, emphasized name, primary target muscle, optional Custom tag, and chevron with subtle dividers. Search and filter state and scroll position survive detail/editor navigation. Filters match primary or secondary muscles. No results offers Create Custom Exercise.
 
@@ -81,7 +81,17 @@ Barbell help includes the bar and plates. Two-dumbbell help sums both dumbbells;
 
 Custom editor uses persistent labels, required name/equipment/tracking mode/one primary muscle, optional secondary muscles, numbered written instructions, and optional private phone photo. Mode is immutable after first save. Protect unsaved changes and retain forms on failure. Photos can be picked, replaced, or removed; failures leave text usable. Create, edit, duplicate, and archive are functional offline. Bundled definitions are read-only. Catalog entries use one primary (first source-listed) and normalized secondary muscles, stable IDs and licensed local static art.
 
-Keep catalog/data, repositories, photo handling, forms, detail tabs, and chart modules focused. Do not implement routines, session logging/timers, backup/restore, or workout dashboard changes in this phase.
+Keep catalog/data, repositories, photo handling, forms, detail tabs, and chart modules focused. Session logging/timers and backup/restore remain deferred.
+
+### Routine-management phase (approved November 2026)
+
+Follow the full current-phase contract in `docs/tracker-local-workout-specification.md`. Keep the Workout header and disabled Start Empty Workout. Under Routines show folder-plus and Organize (wrap controls for narrow widths/large text), then New Routine / Explore, then one virtualized grouped list. My Routines is permanent and first; custom groups follow creation order. Group headers have an arrow, wrapping name and count, plus a separate menu for custom folders; empty groups remain visible. Cards use raised surfaces with 12–16 padding and 16 radius, a title/more row, one-line ellipsized exercise preview ("No exercises yet" currently), and disabled Start Routine. Card navigation never fires from menu/Start/drag controls.
+
+New/rename routine and folder dialogs have persistent name labels and Cancel / Save, keyboard-safe layout, blank-name validation, saving state, and recoverable inline errors. The routine bottom sheet is bottom-aligned above the safe area, displays the selected name, and contains exactly Duplicate Routine, Edit Routine, Delete Routine; dismiss through scrim or Android Back. Destructive confirmations name their target. Folder deletion preserves routines by moving them to My Routines. All successful changes provide accessible feedback.
+
+The root-stack routine page has Back and a wrapping title, full-width disabled Start Routine, then Exercises with Edit Routine (stack at large text) and "No exercises yet". Its rename dialog is shared with the list. Do not render placeholder exercise tables or unsupported actions. Empty routines can be saved permanently; workout Start validation comes later. Use concise "Workout logging coming later" guidance for disabled Start controls.
+
+Long-press drag uses a moving-card indicator and accent insertion marker; support empty groups, edge scrolling, and 600 ms collapsed-header hover expansion. Cancel/interruption restores order and temporary expansion. Respect reduced motion. Inline Organize / Done exposes labeled Move Up, Move Down, and Move to Folder controls with at least 44-unit targets; disable drag in this mode. Changes commit immediately, so Done only exits. Preserve list position on detail navigation and persisted expansion on restart. No emulator verification.
 
 ## Verification
 

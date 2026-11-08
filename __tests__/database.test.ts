@@ -42,17 +42,17 @@ describe('database startup', () => {
 
     await expect(migrateDatabase(database)).resolves.toBeUndefined();
 
-    expect(methods.withTransactionAsync).toHaveBeenCalledTimes(2);
+    expect(methods.withTransactionAsync).toHaveBeenCalledTimes(3);
     expect(methods.execAsync).toHaveBeenCalledWith(
       expect.stringContaining('CREATE TABLE body_records'),
     );
     expect(methods.execAsync).toHaveBeenLastCalledWith(
-      'PRAGMA user_version = 2;',
+      'PRAGMA user_version = 3;',
     );
   });
 
   it('does not rerun the current schema', async () => {
-    const { database, methods } = createDatabase(2);
+    const { database, methods } = createDatabase(3);
     await migrateDatabase(database);
     expect(methods.withTransactionAsync).not.toHaveBeenCalled();
   });
@@ -62,16 +62,16 @@ describe('database startup', () => {
     methods.execAsync.mockRejectedValueOnce(new Error('Disk full'));
     await expect(migrateDatabase(database)).rejects.toThrow('Disk full');
     expect(methods.execAsync).not.toHaveBeenCalledWith(
-      'PRAGMA user_version = 2;',
+      'PRAGMA user_version = 3;',
     );
     await expect(migrateDatabase(database)).resolves.toBeUndefined();
     expect(methods.execAsync).toHaveBeenLastCalledWith(
-      'PRAGMA user_version = 2;',
+      'PRAGMA user_version = 3;',
     );
   });
 
   it('rejects a newer schema without changing it', async () => {
-    const { database, methods } = createDatabase(3);
+    const { database, methods } = createDatabase(4);
 
     await expect(migrateDatabase(database)).rejects.toThrow(
       'This database requires a newer version of Tracker.',
@@ -91,7 +91,7 @@ describe('database startup', () => {
   });
 
   it('indexes the bundled catalog only after a successful schema migration', async () => {
-    const { database, methods } = createDatabase(2);
+    const { database, methods } = createDatabase(3);
     jest.mocked(seedExercises).mockClear();
     await initializeDatabase(database);
     expect(seedExercises).toHaveBeenCalledWith(database);

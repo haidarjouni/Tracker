@@ -9,6 +9,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/db/migrations';
 import { colors, themeVars } from '@/theme/tokens';
+import { startSplashCap } from '@/ui/splash';
 
 import '../../global.css';
 
@@ -17,7 +18,7 @@ SplashScreen.preventAutoHideAsync();
 // Rendered inside SQLiteProvider, so it mounts only after migrations finish.
 function HideSplash() {
   useEffect(() => {
-    SplashScreen.hide();
+    startSplashCap();
   }, []);
   return null;
 }

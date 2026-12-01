@@ -81,7 +81,10 @@ export const spacing = {
   16: '64px',
 };
 
-export const radius = { sm: '12px', card: '20px', sheet: '28px', full: '9999px' };
+export const radius = { xs: '8px', sm: '12px', card: '20px', sheet: '28px', full: '9999px' };
+
+// Same radii as numbers, for animated styles (Reanimated cannot read Tailwind classes)
+export const radiusDp = { xs: 8, sm: 12, card: 20, sheet: 28, full: 9999 };
 
 export const fontSize = {
   'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.12px' }],
@@ -109,15 +112,21 @@ export const stroke = {
 
 export const motion = {
   durQuick: 120,
-  durStandard: 200,
-  durRange: 240,
-  durSheetIn: 300,
-  durSheetOut: 200,
-  durFill: 400,
   easeStandard: [0.2, 0, 0, 1],
-  easeDecelerate: [0.05, 0.7, 0.1, 1],
-  easeAccelerate: [0.3, 0, 0.8, 0.15],
-  springLand: { stiffness: 260, damping: 20, mass: 1 },
+  springSpatialFast: { mass: 1, stiffness: 1400, damping: 67.3 },
+  springSpatialDefault: { mass: 1, stiffness: 700, damping: 47.6 },
+  springSpatialSlow: { mass: 1, stiffness: 300, damping: 31.2 },
+  springEffectsFast: { mass: 1, stiffness: 3800, damping: 123.3 },
+  springEffectsDefault: { mass: 1, stiffness: 1600, damping: 80 },
+  springEffectsSlow: { mass: 1, stiffness: 800, damping: 56.6 },
+  pressScale: 0.97,
+  pressScaleWide: 0.985,
+  entranceRise: 8,
+  staggerEntrance: 40,
+  delayFollow: 100,
+  delayCascade: 60,
+  snackbarHold: 4000,
+  snackbarHoldAction: 10000,
 };
 
 // '#0D1113' -> '13 17 19' (RGB channels for `rgb(var(--x) / <alpha-value>)`). rgba tokens (scrim) are skipped.

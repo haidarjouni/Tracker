@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { vars } from 'nativewind';
 import { useEffect } from 'react';
 import { View, useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/db/migrations';
@@ -36,14 +37,16 @@ export default function RootLayout() {
   return (
     <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
       <HideSplash />
-      <View className="flex-1 bg-bg" style={vars(themeVars(scheme))}>
-        <KeyboardProvider>
-          <ThemeProvider value={navTheme}>
-            <Stack screenOptions={{ headerShown: false }} />
-          </ThemeProvider>
-        </KeyboardProvider>
-        <StatusBar style="auto" />
-      </View>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <View className="flex-1 bg-bg" style={vars(themeVars(scheme))}>
+          <KeyboardProvider>
+            <ThemeProvider value={navTheme}>
+              <Stack screenOptions={{ headerShown: false }} />
+            </ThemeProvider>
+          </KeyboardProvider>
+          <StatusBar style="auto" />
+        </View>
+      </GestureHandlerRootView>
     </SQLiteProvider>
   );
 }

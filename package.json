@@ -55,6 +55,10 @@
   },
   "private": true,
   "jest": {
-    "preset": "jest-expo"
+    "preset": "jest-expo",
+    "setupFiles": [
+      "./jest.setup.js"
+    ],
+    "resolver": "react-native-reanimated/jest/resolver"
   }
 }

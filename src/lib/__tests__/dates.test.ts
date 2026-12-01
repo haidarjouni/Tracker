@@ -25,6 +25,16 @@ describe('formatDayShort', () => {
   test('en-GB gives weekday, day and short month with single spaces', () => {
     expect(formatDayShort('2026-11-24', 'en-GB')).toBe('Tue 24 Nov');
   });
+
+  test('de-DE keeps the dot after the day', () => {
+    expect(formatDayShort('2026-11-24', 'de-DE')).toContain('24.');
+  });
+
+  test('ja-JP keeps the 月 and 日 markers', () => {
+    const out = formatDayShort('2026-11-24', 'ja-JP');
+    expect(out).toContain('月');
+    expect(out).toContain('日');
+  });
 });
 
 describe('relativeDay', () => {

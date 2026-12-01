@@ -12,14 +12,16 @@ export function addDays(iso: string, n: number): string {
 }
 
 // Noon UTC plus timeZone 'UTC' so the weekday never shifts with the device zone.
-// Joining the parts by hand keeps en-GB free of the comma some ICU versions insert.
+// Keeps every locale literal (de "24.", ja "月"), drops only the comma some ICU versions insert.
 function formatParts(iso: string, locale: string | undefined, options: Intl.DateTimeFormatOptions): string {
   const date = new Date(`${iso}T12:00:00Z`);
   return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' })
     .formatToParts(date)
-    .filter((p) => p.type === 'weekday' || p.type === 'day' || p.type === 'month')
     .map((p) => p.value)
-    .join(' ');
+    .join('')
+    .replace(/,/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function formatDayShort(iso: string, locale?: string): string {

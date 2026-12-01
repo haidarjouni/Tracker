@@ -111,7 +111,7 @@ Never: amber text on light surfaces (1.8:1); `#FFB547` dot on white; mint (`#5EE
 
 One family: **Manrope** (OFL, Google Fonts), weights 400, 500, 600. Embedded at build time with the `expo-font` config plugin (no runtime load, no flash). Numbers always use tabular figures (`fontVariant: ['tabular-nums']`) so values do not jitter while scrubbing.
 
-ASSUMPTION: Manrope's `tnum` feature renders on Android through React Native's `fontVariant`. Verify on device at scaffold; fallback is Roboto (system) with the same scale.
+**Verify first (Phase 1 gate, before any odometer work):** on the emulator and one real device, render `0123456789` and `1111111111` in Manrope 600 with `fontVariant: ['tabular-nums']` at `display` size and check that both strings have the same width. The odometer (§5.19) depends on equal digit widths. Fallback if `tnum` does not render: keep Manrope and give every digit cell a fixed width equal to the widest digit's measured advance, glyph centered in its cell (the odometer already draws one cell per character, so this costs one measurement per type token). Static numbers then use the same fixed cells only where they sit in a column (stats). Do not switch to Roboto.
 
 Sizes in sp (follow system font scale). Tracking in em.
 
@@ -161,9 +161,12 @@ Layout constants: top app bar 64; navigation bar 80; list row min 56 (two-line 7
 | `radius-full` | 9999 | Everything that is a "stroke": buttons, chips, range tabs, track pills, nav indicator, progress bars, skeleton text bars |
 | `radius-card` | 20 | Cards |
 | `radius-sheet` | 28 | Bottom sheet top corners, dialogs (Material 3 value) |
-| `radius-sm` | 12 | Skeleton blocks, date chip group, inline notices |
+| `radius-sm` | 12 | Skeleton blocks, date chip group, inline notices, snackbar |
+| `radius-xs` | 8 | **Shape-morph target only** (new, Phase 1): the pressed shape of buttons and chips, and the selected shape of choice-group items (§4.4, §5.18). Never a resting shape of a container |
 
 No square corners anywhere. No radius between 12 and 20 other than these.
+
+Why `radius-xs` exists: Material 3 Expressive signals "pressed" and "selected" by morphing a round control squarer. Its pressed shape for controls 32–48 dp tall is `CornerSmall` = 8 dp (androidx `ButtonSmallTokens.PressedContainerShape`; `ButtonDefaults.shapesFor(48.dp)` resolves to the small set because 48 is the midpoint of the 40 and 56 dp sizes). Our buttons are 48 dp and our chips 32–40 dp, so they take 8. `radius-sm` (12) was considered and rejected: on a 32 dp chip it differs from the 16 dp pill by too little to read as a shape change, and two different pressed radii in one system would be noise. 8 is below 12, so the "nothing between 12 and 20" rule holds.
 
 ### 3.3 Strokes
 
@@ -199,39 +202,175 @@ Use the files in `design/logo/final/`, never retype `tracker`.
 | Place | File | Size |
 |---|---|---|
 | Dashboard top app bar (leading) | `tracker-horizontal-on-dark.svg` / `-on-light.svg` | 24 dp tall (≈112 dp wide, above the 96 dp minimum) |
-| Splash | `export/expo/splash-icon.png` on `bg` | 120 dp (already in `app.json`) |
+| Splash, dark theme | `assets/images/splash-icon.png` (= `design/logo/export/expo/splash-icon.png`, Paper letter + amber dot) on `#0D1113` (`bg` dark) | 120 dp (in `app.json`) |
+| Splash, light theme (Phase 1) | New `assets/images/splash-icon-light.png`: render `design/logo/final/tracker-symbol-on-light.svg` (Ink letter + deep-amber dot, same geometry and padding as `splash-icon.svg`) to a 1024 × 1024 transparent PNG, on `#F2F5F4` (`bg` light) | 120 dp |
 | Settings "About" footer | `tracker-stacked-on-dark.svg` / `-on-light.svg` | 64 dp tall |
 
-Clear space ≥ the dot's diameter. Splash: ASSUMPTION add a light splash variant (`bg` Paper + on-light icon) through the splash plugin's dark/light config so light-theme users do not get an Ink flash; until then Ink is acceptable.
+Clear space ≥ the dot's diameter.
+
+Splash config (implementer task, `app.json`, `expo-splash-screen` plugin): the top-level `backgroundColor` / `image` become the light variant (`#F2F5F4`, `./assets/images/splash-icon-light.png`), and a `dark` object carries the current dark values (`backgroundColor` `#0D1113`, `image` `./assets/images/splash-icon.png`); `imageWidth` stays 120. The splash then matches the theme the app opens in, so the cold-start entrance never starts from an Ink flash in light mode. Needs a new build (plugin config is native). The splash hides without a fade on Android (`SplashScreen.setOptions({ fade })` is iOS-only per the SDK 58 docs), so the entrance (§4.5) starts on the hide frame.
 
 ---
 
 ## 4. Motion
 
-Personality: **calm and precise**. Material 3 standard curves, short durations, no bounce except one moment (the now-dot landing). Motion only shows a state change or where something came from. Implement with Reanimated on the UI thread.
+Personality: **calm and precise**, built on **Material 3 Expressive, standard motion scheme, everywhere**. Springs, not curves: they start from the current position and velocity, so an interrupted motion (a fast second tap, a drag released mid-flight) never jumps. No visible overshoot anywhere (user decision 2026-12-01; the old `spring-land` settle is gone). The expressive scheme (spatial ζ below 0.9) is **never** used: its springs bounce.
 
-### 4.1 Tokens
+Motion only does one of three jobs: confirm a touch (press feedback), show where something came from or went (sheet, entrance), or make a changed number legible (odometer). Everything runs on the UI thread (Reanimated worklets, Gesture Handler). No animation is driven by per-frame React state, so the JS work of a save (DB write, dashboard re-read, re-render) cannot make a frame drop.
 
-| Token | Value |
+Source of the numbers: androidx Compose `StandardMotionTokens.kt` (androidx-main, read 2026-12-01). Spatial springs move position, size and shape; effects springs change colour and opacity (M3 convention).
+
+### 4.1 Spring tokens
+
+All springs use mass 1. Reanimated 4 `withSpring` cannot combine `dampingRatio` with `stiffness` (its `dampingRatio` mode derives stiffness from `duration`), so every config passes the physics set **explicitly, all three keys**: `damping = 2 × ζ × √stiffness`. Never rely on Reanimated's v4 defaults (mass 4, stiffness 900, damping 120).
+
+| Token | M3 name | ζ | Stiffness | Reanimated 4 config | Settles (1% of travel) | Overshoot | Use |
+|---|---|---|---|---|---|---|---|
+| `spring-spatial-fast` | fastSpatial | 0.9 | 1400 | `{ mass: 1, stiffness: 1400, damping: 67.3 }` | ≈ 140 ms | 0.15% (invisible) | Press scale, choice indicator slide, small elements |
+| `spring-spatial-default` | defaultSpatial | 0.9 | 700 | `{ mass: 1, stiffness: 700, damping: 47.6 }` | ≈ 195 ms | 0.15% | Sheet close and drag-return, card height changes, entrance rise, odometer digits, dialog scale |
+| `spring-spatial-slow` | slowSpatial | 0.9 | 300 | `{ mass: 1, stiffness: 300, damping: 31.2 }` | ≈ 300 ms | 0.15% | Sheet open (paired with the IME, see §5.11), progress fill (steps phase) |
+| `spring-effects-fast` | fastEffects | 1.0 | 3800 | `{ mass: 1, stiffness: 3800, damping: 123.3 }` | ≈ 105 ms | 0 | Outgoing opacity, outline fade, exits of transient UI |
+| `spring-effects-default` | defaultEffects | 1.0 | 1600 | `{ mass: 1, stiffness: 1600, damping: 80 }` | ≈ 165 ms | 0 | Incoming opacity, colour changes, **shape morphs** (§4.4) |
+| `spring-effects-slow` | slowEffects | 1.0 | 800 | `{ mass: 1, stiffness: 800, damping: 56.6 }` | ≈ 235 ms | 0 | Reserved (no Phase 1 use) |
+
+Settle times are computed from the step response (mass 1, from rest) and are for planning delays only; visually the motion reads as done at about two thirds of them.
+
+Rules:
+- **Sheet position** adds `overshootClamping: true`. A release velocity from a flick can push even ζ 0.9 past rest; a bottom sheet lifting off its bottom edge for one frame is the one overshoot a user would see. Nothing else clamps.
+- **Gesture handoff:** when a spring follows a drag, pass the release velocity (`velocity`) so the motion continues the finger's speed instead of restarting from zero.
+- **Layout (height) changes** use a layout transition built from the same spring: `LinearTransition.springify().mass(1).stiffness(700).damping(47.6)` (= `spring-spatial-default`). Content that enters inside a height change fades with `spring-effects-default`.
+
+### 4.2 Timing tokens (kept only where a spring does not fit)
+
+| Token | Value | Kept because |
+|---|---|---|
+| `dur-quick` | 120 ms | The reduced-motion fallback fade. A fallback must be short, fixed and identical everywhere; a spring has no fixed length and its feel is the thing being removed |
+| `ease-standard` | cubic-bezier(0.2, 0, 0, 1) | The curve of `dur-quick` fades (M3 Emphasized/standard family) |
+
+Retired (do not use): `dur-standard`, `dur-range`, `dur-sheet-in`, `dur-sheet-out`, `dur-fill`, `ease-decelerate`, `ease-accelerate`, `spring-land`. Springs replace the entrance/exit curve pair: they decelerate into rest by nature, and exits use the faster spring of their family instead of an accelerate curve. The odometer was considered for a timing curve and kept on a spring: values can change again mid-roll (edit, then delete), and only a spring retargets from the current position. See §4.10 for how older page specs map.
+
+### 4.3 Choreography constants
+
+| Token | Value | Use |
+|---|---|---|
+| `entrance-rise` | 8 dp | Distance a card rises during the entrance (§4.5) |
+| `stagger-entrance` | 40 ms | Delay between consecutive cards in the cold-start entrance. The only stagger in the app |
+| `delay-follow` | 100 ms | From "sheet starts closing" to "the dashboard responds" (log card state change, goal meta). Lets the scrim clear enough that the change is seen, without waiting for the sheet to finish |
+| `delay-cascade` | 60 ms | From a cause to its effect on the dashboard (today's value → the stats it moves) |
+| `snackbar-hold` | 4000 ms | Snackbar time on screen without an action (M3 "short"; not a motion, listed so it lives in one place) |
+| `snackbar-hold-action` | 10000 ms | Snackbar time on screen with an Undo action (M3 "long"). Passed through Android's recommended timeout (React Native `AccessibilityInfo.getRecommendedTimeoutMillis`), so users who set a longer "Time to take action" get it |
+
+Budget: no choreographed sequence (cold start, save, delete) takes longer than ~450 ms from its trigger to the last element at rest, and the first readable number appears within ~150 ms.
+
+### 4.4 Press feedback and shape morph
+
+| Token | Value | Use |
+|---|---|---|
+| `press-scale` | 0.97 | Compact pressables under 200 dp wide: icon buttons, chips, choice-group items, hugging buttons |
+| `press-scale-wide` | 0.985 | Pressables 200 dp wide or wider: full-width buttons, tappable rows and cards. Keeps the absolute shrink to about 3–5 dp, so a wide element does not visibly "pump" |
+
+- **Press:** scale to the token on press-in, back to 1 on release or cancel, both `spring-spatial-fast`. The Android ripple stays (system-owned, bounded to the current shape). Disabled elements do not scale, morph or ripple.
+- **Shape morph (M3 Expressive):** a round (pill) button or chip morphs its corner radius to `radius-xs` (8) while pressed and back on release. Round and square controls share the same pressed shape, so pressed always looks the same. Spring: `spring-effects-default`. This matches Compose, whose buttons animate shape with `MotionSchemeKeyTokens.DefaultEffects` "to prevent any bounce in this component" (androidx `Button.kt`). A corner radius that overshoots would read as a wobble; effects springs are critically damped.
+- **Selected shape:** a selected choice-group item is `radius-xs` (§5.18), so pressing an unselected item previews its selected shape and selection completes the morph.
+- Only corner radius morphs. Size, padding and label position never change during a morph (no layout shift). All four corners morph together.
+- Never morphed: cards, sheets, dialogs, the snackbar, text links, the numeric input underline.
+- No press scale on text links (the goal meta, "Set a goal"): scaling text reads as jitter. They get the ripple only.
+
+### 4.5 Entrance
+
+- **Only on cold start**, after the splash hides, and once for the weight card when it first appears after the first ever weight save. Never on resume from background, after a sheet closes, after a theme change, or on re-render.
+- Each card: opacity 0 → 1 (`spring-effects-default`) and translateY `entrance-rise` → 0 (`spring-spatial-default`), started together. Cards enter top to bottom with `stagger-entrance` between them. The top app bar does not enter: it is the fixed anchor the cards arrive under.
+- Interaction is never blocked: a card is pressable from its first frame.
+- The entrance plays on real content. If the content is a skeleton (data slower than the splash), the skeleton enters, and the content replaces it with the `dur-quick` fade of §5.16 (no second entrance).
+
+### 4.6 Odometer
+
+Rules for numbers that change in place (component in §5.19):
+- Runs only when a value changes **because of a user action in this session** (save, edit, delete, goal change) while the number is on screen. Never on app open, resume, mount, or when a value first appears.
+- Only the characters that changed move. Unchanged characters stay perfectly still.
+- Direction carries meaning: value went up → changed digits move up (new digit enters from below); value went down → they move down. Direction is the sign of the numeric change, not of each digit.
+- Changed digits move together (no per-digit stagger): `spring-spatial-default` for position, old glyph fades out with `spring-effects-fast`, new fades in with `spring-effects-default`.
+- If the string length or shape changes (`99.9` → `100.0`, `—` → a number, a number → `Reached`), the whole value crossfades instead (out `spring-effects-fast`, in `spring-effects-default`). A roll is only meaningful digit for digit.
+- A colour change on the same value (e.g. `text` → `positive`) runs at the same time with `spring-effects-default`.
+- While the user types in the numeric input, nothing rolls: typed characters appear instantly.
+
+### 4.7 Choreography rules
+
+- One trigger, one sequence. Cause first, effect after: sheet closes → the card that changed → the stats it moves (`delay-follow`, then `delay-cascade`).
+- At most two groups in motion at once; never more than one third of the visible cards moving at the same time, except the two-card cold-start entrance.
+- Exits use the faster spring of their family and never wait for anything; entrances may wait for the element they depend on.
+- Every sequence is interruptible: a new trigger retargets the running springs from where they are.
+
+### 4.8 Reduced motion
+
+When Android "Remove animations" is on (read once at start with Reanimated `useReducedMotion()`; springs pass `reduceMotion: ReduceMotion.System`):
+- Every **spatial** motion (slide, rise, scale, height, shape morph, odometer roll, indicator slide) becomes either an **instant cut** or a **`dur-quick` opacity fade** (`ease-standard`), as each page spec lists per element. Fallback fades are explicit timing animations, so they must not be skipped by the reduced-motion flag (`ReduceMotion.Never` on those).
+- Press scale and shape morph: off (instant). Ripple stays (system-owned).
+- Colour changes: instant.
+- Odometer: instant swap of the whole value.
+- Cold-start entrance: off; cards are simply there.
+- Drag stays 1:1 (user-driven); release snaps to the end state with a `dur-quick` fade when closing.
+
+### 4.9 What never animates
+
+- Stat numbers counting up or down through intermediate values (the odometer moves each changed digit once, straight to its new value).
+- Anything on app open except the cold-start entrance; the odometer on app open.
+- Entrance on resume, after a sheet closes, or after navigation.
+- Chart line draw-on (chart phase), navigation-bar tab switches (later phases), History list rows entering.
+- Anything that tracks a finger: the sheet while dragged, the sheet's predictive-back scale while the back gesture runs, the chart scrub marker (1:1, no easing, no spring until release).
+- The keyboard (system-owned): the sheet follows it frame by frame, it never animates on its own schedule.
+- Typed characters in the numeric input.
+- Loading spinners beyond their own rotation; no shimmer.
+
+### 4.10 Mapping for specs written before Phase 1
+
+`history.md`, `settings.md` and the full v1 part of `dashboard.md` still name retired tokens. Until they are revised, read them as:
+
+| Old | Now |
 |---|---|
-| `dur-quick` | 120 ms |
-| `dur-standard` | 200 ms |
-| `dur-range` | 240 ms |
-| `dur-sheet-in` | 300 ms |
-| `dur-sheet-out` | 200 ms |
-| `dur-fill` | 400 ms |
-| `ease-standard` | cubic-bezier(0.2, 0, 0, 1) |
-| `ease-decelerate` | cubic-bezier(0.05, 0.7, 0.1, 1) (entrances) |
-| `ease-accelerate` | cubic-bezier(0.3, 0, 0.8, 0.15) (exits) |
-| `spring-land` | spring: stiffness 260, damping 20, mass 1 (≈8% overshoot, settles ≈400 ms) |
+| `dur-standard` + `ease-standard` (spatial: thumb, height) | `spring-spatial-default` |
+| `dur-standard` (colour or opacity) | `spring-effects-default` |
+| `dur-range` | `spring-spatial-default` |
+| `dur-sheet-in` + `ease-decelerate` | `spring-spatial-slow` (sheet open, §5.11) |
+| `dur-sheet-out` + `ease-accelerate` | `spring-spatial-default` (sheet close) |
+| `dur-fill` | `spring-spatial-slow` |
+| `ease-accelerate` on a removal (height → 0) | height `spring-spatial-default`, opacity `spring-effects-fast` |
+| `spring-land` (now-dot) | scale `spring-spatial-default`, opacity `spring-effects-default`, **no overshoot** |
+| `dur-quick` | unchanged |
 
-### 4.2 Reduced motion
+### 4.11 `src/theme/tokens.ts` contract
 
-When Android "Remove animations" is on (Reanimated `useReducedMotion()` / `AccessibilityInfo.isReduceMotionEnabled`): every spatial animation becomes a `dur-quick` opacity crossfade or an instant cut, as listed per element in the page specs. Springs become instant. Ripple stays (system-owned).
+The implementer replaces the `motion` export with these names (same values as above, camelCase of the token names):
 
-### 4.3 What never animates
+```ts
+motion: {
+  durQuick: 120,
+  easeStandard: [0.2, 0, 0, 1],
+  springSpatialFast:    { mass: 1, stiffness: 1400, damping: 67.3 },
+  springSpatialDefault: { mass: 1, stiffness: 700,  damping: 47.6 },
+  springSpatialSlow:    { mass: 1, stiffness: 300,  damping: 31.2 },
+  springEffectsFast:    { mass: 1, stiffness: 3800, damping: 123.3 },
+  springEffectsDefault: { mass: 1, stiffness: 1600, damping: 80 },
+  springEffectsSlow:    { mass: 1, stiffness: 800,  damping: 56.6 },
+  pressScale: 0.97,
+  pressScaleWide: 0.985,
+  entranceRise: 8,
+  staggerEntrance: 40,
+  delayFollow: 100,
+  delayCascade: 60,
+  snackbarHold: 4000,
+  snackbarHoldAction: 10000,
+}
+// radius gains xs: '8px'
+```
 
-Dashboard load (no entrance or stagger), stat numbers (no count-up), chart line draw-on, bottom-nav tab switches, list rows entering, scrub marker following the finger (1:1, no easing).
+`durStandard`, `durRange`, `durSheetIn`, `durSheetOut`, `durFill`, `easeDecelerate`, `easeAccelerate` and `springLand` are removed (no code uses them yet).
+
+Implementer checks before building motion (Phase 1):
+1. Tabular figures render in Manrope (§2 "Verify first"); otherwise use the fixed-cell fallback.
+2. Splash: hide it only after migrations **and** the first dashboard read (cap 500 ms, then skeletons) in the root layout's `HideSplash`; light/dark splash config per §3.6.
+3. Keyboard: try IME tracking without a new library first; `react-native-keyboard-controller` is approved by the user if needed.
+4. Predictive back: set `android.predictiveBackGestureEnabled: true` in `app.json` and run the feasibility check in §5.11 before building the gesture-following part.
 
 ---
 
@@ -251,13 +390,20 @@ Each entry: anatomy, tokens, states. "Pressed" on Android = Material ripple in `
 
 States: disabled = fill `surface-sunken`, text `text-disabled`, no ripple, `accessibilityState.disabled`. Focus-visible (keyboard/D-pad) = 2 dp `focus` ring offset 2 dp. Loading = label replaced by a 20 dp indeterminate spinner in the text colour, width locked.
 
+Pressed (Phase 1, M3 Expressive): ripple + **shape morph** + **press scale**, together.
+- Shape: `radius-full` (a 48 dp pill, 24 dp corners) → `radius-xs` (8) while pressed, back on release; `spring-effects-default` (§4.4). `text` and `text-danger` buttons have no container, so they only ripple (the ripple is bounded to a `radius-xs` rounded rect while pressed).
+- Scale: full-width buttons `press-scale-wide`; buttons that hug their label `press-scale`; `spring-spatial-fast` in and out.
+- Disabled: none of the three. Loading: no morph, no scale (the button is not pressable).
+- The focus ring follows the current shape (it morphs with the button).
+- Reduced motion: ripple only.
+
 ### 5.2 Icon button
 
-48 × 48 touch area, 24 icon in `text`, ripple circle 40. Always has `accessibilityLabel`.
+48 × 48 touch area, 24 icon in `text`, ripple circle 40. Always has `accessibilityLabel`. Pressed: ripple + the icon scales to `press-scale` (`spring-spatial-fast`). No container, so no shape morph. Reduced motion: ripple only.
 
 ### 5.3 Top app bar (new)
 
-Small top app bar, 64 tall, `bg` fill, no divider at rest; on scroll, fill becomes `surface` (`dur-standard` colour change, reduced motion: instant). Leading: logo (Dashboard) or `title-lg` title (History, Settings). Trailing: up to one icon button.
+Small top app bar, 64 tall, `bg` fill, no divider at rest; on scroll, fill becomes `surface` (`spring-effects-default` colour change, reduced motion: instant). Leading: logo (Dashboard) or `title-lg` title (History, Settings). Trailing: up to one icon button.
 
 ### 5.4 Navigation bar (new)
 
@@ -275,7 +421,7 @@ Stats row: three stats in equal columns, gap `space-3`. At font scale ≥ 1.3 th
 
 ### 5.7 Range tabs (new)
 
-Segmented control: track `surface-sunken`, `radius-full`, height 40 visual inside a 48 touch row, full card width. Five equal segments: `1W` `1M` `3M` `1Y` `All` (`label`). Selected segment: pill thumb in `surface` (dark) / `surface` with `elevation-0` and `outline` 1 dp border (light), text `text`. Unselected text `text-secondary`. Thumb slides between segments (`dur-standard`, `ease-standard`; reduced motion: instant). Accessibility: role `tablist`, each segment role `tab`, labels "1 week", "1 month", "3 months", "1 year", "All time", selected state exposed.
+Segmented control: track `surface-sunken`, `radius-full`, height 40 visual inside a 48 touch row, full card width. Five equal segments: `1W` `1M` `3M` `1Y` `All` (`label`). Selected segment: pill thumb in `surface` (dark) / `surface` with `elevation-0` and `outline` 1 dp border (light), text `text`. Unselected text `text-secondary`. Thumb slides between segments (translateX + width, `spring-spatial-fast`; reduced motion: instant). Accessibility: role `tablist`, each segment role `tab`, labels "1 week", "1 month", "3 months", "1 year", "All time", selected state exposed.
 
 ### 5.8 Filter chips (new)
 
@@ -287,19 +433,87 @@ Borderless: value centered in `display-lg`, unit in `title` `text-secondary` rig
 
 ### 5.10 Date chips (new)
 
-Chips `Today`, `Yesterday`, `Other date` (with `calendar` icon). Same anatomy as filter chips; selected uses `accent-container`. `Other date` opens the platform Material date picker (`@expo/ui` `DateTimePicker`, mode date, `maximumDate` today); after picking, that chip's label becomes the date (`Tue 24 Nov`).
+A Choice group §5.18, variant `hug`: `Today`, `Yesterday`, `Other date` (leading `calendar` icon 16, kept when selected). `Other date` opens the platform Material date picker (`@expo/ui` `DateTimePicker`, mode date, `maximumDate` today); after picking, that chip's label becomes the date (`Tue 24 Nov`) and the indicator follows its new width. Picking today or yesterday in the picker selects that chip instead. Cancelling the picker changes nothing. The date picker dialog keeps its platform motion.
 
-### 5.11 Bottom sheet
+Phase 1 change: date chips no longer show a leading `check` when selected. The selected shape (rounded rect with a 1 dp `on-accent-container` border, §5.18) is the non-colour cue, and dropping the check keeps chip widths constant, so the sliding indicator never chases a reflowing row. Filter chips (§5.8, History) keep their check.
 
-Material 3 modal bottom sheet (`@expo/ui` `BottomSheet`, auto-height): `surface-raised`, top corners `radius-sheet`, drag handle 32 × 4 `outline` `radius-full`, 16 from top. Scrim `scrim`. Sits above the keyboard (IME inset). Dismiss: swipe down, scrim tap, system Back, close icon button. Motion: native Material sheet motion (target values `dur-sheet-in` `ease-decelerate` / `dur-sheet-out` `ease-accelerate`); reduced motion: `dur-quick` fade.
+### 5.11 Bottom sheet (own component, Phase 1)
+
+Built in-tree on Reanimated + Gesture Handler (user decision 2026-12-01), **not** `@expo/ui` `BottomSheet`. One component hosts the log sheet and the goal sheet (later: Settings value sheets). One sheet open at a time. It is an overlay on the screen that opened it, not a route.
+
+Anatomy and tokens:
+- Scrim: full window, `scrim`. Its opacity is derived from the sheet position (1 at rest, 0 fully off-screen), so it fades with open, close and drag without its own animation.
+- Sheet: anchored to the bottom, full width (max 640, centered on wider windows), `surface-raised`, top corners `radius-sheet`, light theme `elevation-2`. Padding `space-6` sides and bottom (plus the bottom system inset when no keyboard is up).
+- Drag handle: 32 × 4, `outline`, `radius-full`, 16 from the top, centered inside a 48 dp tall drag zone. Decorative for TalkBack (Close and Back are the accessible dismissals).
+- Height: content-driven. Maximum = window height − status bar inset − 48 dp (a strip of scrim always shows above, so the modal reads as a layer). When content needs more (small phone + keyboard + large font), the body scrolls and the title row and the primary action stay pinned.
+- Keyboard: the sheet's bottom edge sits on top of the IME. The IME inset follows the system keyboard animation **frame by frame** (window-insets animation); the sheet never runs its own animation to chase the keyboard. Library choice for IME tracking is the builder's, within the no-new-dependency rule (a new one needs user approval).
+
+Motion (all position springs `overshootClamping: true`):
+
+| Moment | Property | Token | Notes |
+|---|---|---|---|
+| Open | translateY sheet height → 0; scrim derived | `spring-spatial-slow` (≈ 300 ms) | Focus is requested on the first frame, so the keyboard rises in parallel. The slow spring is chosen because its length matches the Android IME animation: sheet and keyboard arrive together and read as one rise, instead of the sheet landing and then being shoved up |
+| Close (Close, scrim tap, Back, Save, Delete, Clear goal) | translateY → sheet height; scrim derived | `spring-spatial-default` (≈ 195 ms) | The keyboard is dismissed on the same frame; both travel down together. Exit is faster than entrance. Unmount at rest |
+| Drag down | translateY follows the finger **1:1** | none | Starts after 8 dp vertical movement anywhere on the sheet, except inside a body that is scrolled away from its top. Taps on chips and buttons still work. The keyboard stays up during the drag |
+| Drag up past rest | rubber band: offset = finger × 0.2, max 16 dp | none | No hard stop, no stretch of the sheet |
+| Release → close | as Close, with the release velocity | `spring-spatial-default` | Closes when downward velocity ≥ 0.5 dp/ms (a deliberate flick), or when dragged ≥ 30% of the sheet height and not moving up |
+| Release → stay | translateY → 0 with the release velocity | `spring-spatial-default` | |
+| Content height change (notice, error lines, edit-mode rows) | height; the top edge moves, the bottom stays on the keyboard | `LinearTransition` from `spring-spatial-default` | Entering content fades in `spring-effects-default`, leaving content fades out `spring-effects-fast` |
+
+Reduced motion: open and close become a `dur-quick` opacity fade of sheet and scrim together (no slide). Drag stays 1:1; release-to-close fades out from where it is (`dur-quick`); release-to-stay snaps back instantly. Height changes are instant.
+
+Behaviour:
+- Dismiss: drag down, scrim tap, system Back, Close icon button. Unsaved input is discarded silently.
+- Back with the keyboard up: Android hides the keyboard first (the sheet follows it down); the next Back closes the sheet.
+- Accessibility: modal (content behind is hidden from TalkBack). Focus moves to the sheet title on open. On close, focus returns to the element that opened the sheet, or to its replacement if that element no longer exists (page specs name it).
+
+Predictive back (Phase 1, user decision 2026-12-01). Values from androidx `BottomSheet.kt` / `internal/BackHandler.kt` (androidx-main, read 2026-12-01):
+- Applies when a sheet is open, the keyboard is hidden and no dialog is on top. With the keyboard up, the first Back gesture belongs to the IME (system animation); a dialog on top takes Back as Cancel with its own exit (§5.12).
+- During the gesture, raw progress `p` (0–1) is eased with M3's predictive-back curve, cubic-bezier(0.1, 0.1, 0, 1), giving `e`. The sheet scales around its **bottom center**: scaleX = 1 − (48 dp ÷ sheet width) × `e`, scaleY = 1 − (24 dp ÷ sheet height) × `e` (both capped at the sheet's size). The content inside counter-scales vertically (origin top center) so text keeps its proportions, as Compose does. No translate, no corner change. The scrim stays as it is. This is gesture-driven: no spring while the finger moves.
+- Cancel (finger returns, gesture abandoned): `e` returns to 0 on `spring-spatial-default`.
+- Commit: the sheet closes with the normal Close motion (`spring-spatial-default`, clamped), **keeping its current scale** during the close (Compose preserves the transform while hiding), scrim derived as usual.
+- Reduced motion: no scale while the gesture runs; commit closes with the `dur-quick` fade; cancel does nothing visible.
+- With no sheet open, the Dashboard does not intercept Back: Android plays its own back-to-home preview (the app window shrinks toward the home screen; on by default from Android 15, developer option on 13–14) and exits. History/Settings later: the system or router back preview to the Dashboard.
+- Feasibility check (implementer, first): with `predictiveBackGestureEnabled: true`, (1) confirm that Back still reaches JS while a sheet is open (sheet closes, app does not exit; reports exist of apps targeting API 36 closing instead of dispatching Back to React Native), and (2) find a way to receive gesture progress in JS. React Native's `BackHandler` exposes only the press, not progress; progress likely needs a small local Expo module (Expo Modules API, in the repo, no new npm dependency) wrapping `OnBackPressedCallback.handleOnBackProgressed`. If (1) fails, keep the flag `false`. If only (2) fails, ship the flag on with Back closing the sheet normally (no gesture-following scale) and report back.
+
+System bars under the scrim (Phase 1):
+- The scrim covers the whole window, including the areas behind the transparent status bar and navigation bar (edge-to-edge). The sheet's own surface extends behind the bottom inset.
+- Bar icon style follows contrast against what is actually behind them (computed, WCAG ratios for icon vs composite colour):
+
+| Theme | Behind the status bar | Light icons | Dark icons | Use |
+|---|---|---|---|---|
+| Dark | `bg` + `scrim` (any layering) | 18.4 | 1.1 | light (unchanged) |
+| Light | `bg` + one `scrim` (sheet open) | 2.6 | 6.7 | dark (unchanged) |
+| Light | `bg` + two `scrim` layers (dialog over a sheet) | 5.5 | 3.1 | **switch to light** |
+
+  Navigation bar area: covered by the sheet (`surface-raised`) or, under a dialog, `surface-raised` + `scrim` (light: dark icons 7.2), so its style never changes. Gesture-navigation handles adapt on their own.
+- Timing: a style switch happens on the frame the dialog scrim passes 50% of its opacity (in and out), so the icons change while the scrim is mid-fade rather than before or after it. Bar icon changes are system-drawn and instant; there is nothing to animate.
+- On close everything returns to the screen's own style. If the scrim values change, recompute this table.
 
 ### 5.12 Dialog
 
-Material 3 basic dialog: `surface-raised`, `radius-sheet`, padding 24, title `title-lg`, body `body-sm` `text-secondary`, actions right-aligned `text` buttons (destructive confirm = `filled-danger`). Focus moves to the dialog title; Back cancels.
+Material 3 basic dialog: `surface-raised`, `radius-sheet`, padding 24, title `title-lg`, body `body-sm` `text-secondary`, actions right-aligned `text` buttons (destructive confirm = `filled-danger`). Focus moves to the dialog title; Back cancels (no predictive transform on dialogs: Back commits straight to the exit motion). Its own `scrim` layer sits above any open sheet and covers the system bars; in light theme over a sheet, status-bar icons switch to light (§5.11 table).
+
+Motion: enter opacity 0 → 1 (`spring-effects-default`) + scale 0.95 → 1 (`spring-spatial-default`), scrim opacity with `spring-effects-default`. Exit: opacity → 0 (`spring-effects-fast`), no scale. Reduced motion: `dur-quick` fade both ways.
 
 ### 5.13 Snackbar
 
-`inverse-surface`, `radius-sm`, `body-sm` `inverse-text`, 48 min height, 16 above the navigation bar, 4 s. No action button in v1. Enters `dur-standard` `ease-decelerate` (opacity + 8 dp rise), exits `dur-quick` `ease-accelerate`; reduced motion: fade only. Announced to TalkBack as a polite live region.
+`inverse-surface`, `radius-sm`, `body-sm` `inverse-text`, 48 min height, horizontal margin 16 (max width 640), 16 above the navigation bar, or above the bottom system inset when a screen has no navigation bar (Phase 1). Announced to TalkBack as a polite live region.
+
+Without action: message only, padding 16 horizontal, 14 vertical; held `snackbar-hold` (4 s).
+
+With action (Phase 1: **Undo** only, user decision 2026-12-01):
+- Anatomy: message left (`body-sm` `inverse-text`, max 2 lines, never truncated), one trailing text button right. Padding: 16 left, 8 right; the button is 48 tall (touch) with 12 horizontal padding. One line: 48 tall overall. If the message needs two lines, the snackbar grows to 68 and the button stays vertically centered. At font scale ≥ 1.5 the button moves below the message, right-aligned (M3 longer-action layout).
+- Button label: `label` (600) in `inverse-text`. Not amber: amber text on the dark theme's Paper snackbar is 1.8:1. Weight, position and the pressed ripple mark it as the action. Pressed: ripple in `inverse-text` at 12%, bounded to a `radius-xs` rounded rect; no scale (a text button).
+- Held for `snackbar-hold-action` (10 s, extended by Android's recommended timeout). The timer pauses while the snackbar is pressed or has TalkBack focus. With TalkBack on, it does not auto-dismiss at all: it stays until it is replaced, a sheet opens, or the user acts.
+- Dismissed early by: tapping Undo, a new snackbar, opening any sheet, the screen losing focus. Opening a sheet ends the Undo window, so an Undo can never collide with a newer edit of the same data.
+- Undo is one-shot: after tapping, the snackbar exits at once and does not come back. The result is shown by the screen itself (page specs), plus a polite TalkBack announcement ("Entry restored." / "Goal restored."). No second "restored" snackbar.
+- Undo failure (write error): a new snackbar without action, "Couldn't undo. The entry is still deleted." / "Couldn't undo. Your goal is still cleared."
+- Accessibility: the button has a full label ("Undo delete", "Undo clear goal"); the live-region text is the message plus "Undo available". Focus is never moved to the snackbar automatically. Touch target 48 × ≥ 48.
+
+When to show (Phase 1 rule): **only when the effect of a save is not visible on screen**: a backdated save, an edit that moves an entry to another day; plus the two destructive actions, which show it to offer Undo: a delete and Clear goal. Never for a change the user can see happen (today's value changing, a goal being set or changed). Never as decoration or a "success" toast. When no snackbar shows, the page still announces the result to TalkBack (page specs give the text).
+
+Motion: enter opacity 0 → 1 (`spring-effects-default`) + translateY 8 → 0 (`spring-spatial-default`). Exit opacity → 0 (`spring-effects-fast`), including the exit on Undo. A new snackbar replaces a visible one at once (old exits, new enters, no queue). Opening a sheet dismisses a visible snackbar. Reduced motion: `dur-quick` fade both ways.
 
 ### 5.14 List row (History, Settings)
 
@@ -307,7 +521,7 @@ Min 56 (one line) / 72 (two line), padding 16 horizontal, ripple full-bleed. Div
 
 ### 5.15 Progress bar (steps, new)
 
-Track: `stroke-progress` line in `surface-sunken`, `radius-full`, full card width. Fill: same stroke in `data` from 0 to `min(steps/target, 1)`; when steps ≥ target the fill is `positive` and a `check` icon + "Goal hit" label appears beside the numbers. Fill change animates (`dur-fill`, `ease-standard`); reduced motion: instant. Accessibility: role `progressbar`, value "6,240 of 10,000 steps, 62 percent".
+Track: `stroke-progress` line in `surface-sunken`, `radius-full`, full card width. Fill: same stroke in `data` from 0 to `min(steps/target, 1)`; when steps ≥ target the fill is `positive` and a `check` icon + "Goal hit" label appears beside the numbers. Fill change animates (`spring-spatial-slow`); reduced motion: instant. Accessibility: role `progressbar`, value "6,240 of 10,000 steps, 62 percent".
 
 ### 5.16 Skeleton
 
@@ -316,6 +530,62 @@ Static blocks in `surface-sunken` (`radius-sm` blocks, `radius-full` text bars) 
 ### 5.17 Inline notice (new)
 
 `surface-sunken` fill, `radius-sm`, padding 12, `body-sm` `text`, leading icon 20. Used for "this day already has an entry" in the log sheet.
+
+Motion: appears with height 0 → content (`spring-spatial-default` layout transition) and opacity 0 → 1 (`spring-effects-default`), started together; disappears with opacity → 0 (`spring-effects-fast`) and height → 0 (`spring-spatial-default`). Content below it moves with the same height spring. If the notice text changes while shown (another conflicting day), the text crossfades in place (out `spring-effects-fast`, in `spring-effects-default`). Reduced motion: instant.
+
+### 5.18 Choice group (new, Phase 1)
+
+Single-select row with **one sliding selection indicator**. Used for date chips (§5.10) and the goal direction (goal sheet). Not a mode switch (that is Range tabs §5.7, neutral thumb); a choice group picks a value, so its selection takes the selection colour.
+
+| | `hug` (date chips) | `fill` (goal direction) |
+|---|---|---|
+| Item width | label + padding 16 each side | equal share of the row |
+| Visual height / touch | 32 / 48 | 40 / 48 |
+| Row | left-aligned, gap `space-2`, wraps at large font scale | full width, gap `space-2`, one row always |
+| Label | `label` | `label` |
+
+States:
+- Unselected: 1 dp `outline` border, `radius-full`, label `text-secondary`.
+- Selected: the indicator sits under the item: fill `accent-container`, 1 dp border `on-accent-container`, corner `radius-xs`; label `on-accent-container`; the item's own outline is hidden. The rounded-rect shape with a strong border is the non-colour cue (pill outline vs rounded rect; border ≥ 3:1 in both themes: amber on `surface-raised` dark, Ink on white light).
+- Pressed: ripple bounded to the item, outline morphs `radius-full` → `radius-xs` (`spring-effects-default`), item scales to `press-scale` (`spring-spatial-fast`). Pressing previews the selected shape.
+- Focus-visible: 2 dp `focus` ring offset 2, following the current shape.
+- Disabled: not used in Phase 1.
+- Nothing selected (allowed; e.g. a goal not yet set): all items unselected, no indicator.
+
+Motion on selection change:
+
+| Element | Property | Token |
+|---|---|---|
+| Indicator | translateX + width to the new item | `spring-spatial-fast` |
+| Old item outline | opacity 0 → 1 | `spring-effects-default` |
+| New item outline | opacity 1 → 0 | `spring-effects-fast` |
+| Labels | colour swap (`on-accent-container` ↔ `text-secondary`) | `spring-effects-default` |
+| First selection (nothing selected before) | indicator opacity 0 → 1 at the item, no slide, no scale | `spring-effects-default` |
+| Selected item's label changes width (Other date → `Tue 24 Nov`) | item width (layout transition) and indicator width, same spring | `spring-spatial-fast` |
+| Items wrapped onto two rows (large font) | indicator does not slide diagonally: fades out at the old item (`spring-effects-fast`) and in at the new one (`spring-effects-default`) | |
+
+Reduced motion: indicator jumps, colours swap instantly, no press scale or morph.
+
+Accessibility: `radiogroup` with a label (page specs give it); each item a `radio` with checked state; touch target 48 tall, ≥ 48 wide.
+
+### 5.19 Odometer number (new, Phase 1)
+
+Displays a value that can change in place with a digit roll. Used for today's weight (`display`), the lead stat (`headline`) and the other stats (`stat`). Rules in §4.6.
+
+Anatomy:
+- The value string is a row of character cells in the value's type token with tabular figures, so every digit cell has the same width and nothing shifts when digits change.
+- Each cell is clipped to the token's line box (`display` 48, `headline` 36, `stat` 28 at 1.0 font scale; the clip grows with the capped font scale). A rolling glyph travels exactly one line box, so it leaves and enters fully hidden.
+- Cells: digits, the decimal separator, the grouping separator, the sign (`−` U+2212, `+`). A sign that changes is a changed cell and rolls like a digit.
+- The unit (` kg`, ` kg/wk`) is static text beside the odometer, never part of it.
+
+Change behaviour:
+- Same string length: compare cell by cell; changed cells roll (old glyph out, new glyph in) in the direction of the numeric change (§4.6), translateY `spring-spatial-default`, old opacity → 0 `spring-effects-fast`, new opacity 0 → 1 `spring-effects-default`. Unchanged cells do not move.
+- Different length, or a non-numeric value on either side (`—`, `Reached`): whole-value crossfade (out `spring-effects-fast`, in `spring-effects-default`). Layout width snaps to the new value at the start of the crossfade (no width animation).
+- A new value while a roll is running: the running roll jumps to its end state, then the new roll starts from there.
+- Colour change of the value (`text` ↔ `positive`): `spring-effects-default`, simultaneous.
+- Reduced motion: instant swap.
+
+Accessibility: the odometer is one text element whose accessible label is the full current value with its unit spelled out ("82.4 kilograms"); cells are hidden from TalkBack. The odometer itself is not a live region; page specs announce results.
 
 ---
 
@@ -353,7 +623,7 @@ One Skia chart component, two modes (line, bars). All charts share this grammar.
 ### 6.4 Interaction
 
 - Scrub: horizontal pan (activates after 8 dp horizontal, fails after 8 dp vertical so page scrolling wins) or a tap places the marker on the nearest day with data. Release: marker and readout return to resting after 1.5 s, fading over `dur-quick`.
-- Range change: the x and y domains animate from old to new (`dur-range`, `ease-standard`); marks are recomputed per frame from the animated scales, so the chart zooms rather than morphs. Gridline labels crossfade (`dur-quick`). Reduced motion: `dur-quick` crossfade between the two states.
+- Range change: the x and y domains animate from old to new (`spring-spatial-default`); marks are recomputed per frame from the animated scales, so the chart zooms rather than morphs. Gridline labels crossfade (`dur-quick`). Reduced motion: `dur-quick` crossfade between the two states.
 - Accessibility: the chart is one focusable element, role `adjustable`, label = summary ("Weight, last month. Trend from 83.4 to 82.6 kilograms, down 0.8. Goal 78.0 kilograms."), value = the selected day; swipe up/down (increment/decrement actions) steps one day with data at a time. This is also the non-drag alternative for scrubbing.
 
 ---
@@ -410,7 +680,7 @@ fontSize: {
 },
 spacing: { 0.5: '2px', 1: '4px', 2: '8px', 3: '12px', 4: '16px', 5: '20px',
            6: '24px', 8: '32px', 10: '40px', 12: '48px', 16: '64px' },
-borderRadius: { sm: '12px', card: '20px', sheet: '28px', full: '9999px' },
+borderRadius: { xs: '8px', sm: '12px', card: '20px', sheet: '28px', full: '9999px' },
 borderWidth: { hairline: '1px', DEFAULT: '1px', 2: '2px' },
 ```
 
@@ -445,4 +715,4 @@ CSS variable values (RGB channels), from §1.2:
 | `--inverse-surface` | `242 245 244` | `13 17 19` |
 | `--inverse-text` | `13 17 19` | `242 245 244` |
 
-Strokes, chart sizes, elevation and motion are not Tailwind concerns: export them from `src/theme/tokens.ts` under the same names (`stroke.trend = 3`, `motion.durRange = 240`, `motion.easeStandard = [0.2, 0, 0, 1]`, ...).
+Strokes, chart sizes, elevation and motion are not Tailwind concerns: export them from `src/theme/tokens.ts` under the same names (`stroke.trend = 3`, `motion.springSpatialDefault`, `motion.easeStandard = [0.2, 0, 0, 1]`, ...; full motion list in §4.11).

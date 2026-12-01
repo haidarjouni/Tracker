@@ -16,7 +16,7 @@ Physical scene: one person, at home, early morning beside the scale, often in lo
 | **Two colours at most: letter + dot** | Each screen is neutral (Ink/Paper surfaces) plus one amber point of attention: the primary button, or the now-dot, or the selected tab. Amber means "act here / you are here", never decoration. Mint is reserved for data, green for goal reached. | DESIGN.md §1.4 |
 | **Stem drops, tail climbs** | Weight and waist read toward the goal direction: a drop on a "lose" goal shows in Signal green. Moving away is never red. It is shown calmly in neutral text with the signed number and words. | Dashboard §8, DESIGN.md §1.4 |
 | **Wordmark and symbol read as one system** | The UI face is Manrope: geometric, open, round-shouldered, with tabular figures so numbers do not jitter. The logo is never retyped: the top app bar uses the horizontal lockup and Settings ends on the stacked lockup. | DESIGN.md §2, §3.6 |
-| **Calm, precise, very smooth** | Material 3 standard curves, 120–300 ms, no motion on daily-repeated actions. One authored moment: when an entry is saved, the line extends to the new point and the now-dot lands with a small (≈8%) settle, the logo's dot being placed. | DESIGN.md §4, dashboard §8 |
+| **Calm, precise, very smooth** | Material 3 Expressive motion on its standard (no-bounce) springs, everything at rest within ~300 ms. Controls answer a press by morphing squarer, the way the logo's round stroke meets a corner. One authored moment per save: the sheet sinks away, the log card changes, and only the digits that changed roll to their new value. Later, on the chart, the line extends and the now-dot is placed, with no overshoot. (Revised 2026-12-01 for Phase 1: the earlier ≈8% "landing" settle was dropped by the user.) | DESIGN.md §4, dashboard Phase 1 slice |
 
 ## Steps chart colour (the one open colour role)
 
@@ -31,7 +31,7 @@ Steps bars use **mint at reduced strength** (`data-quiet`) on days below target 
 - Material You dynamic colour. The palette is the brand.
 - A FAB. It would add a second amber primary on the Dashboard next to the log card. Logging lives in the cards and in a `+` app bar action.
 - Red for "moving away from goal". Weight fluctuates daily, and red would turn a calm trend app into a judgement.
-- Chart draw-on animations, count-up numbers and staggered entrances. The app is opened every day to read data. Motion there only slows reading.
+- Chart draw-on animations and count-up numbers. The app is opened every day to read data. Motion there only slows reading. (Phase 1 allows one exception the user chose: a ≤ 300 ms fade-and-rise of the cards on cold start only, which never delays the first readable number.)
 
 ## Direction contract
 

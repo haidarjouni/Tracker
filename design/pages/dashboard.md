@@ -1,5 +1,269 @@
 # Dashboard
 
+> **Two parts.** The **Phase 1 slice** right below is what ships in Phase 1: Log weight (brief: `docs/superpowers/specs/2026-12-01-log-weight-design.md`). Wherever it conflicts with the **full v1 spec** further down, the slice wins for this phase. The full v1 spec stays as the target for later phases; its motion tokens read through DESIGN.md §4.10.
+
+---
+
+## Phase 1 slice: Log weight
+
+### P1. Summary
+
+- **Job:** log today's weight in three taps (Log weight → value → Save) and read the weight stats at a glance.
+- **Audience and scene:** as §1 below: the owner, every morning beside the scale, low light, one hand, 10–30 s visits.
+- **Mode:** Operate.
+- **Primary action:** "Log weight" (amber `filled`, log card state A).
+- **Design source:** `design/DESIGN.md` (§4 motion rewritten for this phase, §5.11 own sheet, §5.18 choice group, §5.19 odometer). Route `src/app/index.tsx`; the log sheet and goal sheet are in-tree overlays on this screen.
+- **In:** top app bar (logo + `+`), log card (states A, B, first run), weight card (header + goal meta + 2 × 2 stats), goal sheet entry, snackbar, motion.
+- **Out (later phases):** navigation bar, waist prompt, steps cards, waist card, chart block, range tabs, readout row, now-dot.
+
+### P2. Layout
+
+Single scrolling column inside safe areas, edge-to-edge behind transparent system bars. Gutter `space-4`, cards stacked with `space-3` gaps, content max width 640 centered. No navigation bar: bottom padding `space-12` + the bottom system inset.
+
+```
+┌ status bar (transparent) ───────────────┐
+│ [t• tracker]                        [+] │  top app bar 64
+│ ┌─────────────────────────────────────┐ │
+│ │ Today's weight                      │ │  log card, state A
+│ │ Last: 82.6 kg, yesterday            │ │
+│ │ [            Log weight           ] │ │  filled (amber), full width
+│ └─────────────────────────────────────┘ │
+│ ┌─────────────────────────────────────┐ │
+│ │ Weight        Goal: lose to 78.0 kg›│ │  header row 48; meta is a text button
+│ │ 7-day average        To target      │ │
+│ │ 82.6 kg              4.6 kg         │ │  headline / stat
+│ │                      to go          │ │
+│ │ vs last week         4-week rate    │ │
+│ │ −0.4 kg              −0.3 kg/wk     │ │
+│ └─────────────────────────────────────┘ │
+└─────────────────────────────────────────┘
+
+Log card, state B (today logged):
+│ ┌─────────────────────────────────────┐ │
+│ │ Today's weight                 [✎]  │ │  title row 48, edit icon button
+│ │ 82.4 kg                             │ │  display + unit
+│ └─────────────────────────────────────┘ │
+
+First run (no weight entries):
+│ [t• tracker]                        [+] │
+│ ┌─────────────────────────────────────┐ │
+│ │ Log your first weight               │ │
+│ │ Weight is in kg.                    │ │
+│ │ [            Log weight           ] │ │
+│ └─────────────────────────────────────┘ │
+│              (nothing else)             │
+```
+
+Vertical rhythm:
+- Log card A: padding `space-5`; title (24) → `space-1` → sub-line (20) → `space-4` → button (48). Height 152.
+- Log card B: padding `space-5`; title row (48, title left, edit icon right; the icon's 48 target overlaps the padding, its visual edge aligns with the content edge) → value (48). Height 136.
+- Weight card: padding `space-5`; header row (48) → `space-2` → stats row 1 → `space-3` → stats row 2. Stats in two equal columns, gap `space-3`. No range tabs or chart this phase, and no placeholder for them.
+
+### P3. Components
+
+| Element | Component (DESIGN.md) | Content / props |
+|---|---|---|
+| Top app bar | Top app bar §5.3 | Leading: horizontal lockup (24 dp tall), not tappable, header "Tracker, dashboard". Trailing: icon button `plus`, label "Log weight", opens the log sheet (new, today). Fill `bg`, becomes `surface` when content scrolls |
+| Log card | Card §5.5 + Button `filled` §5.1 / Icon button §5.2 + Odometer §5.19 | A: title "Today's weight", sub-line, full-width "Log weight" (opens log sheet, new, today). B: title, today's value (odometer, `display`) + unit, trailing `edit-2` "Edit today's weight, 82.4 kilograms" (opens log sheet, edit). First run: A with first-run copy |
+| Weight card | Card §5.5 + Stat §5.6 + Odometer §5.19 | Header: title "Weight" + goal meta (only when a goal is set). 2 × 2 stats: `7-day average` (lead, `headline`), `To target` (`stat`), `vs last week` (`stat`, kg), `4-week rate` (`stat`, kg/wk). All stat values are odometers. Hidden until the first weight entry exists |
+| Goal meta | Text button (no container) | `caption` `text-secondary` "Goal: lose to 78.0 kg" + trailing `chevron-right` `icon-xs` 16 in `text-secondary`, gap `space-1`. 48 dp touch target, ripple bounded to a `radius-full` pill around it. Opens the goal sheet (edit). ASSUMPTION: the chevron is the tappable cue (a bare caption does not read as a control) |
+| "Set a goal" link | Text link in place of the `To target` sub-label | `caption` `text`, underlined, 48 dp touch target. Opens the goal sheet (new) |
+| Goal sheet | `design/pages/goal-sheet.md` | |
+| Log sheet | `design/pages/log-sheet.md` | |
+| Snackbar | Snackbar §5.13 | Only for invisible effects (P8) |
+
+Stats, colouring and sub-labels follow §8 "Goal-direction colouring" below unchanged (lose / gain / maintain rules, "Steady", "away from goal", "to go", "Reached" + `check` 16 in `positive`). With no goal: no stat is coloured, no goal meta, `To target` shows "—" with the "Set a goal" link.
+
+### P4. Typography, spacing, colour
+
+As §5 and §6 below. Additions: goal meta chevron `text-secondary`; "Set a goal" link `caption` `text` underlined. The only amber on screen is the "Log weight" button (state A); in state B the screen has no amber at all, which is correct: there is nothing left to do today. Every text uses `font-sans`.
+
+### P5. States
+
+| State | Log card | Weight card |
+|---|---|---|
+| **First run** (no weight entries) | A, title "Log your first weight", sub-line "Weight is in kg." | Not rendered (no gap left) |
+| **Not logged today** | A, "Last: 82.6 kg, yesterday" (older: "Last: 82.6 kg, Sat 28 Nov") | Shown with current stats |
+| **Logged today** | B: value + edit icon | Shown |
+| **1 entry** | normal | `7-day average` = that value; `vs last week` "—" + "Needs last week's data"; `4-week rate` "—" + "Needs 4 weeks of data"; `To target` per goal |
+| **Fewer than 4 weeks** | normal | `4-week rate` "—" + "Needs 4 weeks of data" |
+| **No goal** | — | No meta; `To target` "—" + "Set a goal" link; nothing coloured |
+| **Goal reached** | — | `To target` "Reached" + `check`, `positive` |
+| **Loading** | The splash stays up until migrations and the first dashboard read finish (decided, P11). If the read takes > 500 ms the splash hides anyway and skeletons show (§5.16): log card skeleton as §9 below; weight card skeleton = title bar + four stat blocks (64 × 28) | |
+| **Database error** | As §9 below (centered block, "Try again"), no navigation bar | |
+| **Midnight / resume** | "Today" is recomputed on return to the foreground; B → A happens **without motion** (resume never animates) | Stats update without motion |
+
+Overflow: as §9 below. Longest Phase 1 strings at 360 dp in a ~150 dp column: "400.0 kg" (`headline`), "−12.4 kg/wk" (`stat`). Never truncate; the unit wraps under the value if needed. Font scale ≥ 1.3: the 2 × 2 grid becomes a vertical list (label left, value right, 48 rows), per DESIGN.md §5.6.
+
+### P6. Interactive elements and press feedback
+
+| Element | Default | Pressed | Focus-visible | Disabled |
+|---|---|---|---|---|
+| `+` | `text` icon | ripple circle + icon `press-scale` | ring | n/a |
+| Log weight | `accent` / `on-accent`, `radius-full` | ripple + morph to `radius-xs` + `press-scale-wide` | ring (follows shape) | n/a |
+| Edit icon (log card B) | `text-secondary` icon | ripple circle + icon `press-scale` | ring | n/a |
+| Goal meta | caption + chevron | ripple (pill), no scale | ring | n/a |
+| "Set a goal" | underlined caption | ripple (pill), no scale | ring | n/a |
+
+Cards themselves are not tappable in Phase 1 (only the controls inside them), so no card press feedback is specified; `press-scale-wide` is ready for when one is. Press springs per DESIGN.md §4.4: scale `spring-spatial-fast`, morph `spring-effects-default`. Reduced motion: ripple only.
+
+### P7. Motion
+
+Gate (find-animation-opportunities): the dashboard is opened daily, so motion exists only where the user decided it (entrance, odometer, sheet, press) and stays inside budget. Everything is on the UI thread; a save's JS work (write, re-read, re-render) happens while the sheet is closing and cannot stall it.
+
+Times below are from the trigger. Tokens in DESIGN.md §4.
+
+#### P7.1 Cold-start entrance (once per process start, after the splash)
+
+| # | Element | Trigger | Property | Token | Delay | Reduced motion |
+|---|---|---|---|---|---|---|
+| E1 | Top app bar | — | none: it is the anchor | — | — | — |
+| E2 | Log card | First frame the splash starts hiding | opacity 0 → 1; translateY `entrance-rise` (8) → 0 | `spring-effects-default`; `spring-spatial-default` | 0 | none: visible at once |
+| E3 | Weight card (if it exists) | same | same | same | `stagger-entrance` (40) | none |
+
+Budget: last element at rest ≈ 40 + 195 = 235 ms. Numbers are readable before that: opacity passes ~90% at ~100 ms (log card) and ~140 ms (weight card), well inside the ~300 ms rule. The entrance starts on the frame the splash is hidden (Android removes the splash without a fade; `setOptions({ fade })` is iOS-only), so the cards arrive as the splash leaves. The splash matches the theme (light variant on Paper, DESIGN.md §3.6), so nothing flashes Ink before the entrance in light mode. Not on resume, sheet close, theme change or re-render.
+
+#### P7.2 Save choreography (log sheet Save)
+
+t = 0 is the moment the write resolves (typically < 50 ms after the tap). Rule: stats start at `delay-follow` + `delay-cascade` (160) when the log card changes, otherwise at `delay-follow` (100).
+
+**a. First save today (log card A → B):**
+
+| # | Element | Property | Token | Delay | Reduced motion |
+|---|---|---|---|---|---|
+| S1 | Sheet + scrim | close (DESIGN.md §5.11) | `spring-spatial-default` | 0 | `dur-quick` fade |
+| S2 | Log card content | sub-line + "Log weight" fade out; value + edit icon fade in in their B positions. The title stays still (same text in A and B); in first run it crossfades "Log your first weight" → "Today's weight" | out `spring-effects-fast`; in `spring-effects-default` | `delay-follow` 100 | instant swap |
+| S3 | Log card height | 152 → 136 (layout transition) | `spring-spatial-default` | 100 | instant |
+| S4 | Weight card | moves up with S3 (same layout transition) | `spring-spatial-default` | 100 | instant |
+| S5 | Weight stats | odometer on changed digits; crossfade where `—` becomes a number or a value becomes "Reached" | §5.19 springs | 160 | instant swap |
+| S6 | Stat colours and sub-labels | `text` ↔ `positive`; sub-label crossfade | `spring-effects-default` | 160 | instant |
+
+Today's value gets **no** odometer here: it appears, there is nothing to roll from. Last element at rest ≈ 160 + 195 = 355 ms. No snackbar. TalkBack: "Weight saved: 82.4 kilograms for today."
+
+**b. First ever save (first run):** S1, then S2–S3 at 100 (title crossfades to "Today's weight"), then the weight card **enters** at 160: opacity 0 → 1 (`spring-effects-default`) + translateY `entrance-rise` → 0 (`spring-spatial-default`), the same entrance as cold start. Its stats appear with it (no odometer). At rest ≈ 355 ms. Reduced motion: card appears instantly. No snackbar. TalkBack as a.
+
+**c. Today's value changed (edit same day, or `+` replacing today's entry), log card stays B:**
+
+| # | Element | Property | Token | Delay | Reduced motion |
+|---|---|---|---|---|---|
+| S1 | Sheet + scrim | close | `spring-spatial-default` | 0 | `dur-quick` fade |
+| S7 | Today's value | odometer: changed digits roll in the direction of the change (lighter → digits move down) | §5.19 | 100 | instant swap |
+| S5/S6 | Stats, colours | as a | as a | 160 | instant |
+
+No snackbar. TalkBack: "Weight updated: 82.4 kilograms for today." Same value saved again: nothing moves.
+
+**d. Backdated save (Yesterday / Other date):** S1; if today is not logged, the log card sub-line crossfades when the "Last:" entry changed (`spring-effects-fast` out, `spring-effects-default` in, at 100); stats S5/S6 at 100 (log card height unchanged); snackbar enters at 200 ("Weight saved: 82.4 kg for yesterday"). Reduced motion: instant, snackbar `dur-quick` fade.
+
+**e. Edit that moves today's entry to another day:** S1; log card B → A at 100 (reverse of S2–S4: value + edit icon fade out `spring-effects-fast`, sub-line + button fade in `spring-effects-default`, height 136 → 152); stats at 160; snackbar at 200 ("Weight updated: 82.4 kg for Mon 30 Nov").
+
+#### P7.3 Delete choreography (log sheet → Delete entry → confirm)
+
+t = 0 is the moment the delete resolves.
+
+| # | Element | Property | Token | Delay | Reduced motion |
+|---|---|---|---|---|---|
+| D1 | Dialog + its scrim | opacity → 0 | `spring-effects-fast` | 0 | `dur-quick` fade |
+| D2 | Sheet + scrim | close | `spring-spatial-default` | 0 | `dur-quick` fade |
+| D3 | Log card | B → A (as P7.2 e) | as e | 100 | instant |
+| D4 | Weight stats | odometer / crossfade, colours | §5.19, `spring-effects-default` | 160 | instant |
+| D5 | Weight card, if no entries remain | opacity → 0, then removed (it is the last card, nothing reflows below it); the log card switches to first-run copy in D3 | `spring-effects-fast` | 100 | instant removal |
+| D6 | Snackbar "Entry deleted" + Undo | enter (§5.13), held `snackbar-hold-action` (10 s) | `spring-effects-default` + `spring-spatial-default` | 200 | `dur-quick` fade |
+
+Focus after delete: the "Log weight" button.
+
+**Undo delete** (tap Undo in the snackbar; t = 0 when the restore write resolves). Undo re-inserts the exact deleted row: weight, same date, same value (one upsert). Because opening any sheet dismisses the snackbar, nothing can have been written to that day in between.
+
+| # | Element | Property | Token | Delay | Reduced motion |
+|---|---|---|---|---|---|
+| U1 | Snackbar | exit on tap (before the write resolves) | `spring-effects-fast` | 0 from the tap | `dur-quick` fade |
+| U2 | Log card | A → B, as P7.2 a S2–S4 (title crossfades too if D3 had switched it to first-run copy) | as S2–S4 | 0 | instant |
+| U3 | Weight card, if D5 removed it | enters: opacity 0 → 1 + rise `entrance-rise` → 0 | `spring-effects-default` + `spring-spatial-default` | `delay-cascade` 60 | instant |
+| U4 | Weight stats (card still present) | odometer back to the pre-delete values; colours | §5.19, `spring-effects-default` | `delay-cascade` 60 | instant swap |
+
+Today's value appears with the B state (crossfade, no odometer: nothing to roll from). No sheet is involved, so there is no `delay-follow`. At rest ≈ 60 + 195 = 255 ms. No new snackbar. TalkBack (polite): "Entry restored." Focus: if it was on the Undo button, it moves to the log card's edit icon. Undo of an entry from another day (a later History case) only moves the stats.
+
+#### P7.4 Goal choreography (goal sheet Save or Clear goal)
+
+t = 0 when the write resolves. Save: no snackbar (the change is visible). Clear goal: snackbar "Goal cleared" + Undo (row G5), the only way back from an instant clear.
+
+| # | Element | Property | Token | Delay | Reduced motion |
+|---|---|---|---|---|---|
+| G1 | Sheet + scrim | close | `spring-spatial-default` | 0 | `dur-quick` fade |
+| G2 | Goal meta | first goal: opacity 0 → 1; changed: text crossfade; cleared: opacity → 0 | in `spring-effects-default`, out `spring-effects-fast` | `delay-follow` 100 | instant |
+| G3 | `To target` | "—" + link ↔ number ↔ "Reached": crossfade; number → number of the same length: odometer | §5.19 | 160 | instant |
+| G4 | Stat colours and sub-labels | `text` ↔ `positive`; sub-label crossfade | `spring-effects-default` | 160 | instant |
+| G5 | Snackbar "Goal cleared" + Undo (Clear goal only) | enter (§5.13), held `snackbar-hold-action` | `spring-effects-default` + `spring-spatial-default` | 200 | `dur-quick` fade |
+
+TalkBack: "Goal saved: lose to 78.0 kilograms." / Clear: the snackbar's live region ("Goal cleared. Undo available.").
+
+**Undo clear goal** (t = 0 when the restore write resolves): restores the previous `goal_direction` and `target_weight_kg` exactly, both in one transaction. Snackbar exits on the tap (`spring-effects-fast`). Then, with no sheet to wait for: G2 at 0 (goal meta fades in, `spring-effects-default`), G3 and G4 at `delay-cascade` 60 (`To target` crossfades from "—" + link back to the previous value; colours return). At rest ≈ 60 + 195 = 255 ms. Reduced motion: instant. TalkBack: "Goal restored."
+
+
+#### P7.5 Other
+
+| # | Element | Trigger | Property | Token | Delay | Reduced motion |
+|---|---|---|---|---|---|---|
+| M1 | Top app bar fill | Content scrolls past 0 / back | colour `bg` ↔ `surface` | `spring-effects-default` | 0 | instant |
+| M2 | Press feedback | Press | per P6 | `spring-spatial-fast` / `spring-effects-default` | 0 | ripple only |
+
+Rejected for this phase (gate): odometer or entrance on resume (daily, delays reading); stagger inside the stats grid (four numbers moving at different times reads as noise; they move together); a "success" pulse on the log card after save (the value appearing is the confirmation); scale on text links (jitter); motion on the midnight rollover (happens on resume, its cause is unseen).
+
+### P8. Snackbar and announcements
+
+| Event | Visible on the dashboard? | Snackbar | TalkBack (polite) |
+|---|---|---|---|
+| Save for today (first or changed) | Yes | none | "Weight saved: 82.4 kilograms for today." / "Weight updated: 82.4 kilograms for today." |
+| Save for yesterday / another day | No | Weight saved: 82.4 kg for yesterday · Weight saved: 82.4 kg for Mon 30 Nov | the snackbar (live region) |
+| Edit moving today's entry to another day | Partly (today empties; the destination is not visible) | Weight updated: 82.4 kg for Mon 30 Nov | the snackbar |
+| Delete | Yes, but destructive | Entry deleted · Undo (10 s) | the snackbar ("Entry deleted. Undo available."); after Undo: "Entry restored." |
+| Goal saved | Yes | none | "Goal saved: lose to 78.0 kilograms." |
+| Goal cleared | Yes, but destructive and instant | Goal cleared · Undo (10 s) | the snackbar; after Undo: "Goal restored." |
+| Undo fails | — | Couldn't undo. The entry is still deleted. · Couldn't undo. Your goal is still cleared. (no action, 4 s) | the snackbar |
+
+Snackbar sits 16 dp above the bottom system inset (no navigation bar this phase).
+
+### P9. Accessibility (slice)
+
+- Focus order: logo header → `+` "Log weight" → log card (title, button or value, edit) → weight card (title, goal meta, `7-day average`, `To target` incl. "Set a goal", `vs last week`, `4-week rate`).
+- Goal meta label: "Goal: lose to 78.0 kilograms. Edit goal." "Set a goal" label: "Set a goal".
+- Odometer values expose the final value only (DESIGN.md §5.19); a roll is never announced digit by digit.
+- Undo button: labels "Undo delete" / "Undo clear goal", 48 dp target, reachable by swipe navigation; with TalkBack on, the snackbar waits until it is acted on, replaced or a sheet opens (DESIGN.md §5.13). Focus is never moved to it automatically.
+- Focus return from sheets: log sheet per log-sheet.md §10; goal sheet to the goal meta (or "Set a goal" after Clear).
+- Everything else as §10 below (contrast, labels, targets, font scale).
+
+### P10. UX copy (slice)
+
+| Where | Copy |
+|---|---|
+| `+` label | Log weight |
+| Log card | Today's weight · Last: 82.6 kg, yesterday · Last: 82.6 kg, Sat 28 Nov · Log weight |
+| Log card first run | Log your first weight · Weight is in kg. |
+| Edit icon | Edit today's weight, 82.4 kilograms |
+| Weight card | Weight · Goal: lose to 78.0 kg · Goal: gain to 85.0 kg · Goal: maintain 80.0 kg |
+| Stats | 7-day average · To target · vs last week · 4-week rate |
+| Sub-labels | to go · Reached · Steady · away from goal · Needs last week's data · Needs 4 weeks of data · Set a goal |
+| Snackbars | Weight saved: 82.4 kg for yesterday · Weight saved: 82.4 kg for Mon 30 Nov · Weight updated: 82.4 kg for Mon 30 Nov · Entry deleted [Undo] · Goal cleared [Undo] · Couldn't undo. The entry is still deleted. · Couldn't undo. Your goal is still cleared. |
+| Announcements | Entry restored. · Goal restored. |
+
+### P11. Assumptions and open decisions (slice)
+
+- Decided (user, 2026-12-01): first-run sub-line "Weight is in kg." (the old line pointed at Settings, which does not exist yet).
+- Decided (user, 2026-12-01): the splash stays up until migrations **and** the first dashboard read finish (local, typically < 50 ms; cap 500 ms), so the entrance plays on real numbers instead of skeletons. Implementer: this changes the root layout's `HideSplash` (today it hides after migrations only).
+- Decided (user, 2026-12-01): Undo on "Entry deleted" and "Goal cleared"; predictive back on sheets; light splash variant; scrim over the system bars. Specs in DESIGN.md §5.13, §5.11, §3.6.
+- Implementer notes, in this order before motion work:
+  1. Verify on the emulator and a real device that Manrope tabular figures render through `fontVariant: ['tabular-nums']` (equal widths for `0123456789` vs `1111111111` at `display`). The odometer depends on equal digit widths. Fallback if not: fixed-width cells sized to the widest digit, glyph centered (DESIGN.md §2).
+  2. `HideSplash` change above; `app.json` splash plugin gets the light base + `dark` object (DESIGN.md §3.6); new asset `assets/images/splash-icon-light.png`. Needs a rebuild.
+  3. `app.json` `android.predictiveBackGestureEnabled: true`, then the feasibility check in DESIGN.md §5.11 (Back still reaches JS with a sheet open; a way to get gesture progress without a new npm dependency). If Back no longer reaches JS, revert to `false` and report.
+  4. Keyboard: try without a new library; `react-native-keyboard-controller` is approved if needed.
+- ASSUMPTION: the goal meta carries a trailing `chevron-right` 16 as its tappable cue.
+- ASSUMPTION: the entrance starts on the frame the splash is hidden.
+- ASSUMPTION: saving the same value as today's existing entry moves nothing; TalkBack still says "Weight updated".
+- Do not decide alone: adding stats, cards or actions; colouring "away from goal"; any confirmation on the daily path.
+
+---
+
+## Full v1 spec (later phases)
+
 ## 1. Summary
 
 - **Job:** answer "which way am I really trending?" in one glance, and log today's numbers in two taps.
@@ -185,6 +449,8 @@ Colour is never alone: every coloured stat also has its sign and a sub-label in 
 ### Motion
 
 Gate results first (find-animation-opportunities): only moments that are occasional, have a named purpose, and stay in budget survive.
+
+> Revised tokens: read the durations, curves and `spring-land` in this table through DESIGN.md §4.10 (no overshoot anywhere, user decision 2026-12-01). The cold-start entrance and the odometer the user approved for Phase 1 (slice P7) override the "staggered card entrance" rejection below; count-up numbers stay rejected.
 
 | # | Element | Trigger | Property | Duration | Easing | Delay | Reduced motion |
 |---|---|---|---|---|---|---|---|

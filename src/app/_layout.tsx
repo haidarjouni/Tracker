@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { vars } from 'nativewind';
 import { useEffect } from 'react';
 import { View, useColorScheme } from 'react-native';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/db/migrations';
 import { colors, themeVars } from '@/theme/tokens';
@@ -35,9 +36,11 @@ export default function RootLayout() {
     <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
       <HideSplash />
       <View className="flex-1 bg-bg" style={vars(themeVars(scheme))}>
-        <ThemeProvider value={navTheme}>
-          <Stack screenOptions={{ headerShown: false }} />
-        </ThemeProvider>
+        <KeyboardProvider>
+          <ThemeProvider value={navTheme}>
+            <Stack screenOptions={{ headerShown: false }} />
+          </ThemeProvider>
+        </KeyboardProvider>
         <StatusBar style="auto" />
       </View>
     </SQLiteProvider>

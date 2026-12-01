@@ -4,37 +4,62 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 @AGENTS.md
 
+## Keep this file current
+
+Any change that alters what this file says (commands, stack, architecture, build setup, project state) must update this file in the same change. Re-run `/init` after larger changes and merge its suggestions here.
+
 ## What this is
 
-Tracker: a local-only Android app (Expo, React Native) that logs body weight daily and waist weekly, and shows trend graphs and weekly averages. No backend, no accounts. A Hevy-style lifting tracker is planned later in the same app and SQLite database.
+Tracker: a local-only Android app (Expo, React Native) that logs body weight daily, waist weekly and steps daily, and shows trend graphs and weekly averages. No backend, no accounts. A Hevy-style lifting tracker is planned later in the same app and SQLite database.
 
-**Current state: scaffold only.** `src/` is the unmodified `create-expo-app` default template (SDK 58). No feature code, tests, NativeWind, SQLite or chart code exists yet.
+**Current state: foundations done.** Development build with the Tracker logo (icon, adaptive icon, splash), one "Welcome" screen styled from design tokens, SQLite opened and migrated at launch, database layer with Jest tests. No feature screens, tabs or charts yet.
 
-The approved design and build order is `docs/superpowers/specs/2026-11-30-tracker-v1-design.md`. Read it before any feature work; it holds the product decisions, data model, trend math and the planned code layout. UI code waits for the design phase (design tokens and per-screen specs) described there.
+Docs to read before feature work:
+- `docs/superpowers/specs/2026-11-30-tracker-v1-design.md`: product decisions, data model, trend math, planned code layout, order of work.
+- `design/DESIGN.md`: design tokens, components, chart grammar, motion. `design/pages/*.md`: per-screen specs.
+- `docs/superpowers/plans/`: implementation plans already executed (foundations).
 
 ## Commands
 
 ```bash
-npx expo start            # dev server
-npx expo run:android      # local Android development build (needs Android Studio + JDK 17)
-npx expo lint             # lint (first run sets up ESLint)
+npx expo run:android      # build + install the dev build, start Metro (see Windows build setup)
+npx expo start            # Metro only, once the dev build is installed
+npm test                  # all Jest tests
+npx jest src/db/__tests__/measurements.test.ts   # one file
+npx jest -t "upsert same day replaces"           # one test by name
 npx tsc --noEmit          # typecheck
+npx expo lint             # lint (eslint-config-expo, flat config)
 npx expo install <pkg>    # add dependencies; never npm install <pkg>
 ```
 
-No test runner is installed yet. The design plans `jest-expo` + `@testing-library/react-native`; once added, a single test runs with `npx jest path/to/file.test.ts`.
+On Windows PowerShell, dev-only installs need `npx expo install <pkg> "--" --dev`; otherwise they land in `dependencies`.
 
-## Architecture notes
+Run tests, typecheck and lint before calling a task done.
+
+## Architecture
 
 - Expo SDK 58, React Native 0.88, React 19, New Architecture (mandatory). `app.json` enables `typedRoutes` and the React Compiler, so do not add manual `useMemo`/`useCallback` for render performance.
-- Routes live in `src/app/` (expo-router). Import alias `@/*` maps to `src/*`, `@/assets/*` to `assets/*`.
-- Target is Android only. Code stays cross-platform, but iOS and web are not verified; template `.web.tsx` files and `web` config are leftovers.
-- The app needs a development build, not Expo Go, once Skia and SQLite are added.
-- Planned stack, not yet installed: NativeWind v4 + Tailwind 3, plain `expo-sqlite` with `PRAGMA user_version` migrations (no ORM), a hand-rolled chart on `@shopify/react-native-skia` + `d3-scale`/`d3-shape` + Reanimated, `expo-file-system` + `expo-sharing` + `expo-document-picker` for JSON backup. NativeWind v4 on SDK 58 is unverified; confirm before building on it.
-- Measurements are stored in metric (kg, cm) and converted only for display.
+- Routes live in `src/app/` (expo-router). Import alias `@/*` maps to `src/*`.
+- Target is Android only. Development build, not Expo Go. `android/` is generated (CNG, git-ignored); configure native behaviour in `app.json` / config plugins.
+- **Root layout** (`src/app/_layout.tsx`): `SQLiteProvider` runs `migrateDbIfNeeded` on open; a `HideSplash` child hides the splash only after migrations finish. A root `View` applies the light/dark colour variables with NativeWind `vars(themeVars(scheme))`, and a react-navigation `ThemeProvider` built from token colours stops the navigator painting its own default background over them.
+- **Design tokens**: `src/theme/tokens.ts` is the only place raw hex lives. `tailwind.config.js` requires it for font sizes, spacing and radii; colours are `rgb(var(--token) / <alpha-value>)` filled by `themeVars()`. Skia chart code (later) reads `tokens.ts` directly. Tailwind units are px, so 1 unit = 1 dp.
+- **NativeWind 4.2.7 + Tailwind 3.4** (verified working on SDK 58). Setup files: `babel.config.js`, `metro.config.js`, root `global.css`, `nativewind-env.d.ts`. React Native `Text` does not inherit font family: every text needs `font-sans` (Manrope) explicitly.
+- **Font**: Manrope 400/500/600 embedded at build time by the `expo-font` plugin in `app.json` as one family `Manrope`; weights select faces (`font-normal`/`font-medium`/`font-semibold`).
+- **Database** (`src/db/`): plain `expo-sqlite`, no ORM. Every function takes the `SQLiteDatabase` as its first argument (`useSQLiteContext()` in components). Migrations use `PRAGMA user_version` inside one transaction; add migration N as a new `if (current < N)` step and bump `DATABASE_VERSION`. Writes validate before SQL and throw `RangeError` (weight 20-400 kg, waist 30-250 cm, steps whole 0-100,000; dates `YYYY-MM-DD`). One row per `(type, date)` via `ON CONFLICT ... DO UPDATE`. Stored metric; convert only for display.
+- **DB tests** run without the native module: `src/db/test-db.ts` wraps Node's built-in `node:sqlite` in the slice of the expo-sqlite async API the code uses. It prints an `ExperimentalWarning`; that is expected. Import `SQLiteDatabase` with `import type` so tests never load `expo-sqlite`. TypeScript 6 does not auto-include `@types`, so test files import `describe`/`test`/`expect` from `@jest/globals`.
+
+## Windows build setup (this machine)
+
+The Windows user folder has a space (`C:\Users\Haidar Jouni`), which breaks native Android builds in three ways. Machine-local fixes, nothing committed:
+
+1. Java's internal pipe fails (`Unable to establish loopback connection`) with the 8.3 short temp path. Fix: user env var `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\_work\.jdk-tmp`.
+2. CMake calls clang by its short name `CLANG_~1.EXE`, which runs as a C compiler, so C++ links fail (`undefined symbol: std::__ndk1::...`). Fix: SDK reached through the junction `C:\_work\android-sdk` (points to `%LOCALAPPDATA%\Android\Sdk`), user env var `ANDROID_HOME=C:\_work\android-sdk`.
+3. The ninja bundled with CMake 3.22.1 (1.10.2) fails on paths over 260 characters. Fix: `android/local.properties` with `sdk.dir=C:/_work/android-sdk` and `cmake.dir=C:/_work/android-sdk/cmake/4.0.3` (ninja 1.12.1). Windows `LongPathsEnabled` is already on. `npx expo prebuild --clean` deletes `android/`, so recreate this file after it.
+
+Use the SDK's `adb` (`platform-tools`), not the older Chocolatey `adb` on PATH; mixing the two leaves the emulator `offline`. Emulator: `Medium_Phone_API_35` (cold boot with `-no-snapshot` if it hangs on snapshot load).
 
 ## Project skills
 
 `.claude/skills/` holds official Expo skills (`expo-overview`, `expo-router`, `expo-animation`, `expo-design-system`, `expo-native-ui`, `expo-ui`, `expo-dev-client`, `expo-project-structure`, `expo-upgrade`) and Callstack's `react-native-best-practices`. Load `expo-overview` first for Expo work. Versions are pinned in `skills-lock.json`; update with `npx skills update`.
 
-`design/logo/` holds logo concept work; it is not part of the app build.
+`design/logo/` holds logo concept work and the final brand kit (`design/logo/final/`); it is not part of the app build.

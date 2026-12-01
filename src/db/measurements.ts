@@ -45,6 +45,20 @@ export async function upsertMeasurement(
   );
 }
 
+// The delete and the upsert share one transaction, so an invalid toDate or value rolls the delete back.
+export async function moveMeasurement(
+  db: SQLiteDatabase,
+  type: MetricType,
+  fromDate: string,
+  toDate: string,
+  value: number
+): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM measurements WHERE type = ? AND date = ?', [type, fromDate]);
+    await upsertMeasurement(db, type, toDate, value);
+  });
+}
+
 export function listMeasurements(db: SQLiteDatabase, type: MetricType): Promise<Measurement[]> {
   return db.getAllAsync<Measurement>(
     'SELECT id, type, date, value, created_at FROM measurements WHERE type = ? ORDER BY date ASC',

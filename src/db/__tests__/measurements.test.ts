@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { migrateDbIfNeeded } from '../migrations';
-import { upsertMeasurement, listMeasurements, deleteMeasurement } from '../measurements';
+import { upsertMeasurement, listMeasurements, deleteMeasurement, moveMeasurement } from '../measurements';
 import { createTestDb } from '../test-db';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
@@ -62,6 +62,35 @@ describe('measurements', () => {
     const [row] = await listMeasurements(db, 'weight');
     await deleteMeasurement(db, row.id);
     expect(await listMeasurements(db, 'weight')).toEqual([]);
+  });
+
+  test('move to another day', async () => {
+    await upsertMeasurement(db, 'weight', '2026-12-01', 82.4);
+    await moveMeasurement(db, 'weight', '2026-12-01', '2026-11-30', 82.4);
+    const rows = await listMeasurements(db, 'weight');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].date).toBe('2026-11-30');
+  });
+
+  test('move onto an existing day replaces it', async () => {
+    await upsertMeasurement(db, 'weight', '2026-12-01', 82.4);
+    await upsertMeasurement(db, 'weight', '2026-11-30', 80);
+    await moveMeasurement(db, 'weight', '2026-12-01', '2026-11-30', 82.4);
+    const rows = await listMeasurements(db, 'weight');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].date).toBe('2026-11-30');
+    expect(rows[0].value).toBe(82.4);
+  });
+
+  test('move with an invalid value keeps the original', async () => {
+    await upsertMeasurement(db, 'weight', '2026-12-01', 82.4);
+    await expect(moveMeasurement(db, 'weight', '2026-12-01', '2026-11-30', 500)).rejects.toThrow(
+      RangeError
+    );
+    const rows = await listMeasurements(db, 'weight');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].date).toBe('2026-12-01');
+    expect(rows[0].value).toBe(82.4);
   });
 
   test.each([

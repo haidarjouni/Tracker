@@ -8,7 +8,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { spring } from '@/motion/springs';
-import { usePress } from '@/motion/usePress';
+import { buttonHeight, usePress } from '@/motion/usePress';
 import { colors, radiusDp } from '@/theme/tokens';
 
 type Props = {
@@ -79,7 +79,7 @@ export function Button({
   return (
     <Animated.View
       className={wide ? 'self-stretch' : 'self-start'}
-      style={[{ height: 48, overflow: 'hidden' }, radiusStyle, containerStyle, animatedStyle]}
+      style={[{ height: buttonHeight, overflow: 'hidden' }, radiusStyle, containerStyle, animatedStyle]}
     >
       <Pressable
         ref={ref}

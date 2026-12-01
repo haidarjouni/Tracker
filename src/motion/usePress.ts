@@ -7,15 +7,18 @@ import {
 import { motion, radiusDp } from '@/theme/tokens';
 import { spring } from './springs';
 
+export const buttonHeight = 48;
+// Half the height, not radiusDp.full (9999), so the morph interpolates from a radius that is actually drawn.
+export const pillRadius = buttonHeight / 2;
+
 type Options = {
   scale: 'compact' | 'wide' | 'none';
   morph: boolean;
   disabled?: boolean;
-  // Resting corner radius. Half the height (24 for 48 dp), not 9999, so the morph interpolates smoothly.
   restRadius?: number;
 };
 
-export function usePress({ scale, morph, disabled, restRadius = radiusDp.full / 2 }: Options) {
+export function usePress({ scale, morph, disabled, restRadius = pillRadius }: Options) {
   const reduced = useReducedMotion();
   const still = reduced || disabled;
   const pressed = scale === 'compact' ? motion.pressScale : motion.pressScaleWide;
@@ -23,7 +26,7 @@ export function usePress({ scale, morph, disabled, restRadius = radiusDp.full / 
   const r = useSharedValue(restRadius);
 
   const go = (down: boolean) => {
-    if (still) return;
+    if (down && still) return; // release always springs back, even if disabled flipped mid-press
     if (scale !== 'none') s.value = withSpring(down ? pressed : 1, spring('spatialFast'));
     if (morph) r.value = withSpring(down ? radiusDp.xs : restRadius, spring('effectsDefault'));
   };

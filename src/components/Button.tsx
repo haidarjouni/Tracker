@@ -12,7 +12,7 @@ import { buttonHeight, usePress } from '@/motion/usePress';
 import { colors, radiusDp } from '@/theme/tokens';
 
 type Props = {
-  variant: 'filled' | 'text' | 'text-danger' | 'filled-danger';
+  variant: 'filled' | 'tonal' | 'text' | 'text-danger' | 'filled-danger';
   label: string;
   onPress: () => void;
   disabled?: boolean;
@@ -35,7 +35,7 @@ export function Button({
   ref,
 }: Props) {
   const c = colors[useColorScheme() ?? 'dark'];
-  const filled = variant === 'filled' || variant === 'filled-danger';
+  const filled = variant === 'filled' || variant === 'filled-danger' || variant === 'tonal';
   const idle = !disabled && !busy;
   const { onPressIn, onPressOut, animatedStyle } = usePress({
     scale: filled ? (wide ? 'wide' : 'compact') : 'none',
@@ -48,6 +48,8 @@ export function Button({
       ? [c.accent, c['on-accent']]
       : variant === 'filled-danger'
         ? [c.danger, c['on-danger']]
+        : variant === 'tonal'
+          ? [c['surface-sunken'], c.text]
         : ['transparent', variant === 'text' ? c.text : c.danger];
   const offFill = filled ? c['surface-sunken'] : 'transparent';
 

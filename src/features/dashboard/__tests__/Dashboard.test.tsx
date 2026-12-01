@@ -1,0 +1,123 @@
+import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Dashboard from '@/app/index';
+import { upsertMeasurement } from '@/db/measurements';
+import { migrateDbIfNeeded } from '@/db/migrations';
+import { saveGoal } from '@/db/settings';
+import { createTestDb } from '@/db/test-db';
+
+let mockDb: SQLiteDatabase;
+jest.mock('expo-sqlite', () => ({
+  useSQLiteContext: () => mockDb,
+  SQLiteProvider: ({ children }: { children: unknown }) => children,
+}));
+
+// Records the motion each odometer gets: testID "odo:<animate>:<delay>".
+jest.mock('@/components/Odometer', () => {
+  const { Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    Odometer: (p: { text: string; animate: boolean; delay: number; accessibilityLabel: string }) => (
+      <View accessible accessibilityLabel={p.accessibilityLabel} testID={`odo:${p.animate}:${p.delay}`}>
+        <Text>{p.text}</Text>
+      </View>
+    ),
+  };
+});
+
+const avgMotion = () => screen.getByLabelText(/^7-day average/).props.testID;
+
+beforeEach(async () => {
+  jest.useFakeTimers({ now: new Date(2026, 11, 1, 10, 0), doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask', 'nextTick', 'clearTimeout', 'clearInterval', 'clearImmediate'] });
+  mockDb = createTestDb();
+  await migrateDbIfNeeded(mockDb);
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+describe('Dashboard', () => {
+  test('first run', async () => {
+    await render(<GestureHandlerRootView><Dashboard /></GestureHandlerRootView>);
+    expect(await screen.findByText('Log your first weight')).toBeTruthy();
+    expect(screen.getByText('Weight is in kg.')).toBeTruthy();
+    expect(screen.queryByText('Weight')).toBeNull();
+  });
+
+  test('not logged today', async () => {
+    await upsertMeasurement(mockDb, 'weight', '2026-11-30', 82.6);
+    await render(<GestureHandlerRootView><Dashboard /></GestureHandlerRootView>);
+    expect(await screen.findByText('Last: 82.6 kg, yesterday')).toBeTruthy();
+    expect(screen.getByRole('button', { name: "Log today's weight" })).toBeTruthy();
+    expect(screen.getByText('Weight')).toBeTruthy();
+  });
+
+  test('logged today', async () => {
+    await upsertMeasurement(mockDb, 'weight', '2026-12-01', 82.4);
+    await render(<GestureHandlerRootView><Dashboard /></GestureHandlerRootView>);
+    expect(await screen.findByLabelText("Edit today's weight, 82.4 kilograms")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: "Log today's weight" })).toBeNull();
+  });
+
+  test('no goal', async () => {
+    await upsertMeasurement(mockDb, 'weight', '2026-12-01', 82.4);
+    await render(<GestureHandlerRootView><Dashboard /></GestureHandlerRootView>);
+    expect(await screen.findByText('Set a goal')).toBeTruthy();
+    expect(screen.queryByText(/^Goal:/)).toBeNull();
+  });
+
+  test('goal reached', async () => {
+    await upsertMeasurement(mockDb, 'weight', '2026-12-01', 82.4);
+    await saveGoal(mockDb, { direction: 'lose', targetKg: 90 });
+    await render(<GestureHandlerRootView><Dashboard /></GestureHandlerRootView>);
+    expect(await screen.findByLabelText('To target, reached.')).toBeTruthy();
+    expect(screen.getByText('Goal: lose to 90.0 kg')).toBeTruthy();
+  });
+
+  test('database error', async () => {
+    mockDb = { getAllAsync: () => Promise.reject(new Error('boom')), getFirstAsync: () => Promise.reject(new Error('boom')) } as unknown as SQLiteDatabase;
+    await render(<GestureHandlerRootView><Dashboard /></GestureHandlerRootView>);
+    expect(await screen.findByText("Couldn't open your data")).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  test('no motion on first load', async () => {
+    await upsertMeasurement(mockDb, 'weight', '2026-11-30', 82.6);
+    await render(<GestureHandlerRootView><Dashboard /></GestureHandlerRootView>);
+    await screen.findByText('Weight');
+    expect(avgMotion()).toBe('odo:false:0');
+  });
+
+  test('save sets sheet motion', async () => {
+    await upsertMeasurement(mockDb, 'weight', '2026-11-30', 82.6);
+    await render(<GestureHandlerRootView><Dashboard /></GestureHandlerRootView>);
+    await fireEvent.press(await screen.findByRole('button', { name: "Log today's weight" }));
+    await fireEvent.changeText(screen.getByLabelText('Weight in kilograms'), '82.4');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(avgMotion()).toBe('odo:true:160'));
+  });
+
+  test('backdated save sets follow delay', async () => {
+    await upsertMeasurement(mockDb, 'weight', '2026-11-29', 82.6);
+    await render(<GestureHandlerRootView><Dashboard /></GestureHandlerRootView>);
+    await fireEvent.press(await screen.findByRole('button', { name: "Log today's weight" }));
+    await fireEvent.changeText(screen.getByLabelText('Weight in kilograms'), '82.4');
+    await fireEvent.press(screen.getByText('Yesterday'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Weight saved: 82.4 kg for yesterday')).toBeTruthy();
+    expect(avgMotion()).toBe('odo:true:100');
+  });
+
+  test('undo motion', async () => {
+    await upsertMeasurement(mockDb, 'weight', '2026-11-30', 82.6);
+    await upsertMeasurement(mockDb, 'weight', '2026-12-01', 82.4);
+    await render(<GestureHandlerRootView><Dashboard /></GestureHandlerRootView>);
+    await fireEvent.press(await screen.findByLabelText("Edit today's weight, 82.4 kilograms"));
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete this weight entry' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Undo delete' }));
+    expect(await screen.findByLabelText("Edit today's weight, 82.4 kilograms")).toBeTruthy();
+    expect(avgMotion()).toBe('odo:true:60');
+  });
+});

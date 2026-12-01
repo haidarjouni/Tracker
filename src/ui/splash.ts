@@ -9,7 +9,14 @@ export function hideSplashOnce() {
   hidden = true;
   clearTimeout(capTimer);
   SplashScreen.hide();
-  listeners.forEach((cb) => cb());
+  // One failing listener must not stop the others (or the entrance) from running.
+  listeners.forEach((cb) => {
+    try {
+      cb();
+    } catch (e) {
+      console.error(e);
+    }
+  });
   listeners.clear();
 }
 

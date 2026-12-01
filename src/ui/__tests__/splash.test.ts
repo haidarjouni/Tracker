@@ -53,4 +53,17 @@ describe('splash', () => {
     splash.hideSplashOnce();
     expect(cb).not.toHaveBeenCalled();
   });
+
+  test('a throwing listener does not stop the others', () => {
+    const { splash } = load();
+    const err = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const after = jest.fn();
+    splash.onSplashHidden(() => {
+      throw new Error('boom');
+    });
+    splash.onSplashHidden(after);
+    splash.hideSplashOnce();
+    expect(after).toHaveBeenCalledTimes(1);
+    err.mockRestore();
+  });
 });

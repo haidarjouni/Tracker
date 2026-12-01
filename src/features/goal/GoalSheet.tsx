@@ -16,13 +16,14 @@ export function GoalSheet({ open, onDismiss, onClosed, goal: goalProp, ...form }
     <GoalForm
       {...form}
       goal={goal}
-      frame={(body, footer) => (
+      frame={(body, footer, writing) => (
         <Sheet
           open={open}
           onDismiss={onDismiss}
           onClosed={onClosed}
           title={goal ? 'Edit goal' : 'Set a goal'}
           footer={footer}
+          locked={writing}
         >
           {body}
         </Sheet>

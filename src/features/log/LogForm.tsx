@@ -29,7 +29,7 @@ export type LogFormProps = {
   onSaved: (outcome: SaveOutcome, kg: number, date: string) => void;
   onDeleted: (row: Measurement) => void;
   // LogSheet places the body in the sheet's scroll area and the footer in its pinned slot.
-  frame?: (body: ReactNode, footer: ReactNode) => ReactNode;
+  frame?: (body: ReactNode, footer: ReactNode, writing: boolean) => ReactNode;
 };
 
 const ERRORS = {
@@ -212,7 +212,7 @@ export function LogForm({ mode, today: todayProp, entries: entriesProp, db, onSa
 
   return (
     <>
-      {frame(body, footer)}
+      {frame(body, footer, writing)}
       {editing && (
         <Dialog
           open={confirming}

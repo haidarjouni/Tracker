@@ -1,6 +1,6 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { act, render } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { Keyboard, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Dialog } from '../Dialog';
 import { Sheet } from '../Sheet';
@@ -46,5 +46,25 @@ describe('Sheet predictive back', () => {
     await act(async () => fire('onBackCommitted'));
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  test('with the keyboard up, commit hides the keyboard and keeps the sheet', async () => {
+    const onDismiss = jest.fn();
+    await render(ui(false, onDismiss, () => {}));
+    const visible = jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+    const dismissKb = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
+    await act(async () => fire('onBackCommitted'));
+    expect(dismissKb).toHaveBeenCalledTimes(1);
+    expect(onDismiss).not.toHaveBeenCalled();
+    visible.mockRestore();
+    dismissKb.mockRestore();
+  });
+
+  test('no hold while the keyboard is up', async () => {
+    const visible = jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+    const before = mockHolds.count;
+    await render(ui(false, () => {}, () => {}));
+    expect(mockHolds.count).toBe(before);
+    visible.mockRestore();
   });
 });

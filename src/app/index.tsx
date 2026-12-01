@@ -153,60 +153,65 @@ export default function Dashboard() {
 
   return (
     <View className="flex-1 bg-bg">
-      <TopAppBar onAdd={() => openLog('new', 'add')} scrolled={scrolled} addRef={addRef} />
-      {status === 'error' ? (
-        <View className="flex-1 items-center justify-center gap-y-3 px-8" style={{ paddingBottom: insets.bottom }}>
-          <Feather name="alert-circle" size={24} color={c.danger} />
-          <Text role="heading" className="text-center font-sans text-title font-semibold text-text">
-            Couldn&apos;t open your data
-          </Text>
-          <Text className="text-center font-sans text-body-sm font-normal text-text-secondary">
-            Tracker couldn&apos;t read its database on this device. Try again, or close and reopen the app.
-          </Text>
-          <Button variant="tonal" label="Try again" onPress={reload} />
-        </View>
-      ) : (
-        <Animated.ScrollView
-          onScroll={onScroll}
-          contentContainerStyle={{ paddingBottom: 48 + insets.bottom }}
-          contentContainerClassName="w-full max-w-[640px] self-center gap-y-3 px-4"
-        >
-          {status === 'loading' ? (
-            <Skeleton />
-          ) : (
-            <>
-              <Rise play={cold} delay={0} exitDelay={null}>
-                <LogCard
-                  today={today}
-                  entries={entries}
-                  onLog={() => openLog('new', 'log')}
-                  onEdit={() => openLog('edit', 'edit')}
-                  logButtonRef={logRef}
-                  editButtonRef={editRef}
-                  animate={d !== null}
-                  delay={d?.card ?? 0}
-                />
-              </Rise>
-              {entries.length > 0 && (
-                // Enters on cold start (after the log card) or when it first appears after a save or undo.
-                <Rise play={cold || d !== null} delay={d ? d.stats : tokens.staggerEntrance} exitDelay={d?.card ?? null}>
-                  <WeightCard
-                    stats={stats}
-                    goal={goal}
-                    onEditGoal={() => openGoal('goalMeta')}
-                    onSetGoal={() => openGoal('setGoal')}
-                    goalMetaRef={goalMetaRef}
-                    setGoalRef={setGoalRef}
+      <View
+        className="flex-1"
+        importantForAccessibility={log.open || goalSheet.open ? 'no-hide-descendants' : 'auto'}
+      >
+        <TopAppBar onAdd={() => openLog('new', 'add')} scrolled={scrolled} addRef={addRef} />
+        {status === 'error' ? (
+          <View className="flex-1 items-center justify-center gap-y-3 px-8" style={{ paddingBottom: insets.bottom }}>
+            <Feather name="alert-circle" size={24} color={c.danger} />
+            <Text role="heading" className="text-center font-sans text-title font-semibold text-text">
+              Couldn&apos;t open your data
+            </Text>
+            <Text className="text-center font-sans text-body-sm font-normal text-text-secondary">
+              Tracker couldn&apos;t read its database on this device. Try again, or close and reopen the app.
+            </Text>
+            <Button variant="tonal" label="Try again" onPress={reload} />
+          </View>
+        ) : (
+          <Animated.ScrollView
+            onScroll={onScroll}
+            contentContainerStyle={{ paddingBottom: 48 + insets.bottom }}
+            contentContainerClassName="w-full max-w-[640px] self-center gap-y-3 px-4"
+          >
+            {status === 'loading' ? (
+              <Skeleton />
+            ) : (
+              <>
+                <Rise play={cold} delay={0} exitDelay={null}>
+                  <LogCard
+                    today={today}
+                    entries={entries}
+                    onLog={() => openLog('new', 'log')}
+                    onEdit={() => openLog('edit', 'edit')}
+                    logButtonRef={logRef}
+                    editButtonRef={editRef}
                     animate={d !== null}
-                    delay={d?.stats ?? 0}
-                    metaDelay={d?.card ?? 0}
+                    delay={d?.card ?? 0}
                   />
                 </Rise>
-              )}
-            </>
-          )}
-        </Animated.ScrollView>
-      )}
+                {entries.length > 0 && (
+                  // Enters on cold start (after the log card) or when it first appears after a save or undo.
+                  <Rise play={cold || d !== null} delay={d ? d.stats : tokens.staggerEntrance} exitDelay={d?.card ?? null}>
+                    <WeightCard
+                      stats={stats}
+                      goal={goal}
+                      onEditGoal={() => openGoal('goalMeta')}
+                      onSetGoal={() => openGoal('setGoal')}
+                      goalMetaRef={goalMetaRef}
+                      setGoalRef={setGoalRef}
+                      animate={d !== null}
+                      delay={d?.stats ?? 0}
+                      metaDelay={d?.card ?? 0}
+                    />
+                  </Rise>
+                )}
+              </>
+            )}
+          </Animated.ScrollView>
+        )}
+      </View>
       <Snackbar message={snack} onHidden={(id) => setSnack((s) => (s?.id === id ? null : s))} delay={d?.snackbar ?? 0} />
       <LogSheet
         key={log.n}

@@ -40,6 +40,8 @@ type Props = {
   footer: ReactNode;
   children: ReactNode;
   titleRef?: RefObject<HostInstance | null>;
+  // A write is in flight: scrim, Close, Back and drag all do nothing until it ends.
+  locked?: boolean;
 };
 
 const { stiffness, damping, mass } = motion.springSpatialDefault;
@@ -48,7 +50,7 @@ const { stiffness, damping, mass } = motion.springSpatialDefault;
 const backEase = Easing.bezierFn(0.1, 0.1, 0, 1);
 const heightChange = LinearTransition.springify().mass(mass).stiffness(stiffness).damping(damping);
 
-export function Sheet({ open, onDismiss, onClosed, title, footer, children, titleRef }: Props) {
+export function Sheet({ open, onDismiss, onClosed, title, footer, children, titleRef, locked }: Props) {
   const scheme = useColorScheme() ?? 'dark';
   const c = colors[scheme];
   const reduced = useReducedMotion();
@@ -71,6 +73,21 @@ export function Sheet({ open, onDismiss, onClosed, title, footer, children, titl
   const width = useSharedValue(windowWidth);
   const back = useSharedValue(0); // eased predictive back progress, 0..1
   const measured = useRef(false);
+
+  const dialogOpen = useDialogOpen();
+  const [kbVisible, setKbVisible] = useState(Keyboard.isVisible());
+  useEffect(() => {
+    const subs = [
+      Keyboard.addListener('keyboardDidShow', () => setKbVisible(true)),
+      Keyboard.addListener('keyboardDidHide', () => setKbVisible(false)),
+    ];
+    return () => subs.forEach((s) => s.remove());
+  }, []);
+
+  // Back during the close animation (open already false) and any dismissal during a write do nothing.
+  const dismiss = () => {
+    if (open && !locked) onDismiss();
+  };
 
   const finish = () => {
     measured.current = false;
@@ -118,38 +135,44 @@ export function Sheet({ open, onDismiss, onClosed, title, footer, children, titl
   }, [open, titleTarget]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!mounted) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       // With predictive back on, Back reaches JS even while the IME is up: hide it first.
       if (Keyboard.isVisible()) Keyboard.dismiss();
-      else onDismiss();
+      else dismiss();
       return true;
     });
     return () => sub.remove();
-  }, [open, onDismiss]);
+    // dismiss is recreated each render and reads the latest open/locked
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted, open, locked, onDismiss]);
 
   // Back on device arrives through the predictive back module (an OnBackPressedCallback); the
   // BackHandler listener above stays as the fallback where the module is missing. The IME takes the
-  // first Back itself while it is up. With a dialog on top, the dialog takes Back and nothing scales.
-  const dialogOpen = useDialogOpen();
+  // first Back itself while it is up (no hold then). With a dialog on top, the dialog takes Back and
+  // nothing scales. The hold lasts through the close animation so Back cannot exit the app.
   useEffect(() => {
-    if (!open || !PredictiveBack.isAvailable) return;
+    if (!mounted || kbVisible || !PredictiveBack.isAvailable) return;
     const release = PredictiveBack.hold();
     const subs = [
       PredictiveBack.addListener('onBackProgress', ({ progress }) => {
-        if (!reduced && !dialogOpen) back.set(backEase(progress));
+        if (!reduced && !dialogOpen && !Keyboard.isVisible()) back.set(backEase(progress));
       }),
       PredictiveBack.addListener('onBackCancelled', () => back.set(withSpring(0, spring('spatialDefault')))),
       // Commit closes as usual, keeping the current scale.
       PredictiveBack.addListener('onBackCommitted', () => {
-        if (!dialogOpen) onDismiss();
+        if (dialogOpen) return;
+        if (Keyboard.isVisible()) Keyboard.dismiss();
+        else dismiss();
       }),
     ];
     return () => {
       subs.forEach((s) => s?.remove());
       release();
     };
-  }, [open, dialogOpen, reduced, onDismiss, back]);
+    // dismiss is recreated each render and reads the latest open/locked
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted, kbVisible, open, locked, dialogOpen, reduced, onDismiss, back]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     height.set(e.nativeEvent.layout.height);
@@ -166,7 +189,7 @@ export function Sheet({ open, onDismiss, onClosed, title, footer, children, titl
     onActivate: () => {
       'worklet';
       // Drags that start inside a body scrolled away from its top belong to the body.
-      dragging.set(scrollY.get() <= 0 && !closing.get());
+      dragging.set(!locked && scrollY.get() <= 0 && !closing.get());
       dragStart.set(y.get());
     },
     onUpdate: (e) => {
@@ -217,7 +240,7 @@ export function Sheet({ open, onDismiss, onClosed, title, footer, children, titl
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }, scrimStyle]}>
         <Pressable
           style={StyleSheet.absoluteFill}
-          onPress={onDismiss}
+          onPress={dismiss}
           accessible={false}
           importantForAccessibility="no"
         />
@@ -233,6 +256,7 @@ export function Sheet({ open, onDismiss, onClosed, title, footer, children, titl
             onLayout={onLayout}
             style={[{ paddingBottom: 24 + insets.bottom, elevation: scheme === 'light' ? 6 : 0 }, surfaceStyle]}
             className="w-full max-w-[640px] rounded-t-sheet bg-surface-raised px-6"
+            importantForAccessibility={dialogOpen ? 'no-hide-descendants' : 'auto'}
           >
             <View className="h-12 items-center" importantForAccessibility="no-hide-descendants">
               <View className="mt-4 h-1 w-8 rounded-full bg-outline" />
@@ -245,7 +269,7 @@ export function Sheet({ open, onDismiss, onClosed, title, footer, children, titl
               >
                 {title}
               </Text>
-              <IconButton icon="x" label="Close" onPress={onDismiss} />
+              <IconButton icon="x" label="Close" onPress={dismiss} />
             </View>
             <ScrollView
               simultaneousWith={pan}

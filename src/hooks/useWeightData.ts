@@ -1,5 +1,5 @@
 import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { listMeasurements, type Measurement } from '@/db/measurements';
 import { getGoal } from '@/db/settings';
 import type { Goal } from '@/lib/goal';
@@ -18,12 +18,16 @@ export function useWeightData(): State & { reload(): Promise<void> } {
   const [state, setState] = useState<State>({ status: 'loading', entries: [], goal: null });
 
   // The splash waits for the first dashboard read (success or error), capped in the root layout.
+  // Only the latest request lands; a failed reload keeps data that is already shown.
+  const latest = useRef(0);
   const load = () => {
-    const t0 = Date.now();
-    console.log('TIMING load start', t0);
-    return read(db).finally(() => console.log('TIMING load end', Date.now() - t0))
-      .then(setState, () => setState((s) => ({ ...s, status: 'error' })))
-      .finally(hideSplashOnce);
+    const id = ++latest.current;
+    return read(db)
+      .then(
+        (next) => id === latest.current && setState(next),
+        () => id === latest.current && setState((s) => (s.status === 'ready' ? s : { ...s, status: 'error' })),
+      )
+      .then(hideSplashOnce);
   };
 
   useEffect(() => {

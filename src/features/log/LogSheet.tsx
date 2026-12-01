@@ -12,13 +12,14 @@ export function LogSheet({ open, onDismiss, onClosed, ...form }: Props) {
   return (
     <LogForm
       {...form}
-      frame={(body, footer) => (
+      frame={(body, footer, writing) => (
         <Sheet
           open={open}
           onDismiss={onDismiss}
           onClosed={onClosed}
           title={form.mode === 'new' ? 'Log weight' : 'Edit weight'}
           footer={footer}
+          locked={writing}
         >
           {body}
         </Sheet>

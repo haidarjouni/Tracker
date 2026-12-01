@@ -4,10 +4,10 @@ import { BackHandler, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Sheet } from '../Sheet';
 
-function renderSheet(open: boolean, onDismiss = () => {}) {
+function renderSheet(open: boolean, onDismiss = () => {}, locked = false) {
   return render(
     <GestureHandlerRootView>
-      <Sheet open={open} onDismiss={onDismiss} title="Log weight" footer={<Text>Footer</Text>}>
+      <Sheet open={open} onDismiss={onDismiss} locked={locked} title="Log weight" footer={<Text>Footer</Text>}>
         <Text>Body</Text>
       </Sheet>
     </GestureHandlerRootView>,
@@ -45,6 +45,40 @@ describe('Sheet', () => {
     expect(listeners).toHaveLength(1);
     expect(listeners[0]()).toBe(true);
     expect(onDismiss).toHaveBeenCalledTimes(1);
+    add.mockRestore();
+  });
+
+  test('locked ignores Close and Back', async () => {
+    const handlers: (() => boolean | null | undefined)[] = [];
+    const add = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_e, handler) => {
+      handlers.push(() => handler({} as never));
+      return { remove: () => {} };
+    });
+    const onDismiss = jest.fn();
+    await renderSheet(true, onDismiss, true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(handlers.at(-1)?.()).toBe(true);
+    expect(onDismiss).not.toHaveBeenCalled();
+    add.mockRestore();
+  });
+
+  test('Back while closing is consumed and does nothing', async () => {
+    const handlers: (() => boolean | null | undefined)[] = [];
+    const add = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_e, handler) => {
+      handlers.push(() => handler({} as never));
+      return { remove: () => {} };
+    });
+    const onDismiss = jest.fn();
+    const view = await renderSheet(true, onDismiss);
+    await view.rerender(
+      <GestureHandlerRootView>
+        <Sheet open={false} onDismiss={onDismiss} title="Log weight" footer={<Text>Footer</Text>}>
+          <Text>Body</Text>
+        </Sheet>
+      </GestureHandlerRootView>,
+    );
+    expect(handlers.at(-1)?.()).toBe(true);
+    expect(onDismiss).not.toHaveBeenCalled();
     add.mockRestore();
   });
 });

@@ -16,7 +16,7 @@ export type GoalFormProps = {
   onSaved: (goal: Goal, changed: boolean) => void;
   onCleared: (previous: Goal) => void;
   // GoalSheet places the body in the sheet's scroll area and the footer in its pinned slot.
-  frame?: (body: ReactNode, footer: ReactNode) => ReactNode;
+  frame?: (body: ReactNode, footer: ReactNode, writing: boolean) => ReactNode;
 };
 
 const ERRORS = {
@@ -164,5 +164,5 @@ export function GoalForm({ goal, avg7, db, onSaved, onCleared, frame = plain }: 
     </View>
   );
 
-  return frame(body, footer);
+  return frame(body, footer, writing);
 }

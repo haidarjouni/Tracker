@@ -1,18 +1,45 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { SQLiteProvider } from 'expo-sqlite';
+import { StatusBar } from 'expo-status-bar';
+import { vars } from 'nativewind';
+import { useEffect } from 'react';
+import { View, useColorScheme } from 'react-native';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { DATABASE_NAME, migrateDbIfNeeded } from '@/db/migrations';
+import { colors, themeVars } from '@/theme/tokens';
+
+import '../../global.css';
 
 SplashScreen.preventAutoHideAsync();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+// Rendered inside SQLiteProvider, so it mounts only after migrations finish.
+function HideSplash() {
+  useEffect(() => {
+    SplashScreen.hide();
+  }, []);
+  return null;
+}
+
+export default function RootLayout() {
+  const scheme = useColorScheme() ?? 'dark';
+  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const c = colors[scheme];
+  // Navigation paints its own background; point it at the tokens.
+  const navTheme = {
+    ...base,
+    colors: { ...base.colors, background: c.bg, card: c.surface, text: c.text, border: c.line, primary: c.accent },
+  };
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
+      <HideSplash />
+      <View className="flex-1 bg-bg" style={vars(themeVars(scheme))}>
+        <ThemeProvider value={navTheme}>
+          <Stack screenOptions={{ headerShown: false }} />
+        </ThemeProvider>
+        <StatusBar style="auto" />
+      </View>
+    </SQLiteProvider>
   );
 }

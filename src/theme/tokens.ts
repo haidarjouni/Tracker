@@ -1,0 +1,132 @@
+// Single source of truth for design tokens (design/DESIGN.md). Raw hex lives only here.
+const dark = {
+  bg: '#0D1113',
+  surface: '#151A1D',
+  'surface-raised': '#1B2125',
+  'surface-sunken': '#242B30',
+  line: '#2A3237',
+  outline: '#6F7A78',
+  text: '#F2F5F4',
+  'text-secondary': '#A3ADAB',
+  'text-disabled': '#6F7A78',
+  accent: '#FFB547',
+  'on-accent': '#0D1113',
+  'accent-container': '#342B1B',
+  'on-accent-container': '#FFB547',
+  'now-dot': '#FFB547',
+  data: '#5EEAD4',
+  'data-raw': '#36786F',
+  'data-quiet': '#34716A',
+  positive: '#34D399',
+  'positive-container': '#19342E',
+  danger: '#FF8A80',
+  'on-danger': '#0D1113',
+  'chart-goal': '#A3ADAB',
+  'chart-scrub': '#F2F5F4',
+  focus: '#FFB547',
+  'inverse-surface': '#F2F5F4',
+  'inverse-text': '#0D1113',
+  scrim: 'rgba(0, 0, 0, 0.6)',
+};
+
+export type ColorToken = keyof typeof dark;
+
+const light: Record<ColorToken, string> = {
+  bg: '#F2F5F4',
+  surface: '#FFFFFF',
+  'surface-raised': '#FFFFFF',
+  'surface-sunken': '#E6EBEA',
+  line: '#DCE2E0',
+  outline: '#8A9492',
+  text: '#0D1113',
+  'text-secondary': '#55605E',
+  'text-disabled': '#8A9492',
+  accent: '#FFB547',
+  'on-accent': '#0D1113',
+  'accent-container': '#FFE9C8',
+  'on-accent-container': '#0D1113',
+  'now-dot': '#D97706',
+  data: '#0E8C7E',
+  'data-raw': '#62B4AB',
+  'data-quiet': '#8DB5B0',
+  positive: '#047857',
+  'positive-container': '#E1EFEB',
+  danger: '#C0392B',
+  'on-danger': '#FFFFFF',
+  'chart-goal': '#55605E',
+  'chart-scrub': '#0D1113',
+  focus: '#0D1113',
+  'inverse-surface': '#0D1113',
+  'inverse-text': '#F2F5F4',
+  scrim: 'rgba(13, 17, 19, 0.4)',
+};
+
+export const colors: { dark: Record<ColorToken, string>; light: Record<ColorToken, string> } = {
+  dark,
+  light,
+};
+
+// px strings so 1 unit = 1 dp in the Tailwind theme
+export const spacing = {
+  0.5: '2px',
+  1: '4px',
+  2: '8px',
+  3: '12px',
+  4: '16px',
+  5: '20px',
+  6: '24px',
+  8: '32px',
+  10: '40px',
+  12: '48px',
+  16: '64px',
+};
+
+export const radius = { sm: '12px', card: '20px', sheet: '28px', full: '9999px' };
+
+export const fontSize = {
+  'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.12px' }],
+  display: ['40px', { lineHeight: '48px', letterSpacing: '-0.8px' }],
+  headline: ['28px', { lineHeight: '36px', letterSpacing: '-0.28px' }],
+  'title-lg': ['22px', { lineHeight: '28px' }],
+  stat: ['20px', { lineHeight: '28px' }],
+  title: ['16px', { lineHeight: '24px' }],
+  body: ['16px', { lineHeight: '24px' }],
+  'body-sm': ['14px', { lineHeight: '20px' }],
+  label: ['14px', { lineHeight: '20px', letterSpacing: '0.14px' }],
+  caption: ['12px', { lineHeight: '16px', letterSpacing: '0.24px' }],
+} as const;
+
+export const stroke = {
+  hairline: 1,
+  goal: 1.5,
+  goalDash: [6, 6],
+  icon: 2,
+  underline: 2,
+  trend: 3,
+  casing: 2,
+  progress: 8,
+};
+
+export const motion = {
+  durQuick: 120,
+  durStandard: 200,
+  durRange: 240,
+  durSheetIn: 300,
+  durSheetOut: 200,
+  durFill: 400,
+  easeStandard: [0.2, 0, 0, 1],
+  easeDecelerate: [0.05, 0.7, 0.1, 1],
+  easeAccelerate: [0.3, 0, 0.8, 0.15],
+  springLand: { stiffness: 260, damping: 20, mass: 1 },
+};
+
+// '#0D1113' -> '13 17 19' (RGB channels for `rgb(var(--x) / <alpha-value>)`). rgba tokens (scrim) are skipped.
+export function themeVars(scheme: 'light' | 'dark'): Record<string, string> {
+  const vars: Record<string, string> = {};
+  for (const [token, value] of Object.entries(colors[scheme])) {
+    if (!value.startsWith('#')) continue;
+    const n = parseInt(value.slice(1), 16);
+    vars[`--${token}`] = `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
+  }
+  return vars;
+}

@@ -1,5 +1,5 @@
 import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
-import { useEffect, useRef, useState } from 'react';
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
 import { listMeasurements, type Measurement } from '@/db/measurements';
 import { getGoal } from '@/db/settings';
 import type { Goal } from '@/lib/goal';
@@ -13,7 +13,11 @@ async function read(db: SQLiteDatabase): Promise<State> {
   return { status: 'ready', entries, goal };
 }
 
-export function useWeightData(): State & { reload(): Promise<void> } {
+type Value = State & { reload(): Promise<void> };
+const Ctx = createContext<Value | null>(null);
+
+// One copy of the weight data for every tab, so a goal set in Settings is already on the Dashboard.
+export function WeightDataProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
   const [state, setState] = useState<State>({ status: 'loading', entries: [], goal: null });
 
@@ -36,5 +40,11 @@ export function useWeightData(): State & { reload(): Promise<void> } {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { ...state, reload: load };
+  return <Ctx value={{ ...state, reload: load }}>{children}</Ctx>;
+}
+
+export function useWeightData(): Value {
+  const v = use(Ctx);
+  if (!v) throw new Error('useWeightData outside WeightDataProvider');
+  return v;
 }

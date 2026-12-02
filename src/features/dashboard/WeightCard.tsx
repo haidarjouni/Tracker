@@ -4,7 +4,8 @@ import { Pressable, Text, View, useColorScheme, useWindowDimensions } from 'reac
 import Animated from 'react-native-reanimated';
 import { goalMeta, type Goal } from '@/lib/goal';
 import type { ChangeStat, WeightStats } from '@/lib/stats';
-import { formatDeltaKg, formatKg, spokenDeltaKg, spokenKg } from '@/lib/units';
+import { formatDeltaKg, formatKg, formatToGo, spokenDeltaKg, spokenKg, weightUnit, weightUnitSpoken, type Units } from '@/lib/units';
+import { goalWords } from '@/features/goal/goalWords';
 import { fadeIn, fadeOut } from '@/motion/transitions';
 import { colors } from '@/theme/tokens';
 import { StatView, type StatProps } from './StatView';
@@ -12,6 +13,7 @@ import { StatView, type StatProps } from './StatView';
 type Props = {
   stats: WeightStats;
   goal: Goal | null;
+  units: Units;
   onEditGoal: () => void;
   onSetGoal: () => void;
   goalMetaRef?: Ref<ComponentRef<typeof Pressable>>;
@@ -28,31 +30,34 @@ function towardWords(stat: ChangeStat, goal: Goal | null) {
   return stat.toward ? ', toward your goal' : ', away from your goal';
 }
 
-export function WeightCard({ stats, goal, onEditGoal, onSetGoal, goalMetaRef, setGoalRef, animate = false, delay = 0, metaDelay = 0 }: Props) {
+export function WeightCard({ stats, goal, units, onEditGoal, onSetGoal, goalMetaRef, setGoalRef, animate = false, delay = 0, metaDelay = 0 }: Props) {
   const c = colors[useColorScheme() ?? 'dark'];
   const list = useWindowDimensions().fontScale >= 1.3;
   const { avg7, vsLastWeek, rate4w, toTarget } = stats;
   const common = { animate, delay, list };
+  const u = weightUnit(units);
 
   const lead: StatProps = {
     ...common,
     label: '7-day average',
     token: 'headline',
-    text: avg7 === null ? EMPTY : formatKg(avg7),
+    text: avg7 === null ? EMPTY : formatKg(avg7, units),
     value: avg7,
-    unit: avg7 === null ? '' : 'kg',
+    unit: avg7 === null ? '' : u,
     tone: avg7 === null ? 'secondary' : stats.avg7Toward ? 'positive' : 'text',
     subLabel: avg7 === null ? "Needs this week's data" : null,
-    a11yLabel: avg7 === null ? '7-day average, not enough data yet.' : `7-day average, ${spokenKg(avg7)}.`,
+    a11yLabel: avg7 === null ? '7-day average, not enough data yet.' : `7-day average, ${spokenKg(avg7, units)}.`,
   };
 
+  // The difference of the two rounded numbers on screen, so 82.6 and 78.0 always read 4.6 to go.
+  const toGo = avg7 !== null && goal ? formatToGo(avg7, goal.targetKg, units) : '';
   const target: StatProps = {
     ...common,
     label: 'To target',
     token: 'stat',
     value: toTarget.kind === 'distance' ? toTarget.kg : null,
     ...(toTarget.kind === 'distance'
-      ? { text: formatKg(toTarget.kg), unit: 'kg', tone: 'text', subLabel: 'to go', a11yLabel: `To target, ${spokenKg(toTarget.kg)} to go.` }
+      ? { text: toGo, unit: u, tone: 'text', subLabel: 'to go', a11yLabel: `To target, ${toGo} ${weightUnitSpoken(units)} to go.` }
       : toTarget.kind === 'reached'
         ? { text: 'Reached', unit: '', tone: 'positive', subLabel: null, icon: 'check', a11yLabel: 'To target, reached.' }
         : toTarget.kind === 'noData'
@@ -73,7 +78,7 @@ export function WeightCard({ stats, goal, onEditGoal, onSetGoal, goalMetaRef, se
     label,
     token: 'stat',
     value: stat.value,
-    text: stat.value === null ? EMPTY : formatDeltaKg(stat.value),
+    text: stat.value === null ? EMPTY : formatDeltaKg(stat.value, units),
     unit: stat.value === null ? '' : unit,
     tone: stat.value === null ? 'secondary' : stat.toward ? 'positive' : 'text',
     // Plan decision 1: with no weight this week the change stats show "—" without a sub-label.
@@ -81,10 +86,10 @@ export function WeightCard({ stats, goal, onEditGoal, onSetGoal, goalMetaRef, se
     a11yLabel:
       stat.value === null
         ? `${spoken}, not enough data yet.`
-        : `${spoken}, ${spokenDeltaKg(stat.value)}${spokenUnit}${towardWords(stat, goal)}.`,
+        : `${spoken}, ${spokenDeltaKg(stat.value, units)}${spokenUnit}${towardWords(stat, goal)}.`,
   });
-  const vs = change(vsLastWeek, 'vs last week', 'Change versus last week', 'kg', '', "Needs last week's data");
-  const rate = change(rate4w, '4-week rate', '4-week rate', 'kg/wk', ' per week', 'Needs 4 weeks of data');
+  const vs = change(vsLastWeek, 'vs last week', 'Change versus last week', u, '', "Needs last week's data");
+  const rate = change(rate4w, '4-week rate', '4-week rate', `${u}/wk`, ' per week', 'Needs 4 weeks of data');
 
   return (
     <View className="rounded-card bg-surface p-5">
@@ -95,7 +100,7 @@ export function WeightCard({ stats, goal, onEditGoal, onSetGoal, goalMetaRef, se
         {goal && (
           // Keyed on the text: a changed goal crossfades, a new or cleared one fades in or out.
           <Animated.View
-            key={goalMeta(goal)}
+            key={goalMeta(goal, units)}
             entering={animate ? fadeIn(metaDelay) : undefined}
             exiting={animate ? fadeOut(metaDelay) : undefined}
             className="-mr-2 shrink"
@@ -103,12 +108,12 @@ export function WeightCard({ stats, goal, onEditGoal, onSetGoal, goalMetaRef, se
             <Pressable
               ref={goalMetaRef}
               role="button"
-              accessibilityLabel={`${goalMeta(goal).replace(' kg', ' kilograms')}. Edit goal.`}
+              accessibilityLabel={`Goal: ${goalWords(goal, units, true)}. Edit goal.`}
               onPress={onEditGoal}
               android_ripple={{ color: `${c.text}1F` }}
               className="h-12 flex-row items-center gap-x-1 rounded-full px-2"
             >
-              <Text className="shrink font-sans text-caption font-medium text-text-secondary">{goalMeta(goal)}</Text>
+              <Text className="shrink font-sans text-caption font-medium text-text-secondary">{goalMeta(goal, units)}</Text>
               <Feather name="chevron-right" size={16} color={c['text-secondary']} />
             </Pressable>
           </Animated.View>

@@ -132,3 +132,19 @@ describe('saveOutcome', () => {
     ).toBe('upsert');
   });
 });
+
+describe('saveOutcome imperial', () => {
+  const base = { mode: 'new' as const, editingDate: null, kg: 80, today: TODAY, existingDates: none, locale: LOCALE };
+
+  test('today announcement in pounds', () => {
+    expect(saveOutcome({ ...base, date: TODAY, units: 'imperial' }).announcement).toBe(
+      'Weight saved: 176.4 pounds for today.',
+    );
+  });
+
+  test('past-day snackbar in lb', () => {
+    expect(saveOutcome({ ...base, date: '2026-11-30', units: 'imperial' }).snackbar).toBe(
+      'Weight saved: 176.4 lb for yesterday',
+    );
+  });
+});

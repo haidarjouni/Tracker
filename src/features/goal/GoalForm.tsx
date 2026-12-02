@@ -7,23 +7,29 @@ import { HelperLine } from '@/components/HelperLine';
 import { NumericInput } from '@/components/NumericInput';
 import { clearGoal, saveGoal } from '@/db/settings';
 import { goalPreview, type Goal, type GoalDirection } from '@/lib/goal';
-import { formatKg, parseWeight, WEIGHT_UNIT } from '@/lib/units';
+import { formatKg, parseWeight, resolveEditedKg, weightBounds, weightUnit, weightUnitSpoken, type Units } from '@/lib/units';
 
 export type GoalFormProps = {
   goal: Goal | null;
   avg7: number | null;
+  // Any weight logged at all; without one the preview asks for a weight instead of quoting an average.
+  hasWeight?: boolean;
   db: SQLiteDatabase;
   onSaved: (goal: Goal, changed: boolean) => void;
   onCleared: (previous: Goal) => void;
+  units?: Units;
   // GoalSheet places the body in the sheet's scroll area and the footer in its pinned slot.
   frame?: (body: ReactNode, footer: ReactNode, writing: boolean) => ReactNode;
 };
 
-const ERRORS = {
-  range: 'Enter a target between 20 and 400 kg.',
-  nan: 'Enter a number, like 78.0.',
-  save: "Couldn't save your goal. Try again.",
-  clear: "Couldn't clear your goal. Try again.",
+const errors = (units: Units) => {
+  const { min, max } = weightBounds(units);
+  return {
+    range: `Enter a target between ${min} and ${max} ${weightUnit(units)}.`,
+    nan: `Enter a number, like ${formatKg(78, units)}.`,
+    save: "Couldn't save your goal. Try again.",
+    clear: "Couldn't clear your goal. Try again.",
+  };
 };
 
 const PREVIEW_DELAY = 300; // the preview waits for a pause in typing so it never flickers per character
@@ -35,10 +41,11 @@ const plain = (body: ReactNode, footer: ReactNode) => (
   </>
 );
 
-export function GoalForm({ goal, avg7, db, onSaved, onCleared, frame = plain }: GoalFormProps) {
+export function GoalForm({ goal, avg7, hasWeight, db, onSaved, onCleared, units = 'metric', frame = plain }: GoalFormProps) {
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [direction, setDirection] = useState<GoalDirection | null>(goal?.direction ?? null);
-  const [text, setText] = useState(goal ? formatKg(goal.targetKg) : '');
+  const ERRORS = errors(units);
+  const [text, setText] = useState(goal ? formatKg(goal.targetKg, units) : '');
   const [previewText, setPreviewText] = useState(text);
   const [submitted, setSubmitted] = useState(false);
   const [writeError, setWriteError] = useState<string | null>(null);
@@ -50,11 +57,13 @@ export function GoalForm({ goal, avg7, db, onSaved, onCleared, frame = plain }: 
     return () => clearTimeout(t);
   }, [text]);
 
-  const parsed = parseWeight(text);
-  const preview = parseWeight(previewText);
+  // An untouched target keeps the stored kg, so a lb round trip never drifts it.
+  const read = (t: string) => (goal ? resolveEditedKg(t, goal.targetKg, units) : parseWeight(t, units));
+  const parsed = read(text);
+  const preview = read(previewText);
   const validation = submitted && (parsed.kind === 'range' || parsed.kind === 'nan') ? ERRORS[parsed.kind] : null;
   const error = validation ?? writeError;
-  const helper = error ?? goalPreview(direction, preview.kind === 'ok' ? preview.kg : null, avg7);
+  const helper = error ?? goalPreview(direction, preview.kind === 'ok' ? preview.kg : null, avg7, units, hasWeight ?? avg7 !== null);
   const canSave = direction !== null && parsed.kind !== 'empty';
 
   const change = (t: string) => {
@@ -132,8 +141,8 @@ export function GoalForm({ goal, avg7, db, onSaved, onCleared, frame = plain }: 
         value={text}
         onChangeText={change}
         placeholder="0.0"
-        unit={WEIGHT_UNIT}
-        accessibilityLabel="Target weight in kilograms"
+        unit={weightUnit(units)}
+        accessibilityLabel={`Target weight in ${weightUnitSpoken(units)}`}
         hint={helper}
         invalid={error !== null}
         autoFocus={!goal}

@@ -127,6 +127,7 @@ export const motion = {
   delayCascade: 60,
   snackbarHold: 4000,
   snackbarHoldAction: 10000,
+  revealOverscan: 24, // Phase 2, DESIGN.md §4.12
 };
 
 // '#0D1113' -> '13 17 19' (RGB channels for `rgb(var(--x) / <alpha-value>)`). rgba tokens (scrim) are skipped.

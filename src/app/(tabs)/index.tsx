@@ -1,41 +1,53 @@
-import { Feather } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useRef, useState } from 'react';
-import { Text, View, useColorScheme, type HostInstance } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { View, useColorScheme, type HostInstance } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button } from '@/components/Button';
-import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
+import { DataError } from '@/components/DataError';
+import { IconButton } from '@/components/IconButton';
+import { TopAppBar } from '@/components/TopAppBar';
 import { upsertMeasurement, type Measurement } from '@/db/measurements';
 import { saveGoal } from '@/db/settings';
 import { LogCard } from '@/features/dashboard/LogCard';
 import { Rise } from '@/features/dashboard/Rise';
-import { TopAppBar } from '@/features/dashboard/TopAppBar';
 import { WeightCard } from '@/features/dashboard/WeightCard';
 import { GoalSheet } from '@/features/goal/GoalSheet';
+import { goalWords } from '@/features/goal/goalWords';
 import { LogSheet } from '@/features/log/LogSheet';
+import { useUnits } from '@/hooks/usePreferences';
 import { useToday } from '@/hooks/useToday';
 import { useWeightData } from '@/hooks/useWeightData';
 import type { Goal } from '@/lib/goal';
 import type { SaveOutcome } from '@/lib/saveOutcome';
 import { weightStats } from '@/lib/stats';
-import { formatKg, WEIGHT_UNIT_SPOKEN } from '@/lib/units';
+import type { Units } from '@/lib/units';
 import { delays, type Cause } from '@/motion/choreography';
-import { colors, motion as tokens } from '@/theme/tokens';
+import { motion as tokens } from '@/theme/tokens';
 import { announce, focusElement } from '@/ui/a11y';
+import { Overlay, useSnackbar } from '@/ui/overlay';
+
+const lockup = {
+  dark: require('../../../assets/images/logo-horizontal-on-dark.png'),
+  light: require('../../../assets/images/logo-horizontal-on-light.png'),
+};
+// PNG is 335 x 72 (3x); shown 24 dp tall.
+const LOGO = { width: (335 / 72) * 24, height: 24 };
 
 // The cold-start entrance plays once per process, not on a remount.
 let entrancePlayed = false;
 
-type Motion = { cause: Cause; logCardChanged: boolean; today: string };
+// A unit change re-renders values without motion (DESIGN.md §4.9), so motion belongs to the unit it was set in.
+type Motion = { cause: Cause; logCardChanged: boolean; today: string; units: Units };
 type FocusTarget = 'add' | 'log' | 'edit' | 'goalMeta' | 'setGoal';
 
 export default function Dashboard() {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const scheme = useColorScheme() ?? 'dark';
   const db = useSQLiteContext();
   const today = useToday();
+  const units = useUnits();
   const { status, entries, goal, reload } = useWeightData();
-  const insets = useSafeAreaInsets();
+  const { showSnack, hideSnack } = useSnackbar();
   const scrolled = useSharedValue(false);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrolled.set(e.contentOffset.y > 0);
@@ -49,7 +61,12 @@ export default function Dashboard() {
   // Set right before each reload caused by a save, delete, goal change or undo. First load, resume and
   // the midnight rollover have none, so nothing moves (dashboard P7).
   const [motion, setMotion] = useState<Motion | null>(null);
-  const d = motion && motion.today === today ? delays(motion.cause, motion.logCardChanged) : null;
+  const d =
+    motion && motion.today === today && motion.units === units ? delays(motion.cause, motion.logCardChanged) : null;
+  const move = (cause: Cause, logCardChanged: boolean) => setMotion({ cause, logCardChanged, today, units });
+  // Returning to this tab plays nothing: changes made meanwhile are simply there (dashboard.md Q1).
+  // useCallback for correctness, not speed: an unstable callback would clear the motion on every render.
+  useFocusEffect(useCallback(() => () => setMotion(null), []));
   const hasToday = entries.some((e) => e.date === today);
 
   // Focus return after a sheet closes (log-sheet §10, goal-sheet §10).
@@ -66,17 +83,11 @@ export default function Dashboard() {
 
   // `n` keys the sheet: each visit mounts a fresh form.
   const [log, setLog] = useState<{ open: boolean; mode: 'new' | 'edit'; n: number }>({ open: false, mode: 'new', n: 0 });
-  const [snack, setSnack] = useState<SnackbarMessage | null>(null);
-  const snackId = useRef(0);
-  const showSnack = (text: string, action?: SnackbarMessage['action']) => {
-    snackId.current += 1;
-    setSnack({ id: snackId.current, text, action });
-  };
 
   // Opening any sheet ends the Undo window (DESIGN.md §5.13).
   const openLog = (mode: 'new' | 'edit', from: FocusTarget) => {
     focusNext.current = from;
-    setSnack(null);
+    hideSnack();
     setLog((l) => ({ open: true, mode, n: l.n + 1 }));
   };
   const closeLog = () => setLog((l) => ({ ...l, open: false }));
@@ -84,7 +95,7 @@ export default function Dashboard() {
   const [goalSheet, setGoalSheet] = useState({ open: false, n: 0 });
   const openGoal = (from: FocusTarget) => {
     focusNext.current = from;
-    setSnack(null);
+    hideSnack();
     setGoalSheet((g) => ({ open: true, n: g.n + 1 }));
   };
   const closeGoal = () => setGoalSheet((g) => ({ ...g, open: false }));
@@ -93,62 +104,69 @@ export default function Dashboard() {
     closeGoal();
     if (!changed) return;
     focusNext.current = 'goalMeta';
-    setMotion({ cause: 'sheet', logCardChanged: false, today });
+    move('sheet', false);
     reload();
-    const what = saved.direction === 'maintain' ? 'maintain' : `${saved.direction} to`;
-    announce(`Goal saved: ${what} ${formatKg(saved.targetKg)} ${WEIGHT_UNIT_SPOKEN}.`);
+    announce(`Goal saved: ${goalWords(saved, units, true)}.`);
   };
 
   const onGoalCleared = (previous: Goal) => {
     closeGoal();
     focusNext.current = 'setGoal';
-    setMotion({ cause: 'sheet', logCardChanged: false, today });
+    move('sheet', false);
     reload();
-    showSnack('Goal cleared', {
-      label: 'Undo',
-      a11yLabel: 'Undo clear goal',
-      onPress: () =>
-        saveGoal(db, previous).then(
-          () => {
-            setMotion({ cause: 'undo', logCardChanged: false, today });
-            reload();
-            announce('Goal restored.');
-          },
-          () => showSnack("Couldn't undo. Your goal is still cleared."),
-        ),
-    });
+    showSnack(
+      'Goal cleared',
+      {
+        label: 'Undo',
+        a11yLabel: 'Undo clear goal',
+        onPress: () =>
+          saveGoal(db, previous).then(
+            () => {
+              move('undo', false);
+              reload();
+              announce('Goal restored.');
+            },
+            () => showSnack("Couldn't undo. Your goal is still cleared."),
+          ),
+      },
+      delays('sheet', false).snackbar,
+    );
   };
 
-  const stats = weightStats(entries, today, goal);
+  const stats = weightStats(entries, today, goal, units);
 
   const onSaved = (outcome: SaveOutcome, _kg: number, date: string) => {
     closeLog();
     const willHaveToday = date === today || (outcome.op !== 'move' && hasToday);
     if (willHaveToday !== hasToday) focusNext.current = willHaveToday ? 'edit' : 'log';
-    setMotion({ cause: 'sheet', logCardChanged: willHaveToday !== hasToday, today });
+    move('sheet', willHaveToday !== hasToday);
     reload();
-    if (outcome.snackbar) showSnack(outcome.snackbar);
+    if (outcome.snackbar) showSnack(outcome.snackbar, undefined, delays('sheet', willHaveToday !== hasToday).snackbar);
     if (outcome.announcement) announce(outcome.announcement);
   };
 
   const onDeleted = (row: Measurement) => {
     closeLog();
     focusNext.current = 'log';
-    setMotion({ cause: 'sheet', logCardChanged: row.date === today, today });
+    move('sheet', row.date === today);
     reload();
-    showSnack('Entry deleted', {
-      label: 'Undo',
-      a11yLabel: 'Undo delete',
-      onPress: () =>
-        upsertMeasurement(db, row.type, row.date, row.value).then(
-          () => {
-            setMotion({ cause: 'undo', logCardChanged: row.date === today, today });
-            reload();
-            announce('Entry restored.');
-          },
-          () => showSnack("Couldn't undo. The entry is still deleted."),
-        ),
-    });
+    showSnack(
+      'Entry deleted',
+      {
+        label: 'Undo',
+        a11yLabel: 'Undo delete',
+        onPress: () =>
+          upsertMeasurement(db, row.type, row.date, row.value).then(
+            () => {
+              move('undo', row.date === today);
+              reload();
+              announce('Entry restored.');
+            },
+            () => showSnack("Couldn't undo. The entry is still deleted."),
+          ),
+      },
+      delays('sheet', row.date === today).snackbar,
+    );
   };
 
   return (
@@ -157,23 +175,22 @@ export default function Dashboard() {
         className="flex-1"
         importantForAccessibility={log.open || goalSheet.open ? 'no-hide-descendants' : 'auto'}
       >
-        <TopAppBar onAdd={() => openLog('new', 'add')} scrolled={scrolled} addRef={addRef} />
+        <TopAppBar
+          scrolled={scrolled}
+          leading={
+            <View accessible accessibilityRole="header" accessibilityLabel="Tracker, dashboard">
+              <Image source={lockup[scheme]} style={LOGO} contentFit="contain" accessibilityElementsHidden />
+            </View>
+          }
+          trailing={<IconButton ref={addRef} icon="plus" label="Log weight" onPress={() => openLog('new', 'add')} />}
+        />
         {status === 'error' ? (
-          <View className="flex-1 items-center justify-center gap-y-3 px-8" style={{ paddingBottom: insets.bottom }}>
-            <Feather name="alert-circle" size={24} color={c.danger} />
-            <Text role="heading" className="text-center font-sans text-title font-semibold text-text">
-              Couldn&apos;t open your data
-            </Text>
-            <Text className="text-center font-sans text-body-sm font-normal text-text-secondary">
-              Tracker couldn&apos;t read its database on this device. Try again, or close and reopen the app.
-            </Text>
-            <Button variant="tonal" label="Try again" onPress={reload} />
-          </View>
+          <DataError onRetry={reload} />
         ) : (
+          // The navigation bar below absorbs the bottom inset.
           <Animated.ScrollView
             onScroll={onScroll}
-            contentContainerStyle={{ paddingBottom: 48 + insets.bottom }}
-            contentContainerClassName="w-full max-w-[640px] self-center gap-y-3 px-4"
+            contentContainerClassName="w-full max-w-[640px] self-center gap-y-3 px-4 pb-12"
           >
             {status === 'loading' ? (
               <Skeleton />
@@ -183,6 +200,7 @@ export default function Dashboard() {
                   <LogCard
                     today={today}
                     entries={entries}
+                    units={units}
                     onLog={() => openLog('new', 'log')}
                     onEdit={() => openLog('edit', 'edit')}
                     logButtonRef={logRef}
@@ -197,6 +215,7 @@ export default function Dashboard() {
                     <WeightCard
                       stats={stats}
                       goal={goal}
+                      units={units}
                       onEditGoal={() => openGoal('goalMeta')}
                       onSetGoal={() => openGoal('setGoal')}
                       goalMetaRef={goalMetaRef}
@@ -212,30 +231,34 @@ export default function Dashboard() {
           </Animated.ScrollView>
         )}
       </View>
-      <Snackbar message={snack} onHidden={(id) => setSnack((s) => (s?.id === id ? null : s))} delay={d?.snackbar ?? 0} />
-      <LogSheet
-        key={log.n}
-        open={log.open}
-        mode={log.mode}
-        today={today}
-        entries={entries}
-        db={db}
-        onDismiss={closeLog}
-        onClosed={returnFocus}
-        onSaved={onSaved}
-        onDeleted={onDeleted}
-      />
-      <GoalSheet
-        key={`goal-${goalSheet.n}`}
-        open={goalSheet.open}
-        goal={goal}
-        avg7={stats.avg7}
-        db={db}
-        onDismiss={closeGoal}
-        onClosed={returnFocus}
-        onSaved={onGoalSaved}
-        onCleared={onGoalCleared}
-      />
+      <Overlay modal={log.open || goalSheet.open}>
+        <LogSheet
+          key={log.n}
+          open={log.open}
+          mode={log.mode}
+          today={today}
+          entries={entries}
+          db={db}
+          units={units}
+          onDismiss={closeLog}
+          onClosed={returnFocus}
+          onSaved={onSaved}
+          onDeleted={onDeleted}
+        />
+        <GoalSheet
+          key={`goal-${goalSheet.n}`}
+          open={goalSheet.open}
+          goal={goal}
+          avg7={stats.avg7}
+          hasWeight={entries.length > 0}
+          db={db}
+          units={units}
+          onDismiss={closeGoal}
+          onClosed={returnFocus}
+          onSaved={onGoalSaved}
+          onCleared={onGoalCleared}
+        />
+      </Overlay>
     </View>
   );
 }

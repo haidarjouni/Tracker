@@ -6,12 +6,13 @@ import { IconButton } from '@/components/IconButton';
 import { Odometer } from '@/components/Odometer';
 import type { Measurement } from '@/db/measurements';
 import { relativeDay } from '@/lib/dates';
-import { formatKg, spokenKg } from '@/lib/units';
+import { formatKg, spokenKg, weightUnit, type Units } from '@/lib/units';
 import { fadeIn, fadeOut, heightChange } from '@/motion/transitions';
 
 type Props = {
   today: string;
   entries: Measurement[];
+  units: Units;
   onLog: () => void;
   onEdit: () => void;
   logButtonRef?: Ref<ComponentRef<typeof Pressable>>;
@@ -21,7 +22,7 @@ type Props = {
 };
 
 // Entries are sorted by date ascending (listMeasurements).
-export function LogCard({ today, entries, onLog, onEdit, logButtonRef, editButtonRef, animate = false, delay = 0 }: Props) {
+export function LogCard({ today, entries, units, onLog, onEdit, logButtonRef, editButtonRef, animate = false, delay = 0 }: Props) {
   const todayEntry = entries.find((e) => e.date === today);
   const last = entries.filter((e) => e.date < today).at(-1);
 
@@ -50,22 +51,22 @@ export function LogCard({ today, entries, onLog, onEdit, logButtonRef, editButto
             ref={editButtonRef}
             icon="edit-2"
             tone="secondary"
-            label={`Edit today's weight, ${spokenKg(todayEntry.value)}`}
+            label={`Edit today's weight, ${spokenKg(todayEntry.value, units)}`}
             onPress={onEdit}
           />
         </View>
         <View className="flex-row items-baseline gap-x-1">
           <Odometer
-            text={formatKg(todayEntry.value)}
+            text={formatKg(todayEntry.value, units)}
             value={todayEntry.value}
             token="display"
             tone="text"
             animate={animate}
             delay={delay}
-            accessibilityLabel={spokenKg(todayEntry.value)}
+            accessibilityLabel={spokenKg(todayEntry.value, units)}
           />
           <Text importantForAccessibility="no" className="font-sans text-title font-semibold text-text-secondary">
-            kg
+            {weightUnit(units)}
           </Text>
         </View>
       </>,
@@ -80,7 +81,9 @@ export function LogCard({ today, entries, onLog, onEdit, logButtonRef, editButto
         {first ? 'Log your first weight' : "Today's weight"}
       </Text>
       <Text className="mt-1 font-sans text-body-sm font-normal text-text-secondary">
-        {first || !last ? 'Weight is in kg.' : `Last: ${formatKg(last.value)} kg, ${relativeDay(last.date, today)}`}
+        {first || !last
+          ? `Weight is in ${weightUnit(units)}.`
+          : `Last: ${formatKg(last.value, units)} ${weightUnit(units)}, ${relativeDay(last.date, today)}`}
       </Text>
       <View className="mt-4">
         <Button ref={logButtonRef} variant="filled" wide label="Log weight" accessibilityLabel="Log today's weight" onPress={onLog} />

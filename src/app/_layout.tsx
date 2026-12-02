@@ -1,16 +1,16 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
-import { StatusBar } from 'expo-status-bar';
-import { vars } from 'nativewind';
 import { useEffect } from 'react';
-import { View, useColorScheme } from 'react-native';
+import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/db/migrations';
-import { colors, themeVars } from '@/theme/tokens';
+import { PreferencesProvider } from '@/hooks/usePreferences';
+import { colors } from '@/theme/tokens';
 import { startSplashCap } from '@/ui/splash';
+import { ThemeRoot } from '@/ui/themeReveal';
 
 import '../../global.css';
 
@@ -24,7 +24,8 @@ function HideSplash() {
   return null;
 }
 
-export default function RootLayout() {
+// Inside PreferencesProvider: the stored theme is already applied when this first reads the scheme.
+function Navigation() {
   const scheme = useColorScheme() ?? 'dark';
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const c = colors[scheme];
@@ -33,20 +34,26 @@ export default function RootLayout() {
     ...base,
     colors: { ...base.colors, background: c.bg, card: c.surface, text: c.text, border: c.line, primary: c.accent },
   };
+  return (
+    <ThemeProvider value={navTheme}>
+      <Stack screenOptions={{ headerShown: false }} />
+    </ThemeProvider>
+  );
+}
 
+export default function RootLayout() {
   return (
     <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
       <HideSplash />
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <View className="flex-1 bg-bg" style={vars(themeVars(scheme))}>
-          <KeyboardProvider>
-            <ThemeProvider value={navTheme}>
-              <Stack screenOptions={{ headerShown: false }} />
-            </ThemeProvider>
-          </KeyboardProvider>
-          <StatusBar style="auto" />
-        </View>
-      </GestureHandlerRootView>
+      <PreferencesProvider>
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <ThemeRoot>
+            <KeyboardProvider>
+              <Navigation />
+            </KeyboardProvider>
+          </ThemeRoot>
+        </GestureHandlerRootView>
+      </PreferencesProvider>
     </SQLiteProvider>
   );
 }

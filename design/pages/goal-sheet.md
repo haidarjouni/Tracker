@@ -2,6 +2,8 @@
 
 New in **Phase 1: Log weight** (brief: `docs/superpowers/specs/2026-12-01-log-weight-design.md`). Settings reuses this sheet later.
 
+> **Phase 2 (Settings):** this sheet also opens from the Settings Goal row, where no weight may be logged yet. Changes: the no-weight copy, imperial copy (`design/pages/settings.md` §9 and §11.2), the overlay host covering the navigation bar (DESIGN.md §5.11), and the stacked `fill` layout at large font scale (DESIGN.md §5.18, which supersedes §7 "never two rows of items"). Focus returns to the control that opened it (goal meta, "Set a goal", or the Settings Goal row).
+
 ## 1. Summary
 
 - **Job:** set, change or clear the weight goal: a direction (lose / gain / maintain) and a target weight. The goal drives the weight card's goal meta, `To target`, and the goal-direction colouring of the stats.

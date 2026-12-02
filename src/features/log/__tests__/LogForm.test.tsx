@@ -14,12 +14,12 @@ beforeEach(async () => {
   await migrateDbIfNeeded(db);
 });
 
-async function setup(mode: 'new' | 'edit', seed: [string, number][] = []) {
+async function setup(mode: 'new' | 'edit', seed: [string, number][] = [], units: 'metric' | 'imperial' = 'metric') {
   for (const [date, kg] of seed) await upsertMeasurement(db, 'weight', date, kg);
   const entries = await listMeasurements(db, 'weight');
   const onSaved = jest.fn();
   const onDeleted = jest.fn();
-  await render(<LogForm mode={mode} today={TODAY} entries={entries} db={db} onSaved={onSaved} onDeleted={onDeleted} />);
+  await render(<LogForm mode={mode} today={TODAY} entries={entries} db={db} onSaved={onSaved} onDeleted={onDeleted} units={units} />);
   return { onSaved, onDeleted, entries };
 }
 
@@ -114,12 +114,46 @@ describe('LogForm', () => {
     const { onSaved } = await setup('new');
     await fireEvent.changeText(input(), '82.4');
     const button = save();
-    // fireEvent resolves with the handler's promise, so both presses land before the write resolves.
+    // A press resolves only after its write, so each press's own act is let finish (one macrotask) before the next.
+    const tick = () => new Promise((r) => setImmediate(r));
     const first = fireEvent.press(button);
+    await tick();
     const second = fireEvent.press(button);
-    await act(async () => release());
-    await Promise.all([first, second]);
+    await tick();
+    await act(async () => {
+      release();
+      await Promise.all([first, second]);
+    });
     expect(runSpy).toHaveBeenCalledTimes(1);
     expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  describe('imperial', () => {
+    const lb = () => screen.getByLabelText('Weight in pounds');
+
+    test('copy and range in lb', async () => {
+      await setup('new', [['2026-11-30', 82.6]], 'imperial');
+      expect(screen.getByText('Last: 182.1 lb, yesterday')).toBeTruthy();
+      await fireEvent.changeText(lb(), '900');
+      await fireEvent.press(save());
+      expect(await screen.findByText('Enter a weight between 44.1 and 881.8 lb.')).toBeTruthy();
+      await fireEvent.changeText(lb(), 'abc');
+      expect(await screen.findByText('Enter a number, like 181.7.')).toBeTruthy();
+    });
+
+    test('180.0 lb is stored unrounded so it reads back as 180.0 lb', async () => {
+      const { onSaved } = await setup('new', [], 'imperial');
+      await fireEvent.changeText(lb(), '180.0');
+      await fireEvent.press(save());
+      expect(await rows()).toEqual([[TODAY, 180 * 0.45359237]]);
+      expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ announcement: 'Weight saved: 180.0 pounds for today.' }), 180 * 0.45359237, TODAY);
+    });
+
+    test('an untouched edit keeps the stored kg', async () => {
+      await setup('edit', [[TODAY, 80]], 'imperial');
+      expect(lb().props.value).toBe('176.4');
+      await fireEvent.press(save());
+      expect(await rows()).toEqual([[TODAY, 80]]);
+    });
   });
 });

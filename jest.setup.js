@@ -13,3 +13,15 @@ jest.mock('@expo/ui/jetpack-compose', () => ({
   Host: ({ children }) => children,
   DatePickerDialog: () => null,
 }));
+// Skia needs its native module. Without a snapshot the theme reveal applies instantly; tests can resolve one.
+jest.mock('@shopify/react-native-skia', () => ({
+  Canvas: () => null,
+  Group: () => null,
+  Image: () => null,
+  Skia: { Path: { Circle: () => ({}) } },
+  makeImageFromView: jest.fn(() => Promise.reject(new Error('no snapshot in tests'))),
+}));
+// The mocked View's measureInWindow never calls back; the theme reveal origin waits on it.
+require('react-native').View.prototype.measureInWindow = function (cb) {
+  cb(0, 0, 0, 0);
+};

@@ -1,5 +1,7 @@
 # Log sheet
 
+> **Phase 2 (Settings):** every kg string follows Settings → Units. The imperial copy (unit, helpers, errors 44.1–881.8 lb, conflict, delete dialog, labels) is in `design/pages/settings.md` §11.2. The sheet and its dialog cover the navigation bar (DESIGN.md §5.11).
+
 Revised 2026-12-01 for **Phase 1: Log weight** (brief: `docs/superpowers/specs/2026-12-01-log-weight-design.md`). This phase renders the weight-only sheet. The component stays built for three types: waist and steps plug in later by adding the type control back (see §3, "Later phases"), with no change to anything below it.
 
 ## 1. Summary

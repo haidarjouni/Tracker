@@ -4,7 +4,7 @@ The app is the logo, opened up. The mark is one monoline, round-capped stroke: a
 
 Mode: **Operate.** The user opens the app every morning to log one number and see which way they are trending. Standard Material 3 structure (navigation bar, bottom sheet, dialogs, snackbars), native controls, high scanability. The brand lives in the details below, not in decoration.
 
-Physical scene: one person, at home, early morning beside the scale, often in low light, then again in the evening for steps. That is why dark is the reference theme. Light mode is a full, separately checked scheme for daytime use, and the app follows the system setting.
+Physical scene: one person, at home, early morning beside the scale, often in low light, then again in the evening for steps. That is why dark is the reference theme. Light mode is a full, separately checked scheme for daytime use. The app follows the system setting by default, and the user can pin Light or Dark in Settings (Phase 2).
 
 ## How each major choice comes from the logo
 

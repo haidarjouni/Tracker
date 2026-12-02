@@ -1,6 +1,56 @@
 # Dashboard
 
 > **Two parts.** The **Phase 1 slice** right below is what ships in Phase 1: Log weight (brief: `docs/superpowers/specs/2026-12-01-log-weight-design.md`). Wherever it conflicts with the **full v1 spec** further down, the slice wins for this phase. The full v1 spec stays as the target for later phases; its motion tokens read through DESIGN.md §4.10.
+>
+> **Phase 2 (Settings, brief `docs/superpowers/specs/2026-12-02-settings-design.md`)** changes the slice in three places only, listed directly below and marked "(Phase 2)" inline: the navigation bar, unit-aware copy, and the snackbar position. Everything else in the slice is unchanged.
+
+---
+
+## Phase 2 changes
+
+### Q1. Navigation bar
+
+- The Dashboard becomes the first tab of a bottom navigation bar (DESIGN.md §5.4): **Dashboard** (`bar-chart-2`, selected here) and **Settings** (`settings`). History will be inserted between them later. The route moves to `src/app/(tabs)/index.tsx`.
+- The top app bar is unchanged (logo + `+`). There is no settings icon: the navigation bar is the only way to Settings.
+- Layout: the scroll content ends with `space-12` + the navigation bar height (80) + the bottom inset (was `space-12` + the bottom inset). The bar is fixed and absorbs the bottom inset; cards scroll under nothing.
+- Sheets (log, goal), their scrim and the delete dialog render in the overlay host and cover the navigation bar (DESIGN.md §5.11). While one is open, the bar is hidden from TalkBack.
+- No motion on tab switch. Returning to the Dashboard plays no entrance and no odometer (DESIGN.md §4.5, §4.9). Values changed meanwhile (units, a goal set in Settings) are simply there.
+- Back on the Dashboard with nothing open still exits the app.
+
+```
+│ │ vs last week         4-week rate    │ │
+│ │ −0.4 kg              −0.3 kg/wk     │ │
+│ └─────────────────────────────────────┘ │
+│                                         │
+│ ┌ snackbar (when shown) ──────────────┐ │  16 above the bar
+│ └─────────────────────────────────────┘ │
+├─────────────────────────────────────────┤
+│     [▮ ▭ ▮]                 ⚙           │  navigation bar 80 + inset
+│    Dashboard             Settings       │
+└─────────────────────────────────────────┘
+```
+
+### Q2. Units
+
+The weight shown and typed on the Dashboard, the log sheet and the goal sheet follows Settings → Units. Every `kg` becomes `lb`, `kg/wk` becomes `lb/wk`, and spoken "kilograms" becomes "pounds", with 1 decimal, converted from stored kg at display time. The full imperial copy table, including the log sheet and goal sheet, is in `design/pages/settings.md` §11.2. Dashboard strings:
+
+| Where | Metric | Imperial |
+|---|---|---|
+| First-run sub-line | Weight is in kg. | Weight is in lb. |
+| Log card sub-line | Last: 82.6 kg, yesterday | Last: 182.1 lb, yesterday |
+| Today's value, edit label | 82.4 kg · Edit today's weight, 82.4 kilograms | 181.7 lb · Edit today's weight, 181.7 pounds |
+| Goal meta | Goal: lose to 78.0 kg | Goal: lose to 172.0 lb |
+| Stats | 82.6 kg · 4.6 kg to go · −0.4 kg · −0.3 kg/wk | 182.1 lb · 10.1 lb to go · −0.9 lb · −0.7 lb/wk |
+| Snackbars | Weight saved: 82.4 kg for yesterday · Weight updated: 82.4 kg for Mon 30 Nov | Weight saved: 181.7 lb for yesterday · Weight updated: 181.7 lb for Mon 30 Nov |
+| Announcements | Weight saved: 82.4 kilograms for today. · Goal saved: lose to 78.0 kilograms. | Weight saved: 181.7 pounds for today. · Goal saved: lose to 172.0 pounds. |
+
+- Goal-direction colouring and the maintain tolerances still compare in stored kg. Only the display converts.
+- Longest imperial strings at 360 dp: "881.8 lb" (`headline`) and "−27.3 lb/wk" (`stat`). They follow the existing overflow rule: never truncate, the unit wraps under the value.
+- A unit change made in Settings shows on the Dashboard without motion (no odometer: the data did not change).
+
+### Q3. Snackbar position
+
+Snackbars sit 16 dp above the top of the navigation bar (DESIGN.md §5.13), no longer above the bottom system inset. They live in the overlay host. A snackbar with Undo ("Entry deleted", "Goal cleared") survives a switch to Settings and back, and its Undo still works.
 
 ---
 
@@ -12,13 +62,13 @@
 - **Audience and scene:** as §1 below: the owner, every morning beside the scale, low light, one hand, 10–30 s visits.
 - **Mode:** Operate.
 - **Primary action:** "Log weight" (amber `filled`, log card state A).
-- **Design source:** `design/DESIGN.md` (§4 motion rewritten for this phase, §5.11 own sheet, §5.18 choice group, §5.19 odometer). Route `src/app/index.tsx`; the log sheet and goal sheet are in-tree overlays on this screen.
+- **Design source:** `design/DESIGN.md` (§4 motion rewritten for this phase, §5.11 own sheet, §5.18 choice group, §5.19 odometer). Route `src/app/index.tsx` (Phase 2: `src/app/(tabs)/index.tsx`); the log sheet and goal sheet are in-tree overlays on this screen.
 - **In:** top app bar (logo + `+`), log card (states A, B, first run), weight card (header + goal meta + 2 × 2 stats), goal sheet entry, snackbar, motion.
-- **Out (later phases):** navigation bar, waist prompt, steps cards, waist card, chart block, range tabs, readout row, now-dot.
+- **Out (later phases):** navigation bar (added in Phase 2, Q1), waist prompt, steps cards, waist card, chart block, range tabs, readout row, now-dot.
 
 ### P2. Layout
 
-Single scrolling column inside safe areas, edge-to-edge behind transparent system bars. Gutter `space-4`, cards stacked with `space-3` gaps, content max width 640 centered. No navigation bar: bottom padding `space-12` + the bottom system inset.
+Single scrolling column inside safe areas, edge-to-edge behind transparent system bars. Gutter `space-4`, cards stacked with `space-3` gaps, content max width 640 centered. No navigation bar: bottom padding `space-12` + the bottom system inset. (Phase 2: navigation bar added, padding per Q1.)
 
 ```
 ┌ status bar (transparent) ───────────────┐
@@ -71,6 +121,7 @@ Vertical rhythm:
 | Goal sheet | `design/pages/goal-sheet.md` | |
 | Log sheet | `design/pages/log-sheet.md` | |
 | Snackbar | Snackbar §5.13 | Only for invisible effects (P8) |
+| Navigation bar (Phase 2) | Navigation bar §5.4 | Dashboard selected (Q1) |
 
 Stats, colouring and sub-labels follow §8 "Goal-direction colouring" below unchanged (lose / gain / maintain rules, "Steady", "away from goal", "to go", "Reached" + `check` 16 in `positive`). With no goal: no stat is coloured, no goal meta, `To target` shows "—" with the "Set a goal" link.
 
@@ -82,7 +133,7 @@ As §5 and §6 below. Additions: goal meta chevron `text-secondary`; "Set a goal
 
 | State | Log card | Weight card |
 |---|---|---|
-| **First run** (no weight entries) | A, title "Log your first weight", sub-line "Weight is in kg." | Not rendered (no gap left) |
+| **First run** (no weight entries) | A, title "Log your first weight", sub-line "Weight is in kg." (Phase 2: "Weight is in lb." in imperial) | Not rendered (no gap left) |
 | **Not logged today** | A, "Last: 82.6 kg, yesterday" (older: "Last: 82.6 kg, Sat 28 Nov") | Shown with current stats |
 | **Logged today** | B: value + edit icon | Shown |
 | **1 entry** | normal | `7-day average` = that value; `vs last week` "—" + "Needs last week's data"; `4-week rate` "—" + "Needs 4 weeks of data"; `To target` per goal |
@@ -90,7 +141,7 @@ As §5 and §6 below. Additions: goal meta chevron `text-secondary`; "Set a goal
 | **No goal** | — | No meta; `To target` "—" + "Set a goal" link; nothing coloured |
 | **Goal reached** | — | `To target` "Reached" + `check`, `positive` |
 | **Loading** | The splash stays up until migrations and the first dashboard read finish (decided, P11). If the read takes > 500 ms the splash hides anyway and skeletons show (§5.16): log card skeleton as §9 below; weight card skeleton = title bar + four stat blocks (64 × 28) | |
-| **Database error** | As §9 below (centered block, "Try again"), no navigation bar | |
+| **Database error** | As §9 below (centered block, "Try again"). Phase 2: the navigation bar stays | |
 | **Midnight / resume** | "Today" is recomputed on return to the foreground; B → A happens **without motion** (resume never animates) | Stats update without motion |
 
 Overflow: as §9 below. Longest Phase 1 strings at 360 dp in a ~150 dp column: "400.0 kg" (`headline`), "−12.4 kg/wk" (`stat`). Never truncate; the unit wraps under the value if needed. Font scale ≥ 1.3: the 2 × 2 grid becomes a vertical list (label left, value right, 48 rows), per DESIGN.md §5.6.
@@ -220,11 +271,11 @@ Rejected for this phase (gate): odometer or entrance on resume (daily, delays re
 | Goal cleared | Yes, but destructive and instant | Goal cleared · Undo (10 s) | the snackbar; after Undo: "Goal restored." |
 | Undo fails | — | Couldn't undo. The entry is still deleted. · Couldn't undo. Your goal is still cleared. (no action, 4 s) | the snackbar |
 
-Snackbar sits 16 dp above the bottom system inset (no navigation bar this phase).
+Snackbar sits 16 dp above the bottom system inset (no navigation bar this phase). Phase 2: 16 dp above the navigation bar (Q3).
 
 ### P9. Accessibility (slice)
 
-- Focus order: logo header → `+` "Log weight" → log card (title, button or value, edit) → weight card (title, goal meta, `7-day average`, `To target` incl. "Set a goal", `vs last week`, `4-week rate`).
+- Focus order: logo header → `+` "Log weight" → log card (title, button or value, edit) → weight card (title, goal meta, `7-day average`, `To target` incl. "Set a goal", `vs last week`, `4-week rate`) → navigation bar (Dashboard, Settings; Phase 2).
 - Goal meta label: "Goal: lose to 78.0 kilograms. Edit goal." "Set a goal" label: "Set a goal".
 - Odometer values expose the final value only (DESIGN.md §5.19); a roll is never announced digit by digit.
 - Undo button: labels "Undo delete" / "Undo clear goal", 48 dp target, reachable by swipe navigation; with TalkBack on, the snackbar waits until it is acted on, replaced or a sheet opens (DESIGN.md §5.13). Focus is never moved to it automatically.
@@ -237,7 +288,7 @@ Snackbar sits 16 dp above the bottom system inset (no navigation bar this phase)
 |---|---|
 | `+` label | Log weight |
 | Log card | Today's weight · Last: 82.6 kg, yesterday · Last: 82.6 kg, Sat 28 Nov · Log weight |
-| Log card first run | Log your first weight · Weight is in kg. |
+| Log card first run | Log your first weight · Weight is in kg. (imperial: Weight is in lb.) |
 | Edit icon | Edit today's weight, 82.4 kilograms |
 | Weight card | Weight · Goal: lose to 78.0 kg · Goal: gain to 85.0 kg · Goal: maintain 80.0 kg |
 | Stats | 7-day average · To target · vs last week · 4-week rate |
@@ -247,7 +298,7 @@ Snackbar sits 16 dp above the bottom system inset (no navigation bar this phase)
 
 ### P11. Assumptions and open decisions (slice)
 
-- Decided (user, 2026-12-01): first-run sub-line "Weight is in kg." (the old line pointed at Settings, which does not exist yet).
+- Decided (user, 2026-12-01): first-run sub-line "Weight is in kg." (the old line pointed at Settings, which does not exist yet). Phase 2: it follows the unit ("Weight is in lb.") and still does not point at Settings (brief example).
 - Decided (user, 2026-12-01): the splash stays up until migrations **and** the first dashboard read finish (local, typically < 50 ms; cap 500 ms), so the entrance plays on real numbers instead of skeletons. Implementer: this changes the root layout's `HideSplash` (today it hides after migrations only).
 - Decided (user, 2026-12-01): Undo on "Entry deleted" and "Goal cleared"; predictive back on sheets; light splash variant; scrim over the system bars. Specs in DESIGN.md §5.13, §5.11, §3.6.
 - Implementer notes, in this order before motion work:

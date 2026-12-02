@@ -13,7 +13,7 @@ describe('ChoiceGroup', () => {
     const onChange = jest.fn();
     await render(<ChoiceGroup variant="hug" label="Date" items={items} value="today" onChange={onChange} />);
     await fireEvent.press(screen.getByText('Yesterday'));
-    expect(onChange).toHaveBeenCalledWith('yesterday');
+    expect(onChange).toHaveBeenCalledWith('yesterday', expect.any(Function));
   });
 
   test('exposes radios', async () => {

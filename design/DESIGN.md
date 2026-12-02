@@ -19,7 +19,7 @@ Rules for implementers:
 
 ## 1. Colour
 
-Theme follows the system (`userInterfaceStyle: automatic`). Dark is the reference theme; light is designed, not inverted. Material You dynamic colour is **off**: the palette is the brand.
+Theme is a user choice (Phase 2): **System / Light / Dark** in Settings → Appearance, default **System**. System follows the phone (`userInterfaceStyle: automatic` stays in `app.json`); Light and Dark override it at runtime (`Appearance.setColorScheme`). The app's effective theme drives everything the app owns: colour tokens, the navigation bar, status-bar and navigation-bar **icon colours** (they follow the app's theme, not the phone's), and native pickers (the Compose date picker). The one exception is the splash, which is a build-time resource and follows the phone (§3.6). The stored choice is read and applied before the splash hides, so the first app frame is already in the chosen theme. A user-initiated change plays the theme reveal (§4.12); a change made by the phone while System is selected applies instantly. Dark is the reference theme; light is designed, not inverted. Material You dynamic colour is **off**: the palette is the brand.
 
 ### 1.1 Brand palette (fixed by the logo kit)
 
@@ -64,7 +64,7 @@ Theme follows the system (`userInterfaceStyle: automatic`). Dark is the referenc
 | `inverse-text` | `#0D1113` | `#F2F5F4` | Snackbar text |
 | `scrim` | `#000000` @ 60% | `#0D1113` @ 40% | Behind sheets and dialogs |
 
-Status/navigation bar: edge-to-edge, transparent; icons light in dark theme, dark in light theme.
+Status/navigation bar: edge-to-edge, transparent; icons light in the app's dark theme, dark in the app's light theme (the app's effective theme, §1, not the phone's). Exceptions under scrims: §5.11 table.
 
 ### 1.3 Contrast record (WCAG 2.x, computed)
 
@@ -204,11 +204,11 @@ Use the files in `design/logo/final/`, never retype `tracker`.
 | Dashboard top app bar (leading) | `tracker-horizontal-on-dark.svg` / `-on-light.svg` | 24 dp tall (≈112 dp wide, above the 96 dp minimum) |
 | Splash, dark theme | `assets/images/splash-icon.png` (= `design/logo/export/expo/splash-icon.png`, Paper letter + amber dot) on `#0D1113` (`bg` dark) | 120 dp (in `app.json`) |
 | Splash, light theme (Phase 1) | New `assets/images/splash-icon-light.png`: render `design/logo/final/tracker-symbol-on-light.svg` (Ink letter + deep-amber dot, same geometry and padding as `splash-icon.svg`) to a 1024 × 1024 transparent PNG, on `#F2F5F4` (`bg` light) | 120 dp |
-| Settings "About" footer | `tracker-stacked-on-dark.svg` / `-on-light.svg` | 64 dp tall |
+| Settings "About" footer (later phase; not in Phase 2) | `tracker-stacked-on-dark.svg` / `-on-light.svg` | 64 dp tall |
 
 Clear space ≥ the dot's diameter.
 
-Splash config (implementer task, `app.json`, `expo-splash-screen` plugin): the top-level `backgroundColor` / `image` become the light variant (`#F2F5F4`, `./assets/images/splash-icon-light.png`), and a `dark` object carries the current dark values (`backgroundColor` `#0D1113`, `image` `./assets/images/splash-icon.png`); `imageWidth` stays 120. The splash then matches the theme the app opens in, so the cold-start entrance never starts from an Ink flash in light mode. Needs a new build (plugin config is native). The splash hides without a fade on Android (`SplashScreen.setOptions({ fade })` is iOS-only per the SDK 58 docs), so the entrance (§4.5) starts on the hide frame.
+Splash config (implementer task, `app.json`, `expo-splash-screen` plugin): the top-level `backgroundColor` / `image` become the light variant (`#F2F5F4`, `./assets/images/splash-icon-light.png`), and a `dark` object carries the current dark values (`backgroundColor` `#0D1113`, `image` `./assets/images/splash-icon.png`); `imageWidth` stays 120. The splash then matches the theme the app opens in, so the cold-start entrance never starts from an Ink flash in light mode. Needs a new build (plugin config is native). Phase 2: the splash follows the **phone's** theme, because it cannot read the user's choice. When the user has pinned Light or Dark against the phone, the splash shows the phone's variant and the first app frame is already the chosen theme. This is accepted (brief 2026-12-02). No crossfade is added; the cold-start entrance (§4.5) plays as usual. The splash hides without a fade on Android (`SplashScreen.setOptions({ fade })` is iOS-only per the SDK 58 docs), so the entrance (§4.5) starts on the hide frame.
 
 ---
 
@@ -216,7 +216,7 @@ Splash config (implementer task, `app.json`, `expo-splash-screen` plugin): the t
 
 Personality: **calm and precise**, built on **Material 3 Expressive, standard motion scheme, everywhere**. Springs, not curves: they start from the current position and velocity, so an interrupted motion (a fast second tap, a drag released mid-flight) never jumps. No visible overshoot anywhere (user decision 2026-12-01; the old `spring-land` settle is gone). The expressive scheme (spatial ζ below 0.9) is **never** used: its springs bounce.
 
-Motion only does one of three jobs: confirm a touch (press feedback), show where something came from or went (sheet, entrance), or make a changed number legible (odometer). Everything runs on the UI thread (Reanimated worklets, Gesture Handler). No animation is driven by per-frame React state, so the JS work of a save (DB write, dashboard re-read, re-render) cannot make a frame drop.
+Motion only does one of three jobs: confirm a touch (press feedback), show where something came from or went (sheet, entrance, theme reveal), or make a changed number legible (odometer). Everything runs on the UI thread (Reanimated worklets, Gesture Handler). No animation is driven by per-frame React state, so the JS work of a save (DB write, dashboard re-read, re-render) cannot make a frame drop.
 
 Source of the numbers: androidx Compose `StandardMotionTokens.kt` (androidx-main, read 2026-12-01). Spatial springs move position, size and shape; effects springs change colour and opacity (M3 convention).
 
@@ -228,7 +228,7 @@ All springs use mass 1. Reanimated 4 `withSpring` cannot combine `dampingRatio` 
 |---|---|---|---|---|---|---|---|
 | `spring-spatial-fast` | fastSpatial | 0.9 | 1400 | `{ mass: 1, stiffness: 1400, damping: 67.3 }` | ≈ 140 ms | 0.15% (invisible) | Press scale, choice indicator slide, small elements |
 | `spring-spatial-default` | defaultSpatial | 0.9 | 700 | `{ mass: 1, stiffness: 700, damping: 47.6 }` | ≈ 195 ms | 0.15% | Sheet close and drag-return, card height changes, entrance rise, odometer digits, dialog scale |
-| `spring-spatial-slow` | slowSpatial | 0.9 | 300 | `{ mass: 1, stiffness: 300, damping: 31.2 }` | ≈ 300 ms | 0.15% | Sheet open (paired with the IME, see §5.11), progress fill (steps phase) |
+| `spring-spatial-slow` | slowSpatial | 0.9 | 300 | `{ mass: 1, stiffness: 300, damping: 31.2 }` | ≈ 300 ms | 0.15% | Sheet open (paired with the IME, see §5.11), theme reveal radius (§4.12), progress fill (steps phase) |
 | `spring-effects-fast` | fastEffects | 1.0 | 3800 | `{ mass: 1, stiffness: 3800, damping: 123.3 }` | ≈ 105 ms | 0 | Outgoing opacity, outline fade, exits of transient UI |
 | `spring-effects-default` | defaultEffects | 1.0 | 1600 | `{ mass: 1, stiffness: 1600, damping: 80 }` | ≈ 165 ms | 0 | Incoming opacity, colour changes, **shape morphs** (§4.4) |
 | `spring-effects-slow` | slowEffects | 1.0 | 800 | `{ mass: 1, stiffness: 800, damping: 56.6 }` | ≈ 235 ms | 0 | Reserved (no Phase 1 use) |
@@ -258,6 +258,7 @@ Retired (do not use): `dur-standard`, `dur-range`, `dur-sheet-in`, `dur-sheet-ou
 | `delay-follow` | 100 ms | From "sheet starts closing" to "the dashboard responds" (log card state change, goal meta). Lets the scrim clear enough that the change is seen, without waiting for the sheet to finish |
 | `delay-cascade` | 60 ms | From a cause to its effect on the dashboard (today's value → the stats it moves) |
 | `snackbar-hold` | 4000 ms | Snackbar time on screen without an action (M3 "short"; not a motion, listed so it lives in one place) |
+| `reveal-overscan` | 24 dp | Phase 2. Extra radius beyond the farthest window corner, so the theme reveal (§4.12) passes the corner while the spring is still moving fast, instead of crawling through its last 1% |
 | `snackbar-hold-action` | 10000 ms | Snackbar time on screen with an Undo action (M3 "long"). Passed through Android's recommended timeout (React Native `AccessibilityInfo.getRecommendedTimeoutMillis`), so users who set a longer "Time to take action" get it |
 
 Budget: no choreographed sequence (cold start, save, delete) takes longer than ~450 ms from its trigger to the last element at rest, and the first readable number appears within ~150 ms.
@@ -309,6 +310,7 @@ When Android "Remove animations" is on (read once at start with Reanimated `useR
 - Colour changes: instant.
 - Odometer: instant swap of the whole value.
 - Cold-start entrance: off; cards are simply there.
+- Theme reveal (§4.12): off. The theme switches instantly, with no overlay and no fade.
 - Drag stays 1:1 (user-driven); release snaps to the end state with a `dur-quick` fade when closing.
 
 ### 4.9 What never animates
@@ -316,7 +318,9 @@ When Android "Remove animations" is on (read once at start with Reanimated `useR
 - Stat numbers counting up or down through intermediate values (the odometer moves each changed digit once, straight to its new value).
 - Anything on app open except the cold-start entrance; the odometer on app open.
 - Entrance on resume, after a sheet closes, or after navigation.
-- Chart line draw-on (chart phase), navigation-bar tab switches (later phases), History list rows entering.
+- Chart line draw-on (chart phase), navigation-bar tab switches (Phase 2: screen content and the indicator change instantly), History list rows entering.
+- Unit changes (kg ↔ lb): values re-render in the new unit with no roll or crossfade. A moving number would suggest that the data changed.
+- A theme change the user did not tap (the phone switches while System is selected): instant, no reveal.
 - Anything that tracks a finger: the sheet while dragged, the sheet's predictive-back scale while the back gesture runs, the chart scrub marker (1:1, no easing, no spring until release).
 - The keyboard (system-owned): the sheet follows it frame by frame, it never animates on its own schedule.
 - Typed characters in the numeric input.
@@ -324,7 +328,7 @@ When Android "Remove animations" is on (read once at start with Reanimated `useR
 
 ### 4.10 Mapping for specs written before Phase 1
 
-`history.md`, `settings.md` and the full v1 part of `dashboard.md` still name retired tokens. Until they are revised, read them as:
+`history.md` and the full v1 part of `dashboard.md` still name retired tokens (`settings.md` was rewritten on springs in Phase 2). Until they are revised, read them as:
 
 | Old | Now |
 |---|---|
@@ -360,6 +364,7 @@ motion: {
   delayCascade: 60,
   snackbarHold: 4000,
   snackbarHoldAction: 10000,
+  revealOverscan: 24, // Phase 2, §4.12
 }
 // radius gains xs: '8px'
 ```
@@ -371,6 +376,26 @@ Implementer checks before building motion (Phase 1):
 2. Splash: hide it only after migrations **and** the first dashboard read (cap 500 ms, then skeletons) in the root layout's `HideSplash`; light/dark splash config per §3.6.
 3. Keyboard: try IME tracking without a new library first; `react-native-keyboard-controller` is approved by the user if needed.
 4. Predictive back: set `android.predictiveBackGestureEnabled: true` in `app.json` and run the feasibility check in §5.11 before building the gesture-following part.
+
+### 4.12 Theme reveal (Phase 2)
+
+The one authored motion in Settings. When the user picks a theme that changes what the screen looks like, the new theme grows as a circle out of the option they tapped until it covers the whole window, navigation bar included. The new theme should feel like it spreads out from the user's finger: one decelerating stroke, no bounce, no ring or glow on its edge. Gate: rare (theme changes a few times a week at most), purpose = preventing a jarring full-screen colour flip and showing its cause. It passes.
+
+| Step | What happens |
+|---|---|
+| 1. Trigger | A Theme item (§5.18 in Settings) becomes selected **and** the effective theme changes (dark ↔ light). The selection is committed on release, like any choice item |
+| 2. Capture | Snapshot of the root view: the full window, edge to edge, including the area under the transparent status bar and the navigation bar with its bottom inset. Target < 100 ms on `Medium_Phone_API_35`. Nothing changes on screen while it is taken (the pressed item may still show its ripple; that is captured and fine) |
+| 3. Cover | The snapshot is shown as an opaque full-window overlay, above every other layer (screens, navigation bar, snackbar, sheets, dialogs), pixel-aligned with what it replaces. Not even one frame may be offset under the status bar. The overlay blocks all touches |
+| 4. Switch | Only once the overlay is on screen: the theme switches underneath (colour variables, navigation theme, status- and navigation-bar icon style). Bar icons flip on this frame (system-drawn, instant). The theme item's indicator **jumps** to its new place under the overlay, so the reveal shows it already there |
+| 5. Reveal | A circular hole is cut in the snapshot. Centre = the layout centre of the newly selected item in window coordinates, whatever the input (touch, TalkBack, Switch Access, keyboard). Radius 0 → (distance from that centre to the farthest window corner) + `reveal-overscan` (24 dp), on `spring-spatial-slow` (ζ 0.9, stiffness 300; settles ≈ 300 ms). Edge: hard and anti-aliased, with no feather, stroke, shadow or scale on the snapshot. The new theme is live under the hole (no second snapshot) |
+| 6. Remove | The overlay is removed on the first frame the radius is ≥ the farthest-corner distance (≈ 250 ms, because the overscan lets it cross the corner before the spring's slow tail). The spring is not waited for. No stale frame may remain: the overlay and its image are released on that frame |
+
+Rules:
+- **No reveal, instant switch,** when: Reduced motion is on (§4.8: no fade either; the user chose instant); the effective theme does not change (System picked while the phone matches the current theme; Light or Dark picked when it is already showing); the snapshot fails or the overlay cannot be shown (switch instantly and tell the user nothing); the phone changes theme while System is selected.
+- **Interruptions:** touches are blocked for the reveal (≈ 250 ms). System Back during the reveal ends it on that frame (overlay removed, new theme stays), then Back acts normally. The app leaving the foreground mid-reveal ends it the same way. A second theme change cannot start while one runs.
+- **Layers above the snapshot:** none. A snackbar, sheet or dialog that is visible at the moment of capture is part of the snapshot and is revealed in its new colours like everything else.
+- **Accessibility:** focus stays on the selected item. The reveal is not announced; the radio's checked state is the announcement.
+- **Implementation latitude:** the mechanism (Skia snapshot + clip or mask, or the native fallback named in the brief) is the builder's, as long as steps 2–6 and the rules above hold.
 
 ---
 
@@ -407,7 +432,36 @@ Small top app bar, 64 tall, `bg` fill, no divider at rest; on scroll, fill becom
 
 ### 5.4 Navigation bar (new)
 
-Material 3 navigation bar, 80 tall + bottom inset, fill `surface`, top `stroke-hairline` `line`. Three destinations: Dashboard (`bar-chart-2`), History (`list`), Settings (`settings`). Labels always visible (`label` at 12 sp). Selected: indicator pill 64 × 32 `accent-container`, icon `on-accent-container`, label `text`. Unselected: icon and label `text-secondary`. No motion on switch (high frequency); the indicator appears instantly.
+Material 3 navigation bar, **drawn in JS** from our tokens (a custom tab bar for expo-router's JS `Tabs`, Phase 2). It is not the native `NativeTabs` bar, so it recolours with the theme and is captured by the theme reveal snapshot (§4.12).
+
+Destinations:
+- **Phase 2: two.** Dashboard (`bar-chart-2`) and Settings (`settings`).
+- **Later:** History (`list`) is inserted **between** them (Dashboard, History, Settings). Build the bar from a list of entries, so adding History is one more entry and the layout recomputes equal widths.
+- Two destinations is below M3's three-destination minimum. The brief accepts this for one phase.
+
+Anatomy:
+- Height 80 + the bottom system inset. Fill `surface`, extending behind the gesture area. Top `stroke-hairline` in `line`.
+- Destinations share the width equally. With two at 412 dp, each column is 206 wide. The whole column is the touch target.
+- Each destination: a 64 × 32 indicator area, 12 dp from the bar top, with the `icon-md` 24 icon centred in it. Under it, `space-1` (4) then the label: `label` weight (600) at 12/16 sp, tracking 0.01 em, always visible, centred, one line. At large font scales the label wraps to two lines and the bar grows; it is never truncated.
+
+States:
+| State | Indicator | Icon | Label |
+|---|---|---|---|
+| Selected | pill 64 × 32 `accent-container`, `radius-full` | `on-accent-container` | `text` |
+| Unselected | none | `text-secondary` | `text-secondary` |
+| Pressed | ripple `text` 12% bounded to the 64 × 32 pill shape | — | — |
+| Focus-visible | 2 dp `focus` ring around the 64 × 32 indicator area | — | — |
+
+Contrast: `on-accent-container` on `accent-container` 7.9 / 16.0, `text-secondary` on `surface` 7.6 / 6.5.
+
+Behaviour:
+- **No motion on switch** (high frequency, §4.9). The indicator, icon colours and screen content change on the same frame. No press scale (tapped many times a day); ripple only.
+- Tapping the selected destination does nothing this phase.
+- Each tab keeps its own state (scroll position, an open snackbar's Undo; see §5.13).
+- Back: on Settings (later also History) Back goes to the Dashboard, instantly. On the Dashboard with nothing open, Back exits with the system's back-to-home preview.
+- Layering: the bar sits above screen content and **below** the snackbar, sheet scrims, sheets, dialogs and the theme reveal overlay (one overlay host in the tab layout, §5.11). While a sheet or dialog is open, the bar is under the scrim and hidden from TalkBack (`importantForAccessibility="no-hide-descendants"`), like the screen content.
+- Accessibility: `tablist`. Each destination is role `tab` with label "Dashboard" / "Settings" (later "History") and its selected state. Focus order: after the screen's content.
+- Reduced motion: nothing to change (it has no motion).
 
 ### 5.5 Card
 
@@ -422,6 +476,8 @@ Stats row: three stats in equal columns, gap `space-3`. At font scale ≥ 1.3 th
 ### 5.7 Range tabs (new)
 
 Segmented control: track `surface-sunken`, `radius-full`, height 40 visual inside a 48 touch row, full card width. Five equal segments: `1W` `1M` `3M` `1Y` `All` (`label`). Selected segment: pill thumb in `surface` (dark) / `surface` with `elevation-0` and `outline` 1 dp border (light), text `text`. Unselected text `text-secondary`. Thumb slides between segments (translateX + width, `spring-spatial-fast`; reduced motion: instant). Accessibility: role `tablist`, each segment role `tab`, labels "1 week", "1 month", "3 months", "1 year", "All time", selected state exposed.
+
+Range tabs are for switching a **view** (chart range) only. Stored settings (Settings → Theme, Units) use the Choice group `fill` (§5.18), not range tabs (Phase 2 decision; see `design/pages/settings.md` §4). Open for the chart phase: the light-theme thumb's `outline` border is 2.6:1 against the `surface-sunken` track. Re-check it before range tabs are built.
 
 ### 5.8 Filter chips (new)
 
@@ -439,7 +495,17 @@ Phase 1 change: date chips no longer show a leading `check` when selected. The s
 
 ### 5.11 Bottom sheet (own component, Phase 1)
 
-Built in-tree on Reanimated + Gesture Handler (user decision 2026-12-01), **not** `@expo/ui` `BottomSheet`. One component hosts the log sheet and the goal sheet (later: Settings value sheets). One sheet open at a time. It is an overlay on the screen that opened it, not a route.
+Built in-tree on Reanimated + Gesture Handler (user decision 2026-12-01), **not** `@expo/ui` `BottomSheet`. One component hosts the log sheet and the goal sheet (the goal sheet opens from the Dashboard and from Settings). One sheet open at a time. It is not a route.
+
+Overlay host (Phase 2): sheets, their scrim, dialogs and the snackbar render in **one overlay host in the tab layout**, above both tab screens and the navigation bar. Screens render their sheets into it. Z-order, bottom to top:
+1. Tab screen.
+2. Navigation bar.
+3. Snackbar.
+4. Sheet scrim + sheet.
+5. Dialog scrim + dialog.
+6. Theme reveal overlay (§4.12).
+
+A sheet therefore slides up **over** the navigation bar, never behind it, and its scrim dims the bar. While a sheet or dialog is open, the screen content **and the navigation bar** are hidden from TalkBack. Nothing else changes: Back handling, the predictive-back scale, keyboard tracking, focus return and the Phase 1 choreography behave as before.
 
 Anatomy and tokens:
 - Scrim: full window, `scrim`. Its opacity is derived from the sheet position (1 at rest, 0 fully off-screen), so it fades with open, close and drag without its own animation.
@@ -486,19 +552,21 @@ System bars under the scrim (Phase 1):
 | Light | `bg` + one `scrim` (sheet open) | 2.6 | 6.7 | dark (unchanged) |
 | Light | `bg` + two `scrim` layers (dialog over a sheet) | 5.5 | 3.1 | **switch to light** |
 
-  Navigation bar area: covered by the sheet (`surface-raised`) or, under a dialog, `surface-raised` + `scrim` (light: dark icons 7.2), so its style never changes. Gesture-navigation handles adapt on their own.
+  Navigation bar area: covered by the sheet (`surface-raised`) or, under a dialog, `surface-raised` + `scrim` (light: dark icons 7.2), so its style never changes. Gesture-navigation handles adapt on their own. Phase 2: the app's navigation bar (§5.4) lies under the scrim and under the sheet, like screen content. "Theme" in this table means the app's effective theme (§1).
 - Timing: a style switch happens on the frame the dialog scrim passes 50% of its opacity (in and out), so the icons change while the scrim is mid-fade rather than before or after it. Bar icon changes are system-drawn and instant; there is nothing to animate.
 - On close everything returns to the screen's own style. If the scrim values change, recompute this table.
 
 ### 5.12 Dialog
 
-Material 3 basic dialog: `surface-raised`, `radius-sheet`, padding 24, title `title-lg`, body `body-sm` `text-secondary`, actions right-aligned `text` buttons (destructive confirm = `filled-danger`). Focus moves to the dialog title; Back cancels (no predictive transform on dialogs: Back commits straight to the exit motion). Its own `scrim` layer sits above any open sheet and covers the system bars; in light theme over a sheet, status-bar icons switch to light (§5.11 table).
+Material 3 basic dialog: `surface-raised`, `radius-sheet`, padding 24, title `title-lg`, body `body-sm` `text-secondary`, actions right-aligned `text` buttons (destructive confirm = `filled-danger`). Focus moves to the dialog title; Back cancels (no predictive transform on dialogs: Back commits straight to the exit motion). Its own `scrim` layer sits above any open sheet and covers the system bars and the app's navigation bar (overlay host, §5.11); in light theme over a sheet, status-bar icons switch to light (§5.11 table).
 
 Motion: enter opacity 0 → 1 (`spring-effects-default`) + scale 0.95 → 1 (`spring-spatial-default`), scrim opacity with `spring-effects-default`. Exit: opacity → 0 (`spring-effects-fast`), no scale. Reduced motion: `dur-quick` fade both ways.
 
 ### 5.13 Snackbar
 
-`inverse-surface`, `radius-sm`, `body-sm` `inverse-text`, 48 min height, horizontal margin 16 (max width 640), 16 above the navigation bar, or above the bottom system inset when a screen has no navigation bar (Phase 1). Announced to TalkBack as a polite live region.
+`inverse-surface`, `radius-sm`, `body-sm` `inverse-text`, 48 min height, horizontal margin 16 (max width 640). Announced to TalkBack as a polite live region.
+
+Position (Phase 2): bottom edge 16 dp **above the top of the navigation bar**. The bar stays visible and usable under it; the snackbar never covers the bar. It renders in the overlay host (§5.11), above the tab screens and the bar and below sheet scrims. It belongs to the app, not to one tab: **a tab switch does not dismiss it**, and its Undo still works from the other tab. Its timer keeps running across the switch.
 
 Without action: message only, padding 16 horizontal, 14 vertical; held `snackbar-hold` (4 s).
 
@@ -506,7 +574,7 @@ With action (Phase 1: **Undo** only, user decision 2026-12-01):
 - Anatomy: message left (`body-sm` `inverse-text`, max 2 lines, never truncated), one trailing text button right. Padding: 16 left, 8 right; the button is 48 tall (touch) with 12 horizontal padding. One line: 48 tall overall. If the message needs two lines, the snackbar grows to 68 and the button stays vertically centered. At font scale ≥ 1.5 the button moves below the message, right-aligned (M3 longer-action layout).
 - Button label: `label` (600) in `inverse-text`. Not amber: amber text on the dark theme's Paper snackbar is 1.8:1. Weight, position and the pressed ripple mark it as the action. Pressed: ripple in `inverse-text` at 12%, bounded to a `radius-xs` rounded rect; no scale (a text button).
 - Held for `snackbar-hold-action` (10 s, extended by Android's recommended timeout). The timer pauses while the snackbar is pressed or has TalkBack focus. With TalkBack on, it does not auto-dismiss at all: it stays until it is replaced, a sheet opens, or the user acts.
-- Dismissed early by: tapping Undo, a new snackbar, opening any sheet, the screen losing focus. Opening a sheet ends the Undo window, so an Undo can never collide with a newer edit of the same data.
+- Dismissed early by: tapping Undo, a new snackbar, or opening any sheet (on either tab). A tab switch is **not** a dismissal. Phase 2 drops Phase 1's "the screen losing focus" rule, since the snackbar now belongs to the app, not a screen. Opening a sheet ends the Undo window, so an Undo can never collide with a newer edit of the same data.
 - Undo is one-shot: after tapping, the snackbar exits at once and does not come back. The result is shown by the screen itself (page specs), plus a polite TalkBack announcement ("Entry restored." / "Goal restored."). No second "restored" snackbar.
 - Undo failure (write error): a new snackbar without action, "Couldn't undo. The entry is still deleted." / "Couldn't undo. Your goal is still cleared."
 - Accessibility: the button has a full label ("Undo delete", "Undo clear goal"); the live-region text is the message plus "Undo available". Focus is never moved to the snackbar automatically. Touch target 48 × ≥ 48.
@@ -518,6 +586,13 @@ Motion: enter opacity 0 → 1 (`spring-effects-default`) + translateY 8 → 0 (`
 ### 5.14 List row (History, Settings)
 
 Min 56 (one line) / 72 (two line), padding 16 horizontal, ripple full-bleed. Dividers: none between rows; month headers separate groups. Trailing value in `body` `text-secondary` (Settings) or date (History).
+
+**Settings variant (Phase 2, reusable by later sections):**
+- Shape: the pressable sits 8 dp inside each screen edge (within the 640 max column) with `radius-sm` corners. Inner padding is 8 horizontal, so the text still starts on the 16 dp gutter. The ripple (`text` 12%) and the focus ring are bounded to this shape, because the system allows no square corners.
+- Content: leading label in `body` `text`. Optional second line in `body-sm` `text-secondary` (two-line, min 72). Trailing value in `body` (tabular figures) `text-secondary`, then `chevron-right` `icon-sm` 20 `text-secondary` with a `space-2` gap when the row opens something. No leading icon unless a later spec needs one (Export / Import).
+- Overflow: when label and value do not fit on one line, the value moves under the label (two-line, 72) and the chevron stays vertically centred. The value is never truncated.
+- Pressed: ripple + `press-scale-wide` (`spring-spatial-fast`), no shape morph. Reduced motion: ripple only.
+- Accessibility: one focusable element, role `button`, label "<label>, <value spoken in full>" (e.g. "Goal, lose to 78.0 kilograms"). The chevron is hidden from TalkBack.
 
 ### 5.15 Progress bar (steps, new)
 
@@ -535,13 +610,13 @@ Motion: appears with height 0 → content (`spring-spatial-default` layout trans
 
 ### 5.18 Choice group (new, Phase 1)
 
-Single-select row with **one sliding selection indicator**. Used for date chips (§5.10) and the goal direction (goal sheet). Not a mode switch (that is Range tabs §5.7, neutral thumb); a choice group picks a value, so its selection takes the selection colour.
+Single-select row with **one sliding selection indicator**. Used for date chips (§5.10), the goal direction (goal sheet), and, from Phase 2, the Settings Theme (System / Light / Dark) and Units (kg, cm / lb, in) pickers. In the brief these are the "segmented control". Not a mode switch (that is Range tabs §5.7, neutral thumb); a choice group picks a value, so its selection takes the selection colour.
 
-| | `hug` (date chips) | `fill` (goal direction) |
+| | `hug` (date chips) | `fill` (goal direction, Settings theme and units) |
 |---|---|---|
 | Item width | label + padding 16 each side | equal share of the row |
 | Visual height / touch | 32 / 48 | 40 / 48 |
-| Row | left-aligned, gap `space-2`, wraps at large font scale | full width, gap `space-2`, one row always |
+| Row | left-aligned, gap `space-2`, wraps at large font scale | full width, gap `space-2`, one row; stacks vertically when a label would break inside a word (below) |
 | Label | `label` | `label` |
 
 States:
@@ -550,7 +625,8 @@ States:
 - Pressed: ripple bounded to the item, outline morphs `radius-full` → `radius-xs` (`spring-effects-default`), item scales to `press-scale` (`spring-spatial-fast`). Pressing previews the selected shape.
 - Focus-visible: 2 dp `focus` ring offset 2, following the current shape.
 - Disabled: not used in Phase 1.
-- Nothing selected (allowed; e.g. a goal not yet set): all items unselected, no indicator.
+- Nothing selected (allowed; e.g. a goal not yet set): all items unselected, no indicator. The Settings pickers always have one item selected.
+- `fill`, stacked (Phase 2): when any label would break inside a word at the current font scale (measured, not guessed), the group lays its items out vertically: full width, 40 visual / 48 touch each, gap `space-2`, same states. This supersedes goal-sheet.md §7 "never two rows of items". Settings "System" stacks from about 1.5× on 360 dp; the goal sheet's "Maintain" from about 1.3× (estimates; the measured rule decides).
 
 Motion on selection change:
 
@@ -562,9 +638,11 @@ Motion on selection change:
 | Labels | colour swap (`on-accent-container` ↔ `text-secondary`) | `spring-effects-default` |
 | First selection (nothing selected before) | indicator opacity 0 → 1 at the item, no slide, no scale | `spring-effects-default` |
 | Selected item's label changes width (Other date → `Tue 24 Nov`) | item width (layout transition) and indicator width, same spring | `spring-spatial-fast` |
-| Items wrapped onto two rows (large font) | indicator does not slide diagonally: fades out at the old item (`spring-effects-fast`) and in at the new one (`spring-effects-default`) | |
+| Items wrapped onto two rows, or a stacked `fill` group (large font) | indicator does not slide diagonally or vertically: fades out at the old item (`spring-effects-fast`) and in at the new one (`spring-effects-default`) | |
 
 Reduced motion: indicator jumps, colours swap instantly, no press scale or morph.
+
+Under a theme reveal (§4.12) the indicator jumps to the new item: the overlay covers the change and the reveal is the motion.
 
 Accessibility: `radiogroup` with a label (page specs give it); each item a `radio` with checked state; touch target 48 tall, ≥ 48 wide.
 
@@ -586,6 +664,10 @@ Change behaviour:
 - Reduced motion: instant swap.
 
 Accessibility: the odometer is one text element whose accessible label is the full current value with its unit spelled out ("82.4 kilograms"); cells are hidden from TalkBack. The odometer itself is not a live region; page specs announce results.
+
+### 5.20 Section header (Settings, Phase 2)
+
+One line of `caption` in `text-secondary`, sentence case, on the 16 dp gutter, `accessibilityRole="header"`. Spacing: `space-8` above (the first header on a screen sits `space-4` under the top app bar), `space-2` below to a choice group, 0 below to a list row (the row's own centring provides the gap). It names the controls under it. It is not an eyebrow and never sits above another heading. No divider, fill or icon. Later features add a section as one Section header followed by rows or a choice group.
 
 ---
 

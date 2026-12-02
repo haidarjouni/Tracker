@@ -5,7 +5,11 @@ import {
   parseWeight,
   round1,
   spokenDeltaKg,
+  resolveEditedKg,
   spokenKg,
+  weightBounds,
+  weightUnit,
+  weightUnitSpoken,
 } from '../units';
 
 describe('formatKg', () => {
@@ -76,5 +80,87 @@ describe('parseWeight edge cases', () => {
 
   test('rounds half values with round1', () => {
     expect(parseWeight('82.45')).toEqual({ kind: 'ok', kg: round1(82.45) });
+  });
+});
+
+describe('imperial', () => {
+  test('180.0 lb round-trips through stored kg', () => {
+    const parsed = parseWeight('180.0', 'imperial');
+    expect(parsed.kind).toBe('ok');
+    if (parsed.kind !== 'ok') return;
+    expect(formatKg(parsed.kg, 'imperial')).toBe('180.0');
+  });
+
+  test('every 0.1 lb step reads back as typed', () => {
+    for (let tenths = 441; tenths <= 8818; tenths++) {
+      const typed = (tenths / 10).toFixed(1);
+      const parsed = parseWeight(typed, 'imperial');
+      expect(parsed.kind).toBe('ok');
+      if (parsed.kind === 'ok') expect(formatKg(parsed.kg, 'imperial')).toBe(typed);
+    }
+  });
+
+  test('bounds: 44.1 and 881.8 accepted, 44.0 and 881.9 rejected', () => {
+    expect(parseWeight('44.1', 'imperial').kind).toBe('ok');
+    expect(parseWeight('881.8', 'imperial').kind).toBe('ok');
+    expect(parseWeight('44.0', 'imperial')).toEqual({ kind: 'range' });
+    expect(parseWeight('881.9', 'imperial')).toEqual({ kind: 'range' });
+  });
+
+  test('parsed bounds stay inside the stored 20-400 kg range', () => {
+    const lo = parseWeight('44.1', 'imperial');
+    const hi = parseWeight('881.8', 'imperial');
+    if (lo.kind !== 'ok' || hi.kind !== 'ok') throw new Error('bounds must parse');
+    expect(lo.kg).toBeGreaterThanOrEqual(20);
+    expect(hi.kg).toBeLessThanOrEqual(400);
+  });
+
+  test('kg is not rounded', () => {
+    expect(parseWeight('176.4', 'imperial')).toEqual({ kind: 'ok', kg: 176.4 * 0.45359237 });
+  });
+
+  test('comma decimal and other parse failures', () => {
+    expect(parseWeight('180,5', 'imperial')).toEqual({ kind: 'ok', kg: 180.5 * 0.45359237 });
+    expect(parseWeight('', 'imperial')).toEqual({ kind: 'empty' });
+    expect(parseWeight('abc', 'imperial')).toEqual({ kind: 'nan' });
+  });
+
+  test('format, delta and spoken use lb', () => {
+    expect(formatKg(80, 'imperial')).toBe('176.4');
+    expect(formatDeltaKg(-0.5, 'imperial')).toBe('−1.1');
+    expect(formatDeltaKg(0.01, 'imperial')).toBe('0.0');
+    expect(spokenKg(80, 'imperial')).toBe('176.4 pounds');
+    expect(spokenDeltaKg(0.5, 'imperial')).toBe('plus 1.1 pounds');
+    expect(spokenDeltaKg(-0.01, 'imperial')).toBe('0.0 pounds');
+  });
+
+  test('unit labels and bounds', () => {
+    expect(weightUnit('metric')).toBe('kg');
+    expect(weightUnit('imperial')).toBe('lb');
+    expect(weightUnitSpoken('metric')).toBe('kilograms');
+    expect(weightUnitSpoken('imperial')).toBe('pounds');
+    expect(weightBounds('metric')).toEqual({ min: 20, max: 400 });
+    expect(weightBounds('imperial')).toEqual({ min: 44.1, max: 881.8 });
+  });
+});
+
+describe('resolveEditedKg', () => {
+  test('untouched imperial edit keeps the stored kg', () => {
+    expect(resolveEditedKg('176.4', 80, 'imperial')).toEqual({ kind: 'ok', kg: 80 });
+  });
+
+  test('changed imperial edit returns the parsed kg', () => {
+    expect(resolveEditedKg('176.5', 80, 'imperial')).toEqual({ kind: 'ok', kg: 176.5 * 0.45359237 });
+  });
+
+  test('metric untouched keeps an unrounded stored kg', () => {
+    expect(resolveEditedKg('81.6', 81.6466266)).toEqual({ kind: 'ok', kg: 81.6466266 });
+    expect(resolveEditedKg('81.7', 81.6466266)).toEqual({ kind: 'ok', kg: 81.7 });
+  });
+
+  test('non-ok parse results pass through', () => {
+    expect(resolveEditedKg('', 80, 'imperial')).toEqual({ kind: 'empty' });
+    expect(resolveEditedKg('x', 80)).toEqual({ kind: 'nan' });
+    expect(resolveEditedKg('900', 80, 'imperial')).toEqual({ kind: 'range' });
   });
 });

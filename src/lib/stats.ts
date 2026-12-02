@@ -1,6 +1,6 @@
 import { addDays } from './dates';
 import { isReached, type Goal } from './goal';
-import { round1 } from './units';
+import { formatToGo, round1, type Units } from './units';
 
 export type Entry = { date: string; value: number };
 export type ChangeStat = { value: number | null; toward: boolean; subLabel: 'Steady' | 'away from goal' | null };
@@ -26,35 +26,37 @@ function windowMean(entries: Entry[], start: string, end: string): number | null
   return inWindow.reduce((sum, e) => sum + e.value, 0) / inWindow.length;
 }
 
+// Returns the unrounded change (display rounds once, in the display unit); colouring decides on the value rounded to 0.1 kg.
 function changeStat(raw: number | null, goal: Goal | null): ChangeStat {
   if (raw === null) return { value: null, toward: false, subLabel: null };
-  const value = round1(raw);
+  const value = raw;
   if (!goal) return { value, toward: false, subLabel: null };
+  const shown = round1(raw);
   const { direction } = goal;
   const toward =
-    direction === 'lose' ? value < 0 : direction === 'gain' ? value > 0 : Math.abs(value) <= STEADY_KG;
+    direction === 'lose' ? shown < 0 : direction === 'gain' ? shown > 0 : Math.abs(shown) <= STEADY_KG;
   const subLabel = toward ? (direction === 'maintain' ? 'Steady' : null) : 'away from goal';
   return { value, toward, subLabel };
 }
 
-export function weightStats(entries: Entry[], today: string, goal: Goal | null): WeightStats {
-  const avg7Raw = windowMean(entries, addDays(today, -6), today);
+export function weightStats(entries: Entry[], today: string, goal: Goal | null, units: Units = 'metric'): WeightStats {
+  const avg7 = windowMean(entries, addDays(today, -6), today);
   const lastWeek = windowMean(entries, addDays(today, -13), addDays(today, -7));
   const fourWeeks = windowMean(entries, addDays(today, -27), addDays(today, -21));
 
-  const avg7 = avg7Raw === null ? null : round1(avg7Raw);
   // Changes need a current average; both are null when the last 7 days are empty.
-  const vsLastWeek = changeStat(avg7Raw !== null && lastWeek !== null ? avg7Raw - lastWeek : null, goal);
-  const rate4w = changeStat(avg7Raw !== null && fourWeeks !== null ? (avg7Raw - fourWeeks) / 3 : null, goal);
+  const vsLastWeek = changeStat(avg7 !== null && lastWeek !== null ? avg7 - lastWeek : null, goal);
+  const rate4w = changeStat(avg7 !== null && fourWeeks !== null ? (avg7 - fourWeeks) / 3 : null, goal);
 
   let toTarget: ToTarget;
   let avg7Toward = false;
   if (!goal) toTarget = { kind: 'noGoal' };
   else if (avg7 === null) toTarget = { kind: 'noData' };
-  else if (isReached(goal.direction, avg7, goal.targetKg)) {
+  // A shown to-go of 0.0 also counts as reached, so the card never reads "0.0 to go".
+  else if (isReached(goal.direction, avg7, goal.targetKg) || formatToGo(avg7, goal.targetKg, units) === '0.0') {
     toTarget = { kind: 'reached' };
     avg7Toward = true;
-  } else toTarget = { kind: 'distance', kg: round1(Math.abs(avg7 - goal.targetKg)) };
+  } else toTarget = { kind: 'distance', kg: Math.abs(avg7 - goal.targetKg) };
 
   return { avg7, avg7Toward, vsLastWeek, rate4w, toTarget };
 }

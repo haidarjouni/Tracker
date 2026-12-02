@@ -18,10 +18,10 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-async function setup(goal: Goal | null = null) {
+async function setup(goal: Goal | null = null, units: 'metric' | 'imperial' = 'metric') {
   const onSaved = jest.fn();
   const onCleared = jest.fn();
-  await render(<GoalForm goal={goal} avg7={82.6} db={db} onSaved={onSaved} onCleared={onCleared} />);
+  await render(<GoalForm goal={goal} avg7={82.6} db={db} onSaved={onSaved} onCleared={onCleared} units={units} />);
   return { onSaved, onCleared };
 }
 
@@ -92,5 +92,34 @@ describe('GoalForm', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Clear goal' }));
     expect(await getGoal(db)).toBeNull();
     expect(onCleared).toHaveBeenCalledWith(goal);
+  });
+  describe('imperial', () => {
+    const lb = () => screen.getByLabelText('Target weight in pounds');
+
+    test('preview, range and number errors in lb', async () => {
+      jest.useFakeTimers();
+      await setup(null, 'imperial');
+      expect(screen.getByText('Your 7-day average is 182.1 lb.')).toBeTruthy();
+      await fireEvent.press(lose());
+      await fireEvent.changeText(lb(), '172');
+      await act(async () => jest.advanceTimersByTime(300));
+      expect(screen.getByText('10.1 lb to go from your 7-day average of 182.1 lb.')).toBeTruthy();
+      await fireEvent.changeText(lb(), '20');
+      await fireEvent.press(save());
+      expect(await screen.findByText('Enter a target between 44.1 and 881.8 lb.')).toBeTruthy();
+      await fireEvent.changeText(lb(), 'x');
+      expect(await screen.findByText('Enter a number, like 172.0.')).toBeTruthy();
+    });
+
+    test('an untouched edit does not write or drift', async () => {
+      const goal: Goal = { direction: 'lose', targetKg: 78 };
+      await saveGoal(db, goal);
+      const run = jest.spyOn(db, 'runAsync');
+      const { onSaved } = await setup(goal, 'imperial');
+      expect(lb().props.value).toBe('172.0');
+      await fireEvent.press(save());
+      expect(onSaved).toHaveBeenCalledWith(goal, false);
+      expect(run).not.toHaveBeenCalled();
+    });
   });
 });

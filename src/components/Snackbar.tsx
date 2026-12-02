@@ -16,9 +16,11 @@ type Props = {
   message: SnackbarMessage | null;
   onHidden: (id: number) => void;
   delay: number;
+  // Distance of its bottom edge from the window bottom; defaults to 16 above the system inset.
+  bottom?: number;
 };
 
-export function Snackbar({ message, onHidden, delay }: Props) {
+export function Snackbar({ message, onHidden, delay, bottom }: Props) {
   const c = colors[useColorScheme() ?? 'dark'];
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
@@ -97,7 +99,7 @@ export function Snackbar({ message, onHidden, delay }: Props) {
     <View
       pointerEvents="box-none"
       className="absolute inset-x-4 items-center"
-      style={{ bottom: 16 + insets.bottom }}
+      style={{ bottom: bottom ?? 16 + insets.bottom }}
     >
       <Animated.View
         accessibilityLiveRegion="polite"

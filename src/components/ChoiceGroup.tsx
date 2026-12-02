@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
-import { useEffect, useState, type ComponentProps } from 'react';
-import { Pressable, View, useColorScheme, type LayoutRectangle } from 'react-native';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { Pressable, Text, View, useColorScheme, type HostInstance, type LayoutRectangle } from 'react-native';
 import Animated, {
   LinearTransition,
   interpolateColor,
@@ -24,7 +24,10 @@ type Props<T extends string> = {
   label: string;
   items: Item<T>[];
   value: T | null;
-  onChange: (v: T) => void;
+  // `origin` resolves to the item's centre in window coordinates (the theme reveal grows from it).
+  onChange: (v: T, origin: () => Promise<{ x: number; y: number }>) => void;
+  // The indicator jumps instead of sliding (a theme reveal covers the change, DESIGN.md §5.18).
+  jump?: boolean;
 };
 
 const TOUCH = 48;
@@ -32,10 +35,17 @@ const { mass, stiffness, damping } = motion.springSpatialFast;
 // Selected label changes width (Other date -> "Tue 24 Nov"): item and indicator move on the same spring.
 const widthChange = LinearTransition.springify().mass(mass).stiffness(stiffness).damping(damping);
 
-export function ChoiceGroup<T extends string>({ variant, label, items, value, onChange }: Props<T>) {
+export function ChoiceGroup<T extends string>({ variant, label, items, value, onChange, jump }: Props<T>) {
   const c = colors[useColorScheme() ?? 'dark'];
   const visual = variant === 'hug' ? 32 : 40;
   const [layouts, setLayouts] = useState<Partial<Record<T, LayoutRectangle>>>({});
+  // `fill` stacks vertically when a label no longer fits its equal share on one line (measured, §5.18).
+  const [rowWidth, setRowWidth] = useState(0);
+  const [labelWidths, setLabelWidths] = useState<Partial<Record<T, number>>>({});
+  const share = (rowWidth - 8 * (items.length - 1)) / items.length;
+  const widest = Math.max(0, ...items.map((i) => labelWidths[i.value] ?? 0));
+  // 16 padding each side + 1 dp border each side
+  const stacked = variant === 'fill' && rowWidth > 0 && widest + 34 > share;
 
   const x = useSharedValue(0);
   const y = useSharedValue(0);
@@ -49,7 +59,7 @@ export function ChoiceGroup<T extends string>({ variant, label, items, value, on
       return;
     }
     const top = target.y + (TOUCH - visual) / 2;
-    const jump = () => {
+    const place = () => {
       'worklet';
       x.set(target.x);
       y.set(top);
@@ -57,13 +67,15 @@ export function ChoiceGroup<T extends string>({ variant, label, items, value, on
     };
     if (shown.get() === 0) {
       // First selection: appear at the item, no slide.
-      jump();
+      place();
       shown.set(withSpring(1, spring('effectsDefault')));
+    } else if (jump) {
+      place();
     } else if (y.get() !== top) {
       // Wrapped rows: never slide diagonally; fade out at the old item, in at the new one.
       shown.set(
         withSpring(0, spring('effectsFast'), () => {
-          jump();
+          place();
           shown.set(withSpring(1, spring('effectsDefault')));
         }),
       );
@@ -71,7 +83,7 @@ export function ChoiceGroup<T extends string>({ variant, label, items, value, on
       x.set(withSpring(target.x, spring('spatialFast')));
       w.set(withSpring(target.width, spring('spatialFast')));
     }
-  }, [target, visual, x, y, w, shown]);
+  }, [target, visual, jump, x, y, w, shown]);
 
   const indicatorStyle = useAnimatedStyle(() => ({
     opacity: shown.get(),
@@ -83,8 +95,32 @@ export function ChoiceGroup<T extends string>({ variant, label, items, value, on
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
-      className={variant === 'hug' ? 'flex-row flex-wrap gap-x-2' : 'flex-row gap-x-2'}
+      onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}
+      className={variant === 'hug' ? 'flex-row flex-wrap gap-x-2' : stacked ? 'gap-y-2' : 'flex-row gap-x-2'}
     >
+      {variant === 'fill' && (
+        // Natural one-line label widths, never shown.
+        <View
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          className="absolute left-0 top-0 opacity-0"
+          style={{ width: 10000 }}
+        >
+          {items.map((item) => (
+            <View key={item.value} className="flex-row">
+              <Text
+                onLayout={(e) => {
+                  const w = e.nativeEvent.layout.width;
+                  setLabelWidths((prev) => (prev[item.value] === w ? prev : { ...prev, [item.value]: w }));
+                }}
+                className="font-sans text-label font-semibold"
+              >
+                {item.label}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
       <Animated.View
         pointerEvents="none"
         className="absolute left-0 top-0 border bg-accent-container"
@@ -97,10 +133,10 @@ export function ChoiceGroup<T extends string>({ variant, label, items, value, on
         <ChoiceItem
           key={item.value}
           item={item}
-          fill={variant === 'fill'}
+          fill={variant === 'fill' && !stacked}
           visual={visual}
           selected={item.value === value}
-          onPress={() => onChange(item.value)}
+          onPress={(origin) => onChange(item.value, origin)}
           onLayout={(l) => setLayouts((prev) => ({ ...prev, [item.value]: l }))}
         />
       ))}
@@ -120,9 +156,15 @@ function ChoiceItem<T extends string>({
   fill: boolean;
   visual: number;
   selected: boolean;
-  onPress: () => void;
+  onPress: (origin: () => Promise<{ x: number; y: number }>) => void;
   onLayout: (l: LayoutRectangle) => void;
 }) {
+  const ref = useRef<HostInstance>(null);
+  const origin = () =>
+    new Promise<{ x: number; y: number }>((resolve) => {
+      if (!ref.current) resolve({ x: 0, y: 0 });
+      else ref.current.measureInWindow((x, y, w, h) => resolve({ x: x + w / 2, y: y + h / 2 }));
+    });
   const c = colors[useColorScheme() ?? 'dark'];
   const { onPressIn, onPressOut, animatedStyle } = usePress({
     scale: 'compact',
@@ -155,7 +197,8 @@ function ChoiceItem<T extends string>({
           role="radio"
           accessibilityLabel={item.a11yLabel ?? item.label}
           accessibilityState={{ checked: selected }}
-          onPress={onPress}
+          ref={ref}
+          onPress={() => onPress(origin)}
           onPressIn={onPressIn}
           onPressOut={onPressOut}
           android_ripple={{ color: `${c.text}1F` }}

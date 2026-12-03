@@ -36,9 +36,8 @@ export function countsText(counts: BackupCounts): string {
 }
 
 function fileDay(exportedAt: string, today: string, locale?: string): string {
-  const day = toISODate(new Date(exportedAt));
-  const words = relativeDay(day, today, locale);
-  return day.slice(0, 4) === today.slice(0, 4) || words === 'yesterday' ? words : `${words} ${day.slice(0, 4)}`;
+  // relativeDay already adds the year for other years
+  return relativeDay(toISODate(new Date(exportedAt)), today, locale);
 }
 
 export function importDialogBody(

@@ -260,6 +260,11 @@ Retired (do not use): `dur-standard`, `dur-range`, `dur-sheet-in`, `dur-sheet-ou
 | `snackbar-hold` | 4000 ms | Snackbar time on screen without an action (M3 "short"; not a motion, listed so it lives in one place) |
 | `reveal-overscan` | 24 dp | Phase 2. Extra radius beyond the farthest window corner, so the theme reveal (§4.12) passes the corner while the spring is still moving fast, instead of crawling through its last 1% |
 | `snackbar-hold-action` | 10000 ms | Snackbar time on screen with an Undo action (M3 "long"). Passed through Android's recommended timeout (React Native `AccessibilityInfo.getRecommendedTimeoutMillis`), so users who set a longer "Time to take action" get it |
+| `swipe-activate` | 16 dp | History feature. Leftward travel before a row swipe starts (§5.22); vertical travel of `swipe-fail-y` first hands the touch to the list scroll |
+| `swipe-fail-y` | 10 dp | Vertical travel that cancels a row swipe before it starts |
+| `swipe-arm` | 0.40 × row width | Row swipe delete point: past it the slot turns `danger` and releasing deletes |
+| `swipe-disarm` | 0.32 × row width | Dragging back below this un-arms (hysteresis, so the slot never flickers at the line) |
+| `swipe-fling` | 1.0 dp/ms leftward, after ≥ 0.20 × row width | A fast flick that deletes without reaching `swipe-arm` |
 
 Budget: no choreographed sequence (cold start, save, delete) takes longer than ~450 ms from its trigger to the last element at rest, and the first readable number appears within ~150 ms.
 
@@ -328,7 +333,7 @@ When Android "Remove animations" is on (read once at start with Reanimated `useR
 
 ### 4.10 Mapping for specs written before Phase 1
 
-`history.md` and the full v1 part of `dashboard.md` still name retired tokens (`settings.md` was rewritten on springs in Phase 2). Until they are revised, read them as:
+The full v1 part of `dashboard.md` still names retired tokens (`settings.md` was rewritten on springs in Phase 2, `history.md` in the History feature). Until they are revised, read them as:
 
 | Old | Now |
 |---|---|
@@ -365,6 +370,13 @@ motion: {
   snackbarHold: 4000,
   snackbarHoldAction: 10000,
   revealOverscan: 24, // Phase 2, §4.12
+  // Swipe-to-delete row, §5.22 (History)
+  swipeActivate: 16,
+  swipeFailY: 10,
+  swipeArm: 0.4,        // fraction of row width
+  swipeDisarm: 0.32,    // fraction of row width
+  swipeFling: 1.0,      // dp/ms leftward
+  swipeFlingMin: 0.2,   // fraction of row width the fling must pass
   // Backup celebration, §4.13 (ms from mount unless noted)
   celebrateDisc: 60,
   celebrateBurst: 140,
@@ -480,8 +492,7 @@ Material 3 navigation bar, **drawn in JS** from our tokens (a custom tab bar for
 
 Destinations:
 - **Phase 2: two.** Dashboard (`bar-chart-2`) and Settings (`settings`).
-- **Later:** History (`list`) is inserted **between** them (Dashboard, History, Settings). Build the bar from a list of entries, so adding History is one more entry and the layout recomputes equal widths.
-- Two destinations is below M3's three-destination minimum. The brief accepts this for one phase.
+- **History feature: three.** History (`list`, route `(tabs)/history`) is inserted **between** them (Dashboard, History, Settings) as one more entry in the destinations list; the layout recomputes equal widths (412 dp: about 137 each). This also lifts the bar to M3's three-destination minimum.
 
 Anatomy:
 - Height 80 + the bottom system inset. Fill `surface`, extending behind the gesture area. Top `stroke-hairline` in `line`.
@@ -502,9 +513,9 @@ Behaviour:
 - **No motion on switch** (high frequency, §4.9). The indicator, icon colours and screen content change on the same frame. No press scale (tapped many times a day); ripple only.
 - Tapping the selected destination does nothing this phase.
 - Each tab keeps its own state (scroll position, an open snackbar's Undo; see §5.13).
-- Back: on Settings (later also History) Back goes to the Dashboard, instantly. On the Dashboard with nothing open, Back exits with the system's back-to-home preview.
+- Back: on Settings or History, Back goes to the Dashboard, instantly. On the Dashboard with nothing open, Back exits with the system's back-to-home preview.
 - Layering: the bar sits above screen content and **below** the snackbar, sheet scrims, sheets, dialogs and the theme reveal overlay (one overlay host in the tab layout, §5.11). While a sheet or dialog is open, the bar is under the scrim and hidden from TalkBack (`importantForAccessibility="no-hide-descendants"`), like the screen content.
-- Accessibility: `tablist`. Each destination is role `tab` with label "Dashboard" / "Settings" (later "History") and its selected state. Focus order: after the screen's content.
+- Accessibility: `tablist`. Each destination is role `tab` with label "Dashboard" / "History" / "Settings" and its selected state. Focus order: after the screen's content.
 - Reduced motion: nothing to change (it has no motion).
 
 ### 5.5 Card
@@ -525,7 +536,9 @@ Range tabs are for switching a **view** (chart range) only. Stored settings (Set
 
 ### 5.8 Filter chips (new)
 
-Single-select row (History). Height 32 visual / 48 touch, `radius-full`, padding 16. Unselected: 1 dp `outline` border, text `text-secondary`. Selected: fill `accent-container`, text `on-accent-container`, leading `check` icon 16 (shape cue, not just colour). Gap `space-2`.
+Single-select filter row (History: All · Weight · Waist · Steps). **Built as a Choice group §5.18, variant `hug`** (History feature, 2026-12-03): no separate chip component. Same anatomy as the date chips: 32 visual / 48 touch, padding 16, gap `space-2`, unselected 1 dp `outline` pill, selected = sliding indicator in `accent-container` with a 1 dp `on-accent-container` border at `radius-xs`, label `on-accent-container`. Same press, focus, motion and reduced-motion rules.
+
+The earlier leading `check` on the selected chip is dropped, for the reason the date chips dropped it (§5.10): it changes the chip's width, so the sliding indicator would chase a reflowing row. The rounded-rect selected shape with its strong border is the non-colour cue. Always exactly one item selected. Accessibility: `radiogroup` (page specs give the label), each chip a `radio` with checked state.
 
 ### 5.9 Numeric input (new)
 
@@ -633,9 +646,9 @@ Motion: enter opacity 0 → 1 (`spring-effects-default`) + translateY 8 → 0 (`
 
 ### 5.14 List row (History, Settings)
 
-Min 56 (one line) / 72 (two line), padding 16 horizontal, ripple full-bleed. Dividers: none between rows; month headers separate groups. Trailing value in `body` `text-secondary` (Settings) or date (History).
+Min 56 (one line) / 72 (two line). Dividers: none between rows; month headers (History) and section headers (Settings) separate groups. Trailing value in `body` `text-secondary` (Settings) or date (History). Every list row uses the inset variant below; there is no full-bleed variant (a full-bleed ripple would draw square corners at the screen edges, §3.2). History rows add the Swipe-to-delete row (§5.22) and their own content (history.md §4).
 
-**Settings variant (Phase 2, reusable by later sections):**
+**Inset variant (Phase 2 for Settings; History uses it from the History feature):**
 - Shape: the pressable sits 8 dp inside each screen edge (within the 640 max column) with `radius-sm` corners. Inner padding is 8 horizontal, so the text still starts on the 16 dp gutter. The ripple (`text` 12%) and the focus ring are bounded to this shape, because the system allows no square corners.
 - Content: leading label in `body` `text`. Optional second line in `body-sm` `text-secondary` (two-line, min 72). Trailing value in `body` (tabular figures) `text-secondary`, then `chevron-right` `icon-sm` 20 `text-secondary` with a `space-2` gap when the row opens something. No leading icon unless a later spec needs one (Export / Import).
 - Overflow: when label and value do not fit on one line, the value moves under the label (two-line, 72) and the chevron stays vertically centred. The value is never truncated.
@@ -722,6 +735,33 @@ One line of `caption` in `text-secondary`, sentence case, on the 16 dp gutter, `
 ### 5.21 Backup celebration (backup feature, one-off)
 
 Full-window layer in the overlay host (§5.11, same level as a modal: above the navigation bar and snackbar, below the theme reveal). Opaque `bg` backdrop; 112 dp `positive` disc with an 8 dp round-capped check in `bg` (import: a counter-clockwise restore arrow in the same stroke); headline `display` `text`; sub-line `body` `text-secondary`; counts `title` tabular in `text` with `text-secondary` separators; one full-width `filled` button. Confetti in one Skia `Canvas` between backdrop and content. Motion and the exception it rests on: §4.13. Layout, copy, timeline, physics, TalkBack and reduced motion: `design/pages/settings.md` §14.9. Not reusable for other successes.
+
+### 5.22 Swipe-to-delete row (History feature, new)
+
+A list row (§5.14, inset variant) that deletes when swiped **left** past a delete point, with no dialog; Undo in the snackbar is the safety net. Reusable for any later list whose rows delete with Undo (lifting tracker sets). It is an accelerator: the row's tap path must also reach a delete (with confirm), so the swipe is never the only way. User decision 2026-12-03 (History).
+
+Anatomy (two layers in the row's inset `radius-sm` shape, clipped to it):
+- **Slot** (back): the full row shape, `surface-sunken`. A `trash-2` `icon-md` 24 sits 24 dp from the slot's right edge, vertically centred, fixed to the slot (the row uncovers it; it does not travel). Icon `text-secondary`.
+- **Row** (front): the normal row content on an opaque `bg` fill with `radius-sm` corners, so its rounded trailing edge shows against the slot as it moves. Ripple and focus ring as §5.14.
+- Nothing is drawn behind a row at rest. No swipe affordance or hint at rest.
+
+Gesture (constants in §4.3):
+- Direction: leftward (end-to-start) only. Rightward does nothing; an active swipe dragged back right stops at rest (clamped, no rubber band).
+- Start: after `swipe-activate` (16 dp) leftward while vertical travel stays under `swipe-fail-y` (10 dp). Vertical travel first gives the touch to the list scroll, and while the list scrolls no row swipe starts. While a row is swiped, the list does not scroll. One row at a time.
+- The row follows the finger 1:1, from 0 to −row width.
+- **Armed:** at `swipe-arm` (40% of the row width) the slot turns `danger` and the icon `on-danger` (`spring-effects-default`); below `swipe-disarm` (32%) it returns to `surface-sunken` / `text-secondary`. Armed is the only threshold cue (no haptics in v1): a large luminance step (`danger` vs `surface-sunken` 6.3 dark / 4.5 light), never hue alone.
+- **Release:** armed, or a leftward fling ≥ `swipe-fling` (1.0 dp/ms) after ≥ 20% → **delete**. Otherwise → spring back to 0 (`spring-spatial-default`, release velocity, `overshootClamping`).
+- Delete: the write starts on release. The row continues off the left edge (`spring-spatial-default`, release velocity, clamped); after `delay-follow` (100 ms) the whole row (slot included) collapses: height → 0 on `spring-spatial-default`, opacity → 0 on `spring-effects-fast`, and the rows below move up on the same height spring. The data list drops the row only when the collapse settles, so nothing below jumps. Leaving rows ignore touches. Snackbar with Undo at 200 ms (§5.13). At rest ≈ 300 ms.
+- Undo / failed write: the row reopens in place: height 0 → content on `spring-spatial-default`, opacity 0 → 1 on `spring-effects-default`, no slide back. Off-screen rows just reappear.
+- System gestures: Android owns drags that start in its gesture insets at either screen edge (Back). The component sets **no** gesture-exclusion rects; a drag starting at the right edge is Back, not a delete.
+- Press: drag start cancels the row's press (ripple fades, `press-scale-wide` returns).
+
+Accessibility:
+- A custom accessibility action **"Delete entry"** on the row does exactly what the swipe does (immediate delete, same snackbar and Undo, the collapse without the slide). It is the non-drag path required by WCAG 2.5.7 and serves TalkBack, Switch Access and keyboard users alike.
+- After an action delete, accessibility focus moves to the row now in the slot (next; previous if it was last; the empty state's title if the list emptied). The snackbar announces itself; focus never moves to it.
+- The slot and its icon are hidden from TalkBack.
+
+Reduced motion: the drag still tracks the finger. Armed colour change instant. Release below the delete point snaps back instantly. Delete: row and slot fade out together (`dur-quick`), then the gap closes instantly. Undo: instant.
 
 ---
 

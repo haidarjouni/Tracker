@@ -22,6 +22,10 @@ export type SaveOutcome = {
   announcement: string | null;
 };
 
+// Steps carry no unit word in the snackbar.
+const shownValue = (type: MetricType, value: number, units: Units) =>
+  type === 'steps' ? formatValue(type, value) : `${formatValue(type, value, units)} ${unitOf(type, units)}`;
+
 // Today is announced for screen readers; past days get a snackbar with the short day.
 export function saveOutcome(input: SaveInput): SaveOutcome {
   const { mode, editingDate, date, type, value, today, existingDates, locale, units = 'metric' } = input;
@@ -32,11 +36,20 @@ export function saveOutcome(input: SaveInput): SaveOutcome {
   if (date === today) {
     return { op, snackbar: null, announcement: `${LABEL[type]} ${verb}: ${spokenValue(type, value, units)} for today.` };
   }
-  // Steps carry no unit word in the snackbar.
-  const shown = type === 'steps' ? formatValue(type, value) : `${formatValue(type, value, units)} ${unitOf(type, units)}`;
   return {
     op,
-    snackbar: `${LABEL[type]} ${verb}: ${shown} for ${relativeDay(date, today, locale)}`,
+    snackbar: `${LABEL[type]} ${verb}: ${shownValue(type, value, units)} for ${relativeDay(date, today, locale)}`,
     announcement: null,
   };
+}
+
+// History delete snackbar names the entry; the spoken form is the live-region text with the Undo hint (history-design §10).
+export function deleteOutcome(
+  row: { type: MetricType; date: string; value: number },
+  units: Units,
+  today: string,
+  locale?: string,
+): { snackbar: string; spoken: string } {
+  const snackbar = `${LABEL[row.type]} deleted: ${shownValue(row.type, row.value, units)} for ${relativeDay(row.date, today, locale)}`;
+  return { snackbar, spoken: `${snackbar}. Undo available.` };
 }

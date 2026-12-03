@@ -1,5 +1,5 @@
 import { describe, expect, test } from '@jest/globals';
-import { saveOutcome } from '../saveOutcome';
+import { deleteOutcome, saveOutcome } from '../saveOutcome';
 
 const TODAY = '2026-12-01';
 const LOCALE = 'en-GB';
@@ -194,5 +194,37 @@ describe('saveOutcome per metric', () => {
     expect(
       saveOutcome({ ...base, existingDates: logged, type: 'waist', value: 91, date: TODAY }).announcement,
     ).toBe('Waist updated: 91.0 centimetres for today.');
+  });
+});
+
+describe('deleteOutcome', () => {
+  const TODAY_D = '2026-12-02';
+
+  test('weight: value with unit and short day, spoken adds the undo hint', () => {
+    expect(deleteOutcome({ type: 'weight', date: '2026-11-30', value: 82.4 }, 'metric', TODAY_D, LOCALE)).toEqual({
+      snackbar: 'Weight deleted: 82.4 kg for Mon 30 Nov',
+      spoken: 'Weight deleted: 82.4 kg for Mon 30 Nov. Undo available.',
+    });
+  });
+
+  test('waist: centimetres', () => {
+    expect(deleteOutcome({ type: 'waist', date: '2026-11-23', value: 91 }, 'metric', TODAY_D, LOCALE).snackbar).toBe(
+      'Waist deleted: 91.0 cm for Mon 23 Nov',
+    );
+  });
+
+  test('steps: thousands separator, no unit word, yesterday and today words', () => {
+    expect(deleteOutcome({ type: 'steps', date: '2026-12-01', value: 6240 }, 'metric', TODAY_D, LOCALE).snackbar).toBe(
+      'Steps deleted: 6,240 for yesterday',
+    );
+    expect(deleteOutcome({ type: 'steps', date: TODAY_D, value: 6240 }, 'metric', TODAY_D, LOCALE).snackbar).toBe(
+      'Steps deleted: 6,240 for today',
+    );
+  });
+
+  test('weight in pounds', () => {
+    expect(deleteOutcome({ type: 'weight', date: '2026-11-30', value: 82.4 }, 'imperial', TODAY_D, LOCALE).snackbar).toBe(
+      'Weight deleted: 181.7 lb for Mon 30 Nov',
+    );
   });
 });

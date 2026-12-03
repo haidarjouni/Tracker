@@ -3,9 +3,10 @@ import { NavigationBar, type Destination } from '@/components/NavigationBar';
 import { TrackerDataProvider } from '@/hooks/useTrackerData';
 import { OverlayHost } from '@/ui/overlay';
 
-// Order of the navigation bar. History goes between these two later: one route file + one entry here.
+// Order of the navigation bar. A new tab is one route file + one entry here.
 const DESTINATIONS: Destination[] = [
   { name: 'index', label: 'Dashboard', icon: 'bar-chart-2' },
+  { name: 'history', label: 'History', icon: 'list' },
   { name: 'settings', label: 'Settings', icon: 'settings' },
 ];
 

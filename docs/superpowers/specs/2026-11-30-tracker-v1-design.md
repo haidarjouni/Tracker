@@ -42,7 +42,7 @@ Non-goals for v1: Health Connect / automatic step import, step reminders, hourly
 - `react-native-reanimated` 4.7.1 + `react-native-worklets`, `react-native-gesture-handler`, `@shopify/react-native-skia` 2.14.0, all installed with `npx expo install` so versions match the SDK.
 - `d3-scale`, `d3-shape` for chart math.
 - Plain `expo-sqlite` with `SQLiteProvider` and `PRAGMA user_version` migrations. No Drizzle (its Expo docs install RC tags).
-- Export: `expo-file-system` (`File` API) + `expo-sharing`. Import: `expo-document-picker`.
+- Export: `expo-file-system` (`File` API) + `expo-sharing`. Import: `File.pickFileAsync` from `expo-file-system` (changed 2026-12-03: replaces `expo-document-picker`, one less native module).
 - Tests: `jest-expo` + `@testing-library/react-native`.
 - No state library. Screens read from SQLite through one small hook; all measurements load into memory (10 years is ~3,650 rows).
 

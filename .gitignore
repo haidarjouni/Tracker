@@ -51,3 +51,8 @@ graphify-out/
 
 # git worktrees (one per feature branch)
 /.worktrees/
+
+# personal data: local test fixtures only, never committed
+*.xls*
+*.ods
+**/__tests__/fixtures/*.csv

@@ -14,13 +14,46 @@ jest.mock('@expo/ui/jetpack-compose', () => ({
   DatePickerDialog: () => null,
 }));
 // Skia needs its native module. Without a snapshot the theme reveal applies instantly; tests can resolve one.
-jest.mock('@shopify/react-native-skia', () => ({
-  Canvas: () => null,
-  Group: () => null,
-  Image: () => null,
-  Skia: { Path: { Circle: () => ({}) } },
-  makeImageFromView: jest.fn(() => Promise.reject(new Error('no snapshot in tests'))),
-}));
+// Canvas and Group render their children, so the chart's mark components mount and their derived
+// values run; the path, matrix and font calls those make are stubbed. Drawing nodes are jest.fn()
+// so a test can read the props they received.
+jest.mock('@shopify/react-native-skia', () => {
+  const path = () => ({ copy: path });
+  const builder = () => {
+    const b = {};
+    for (const m of ['moveTo', 'lineTo', 'transform', 'addPath']) b[m] = () => b;
+    b.build = path;
+    return b;
+  };
+  const matrix = () => {
+    const m = {};
+    for (const k of ['translate', 'scale']) m[k] = () => m;
+    return m;
+  };
+  const font = { getTextWidth: () => 0, getSize: () => 12 };
+  return {
+    Canvas: ({ children }) => children ?? null,
+    Group: ({ children }) => children ?? null,
+    Image: () => null,
+    Path: jest.fn(() => null),
+    Circle: jest.fn(() => null),
+    Line: jest.fn(() => null),
+    Points: jest.fn(() => null),
+    Text: jest.fn(() => null),
+    DashPathEffect: () => null,
+    Skia: {
+      Path: { Circle: () => ({}), MakeFromSVGString: jest.fn(path), Make: path },
+      PathBuilder: { Make: builder, MakeFromPath: builder },
+      Matrix: matrix,
+      ContourMeasureIter: () => ({ next: () => null }),
+    },
+    matchFont: () => font,
+    listFontFamilies: () => ['Manrope'],
+    useFont: () => null,
+    vec: (x = 0, y = x) => ({ x, y }),
+    makeImageFromView: jest.fn(() => Promise.reject(new Error('no snapshot in tests'))),
+  };
+});
 // The mocked View's measureInWindow never calls back; the theme reveal origin waits on it.
 require('react-native').View.prototype.measureInWindow = function (cb) {
   cb(0, 0, 0, 0);

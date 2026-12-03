@@ -7,15 +7,19 @@
     "@expo/ui": "~58.0.30",
     "@expo/vector-icons": "^15.0.2",
     "@shopify/react-native-skia": "2.14.0",
+    "d3-scale": "^4.0.3",
+    "d3-shape": "^3.2.1",
     "expo": "~58.1.0",
     "expo-constants": "~58.0.16",
     "expo-dev-client": "~58.0.22",
     "expo-device": "~58.0.5",
+    "expo-file-system": "~58.0.16",
     "expo-font": "~58.0.12",
     "expo-glass-effect": "~58.0.6",
     "expo-image": "~58.0.19",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.33",
+    "expo-sharing": "~58.0.24",
     "expo-splash-screen": "~58.0.15",
     "expo-sqlite": "~58.0.18",
     "expo-status-bar": "~58.0.5",
@@ -37,6 +41,8 @@
   },
   "devDependencies": {
     "@testing-library/react-native": "^14.1.0",
+    "@types/d3-scale": "^4.0.9",
+    "@types/d3-shape": "^3.2.0",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
@@ -60,6 +66,9 @@
     "setupFiles": [
       "./jest.setup.js"
     ],
-    "resolver": "react-native-reanimated/jest/resolver"
+    "resolver": "react-native-reanimated/jest/resolver",
+    "moduleNameMapper": {
+      "^(d3-[a-z-]+|internmap)$": "<rootDir>/node_modules/$1/dist/$1.js"
+    }
   }
 }

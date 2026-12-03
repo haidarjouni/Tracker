@@ -45,3 +45,6 @@ example
 # local Expo module build output
 modules/*/android/build/
 modules/*/android/.gradle/
+
+# graphify knowledge graph
+graphify-out/

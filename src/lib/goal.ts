@@ -1,4 +1,4 @@
-import { formatKg, formatToGo, round1, weightUnit, type Units } from './units';
+import { formatKg, formatToGo, formatToGoValue, formatValue, round1, unitOf, weightUnit, type Units } from './units';
 
 export type GoalDirection = 'lose' | 'gain' | 'maintain';
 export type Goal = { direction: GoalDirection; targetKg: number };
@@ -49,4 +49,45 @@ export function goalPreview(
 export function goalMeta(goal: Goal, units: Units = 'metric'): string {
   const target = `${formatKg(goal.targetKg, units)} ${weightUnit(units)}`;
   return goal.direction === 'maintain' ? `Goal: maintain ${target}` : `Goal: ${goal.direction} to ${target}`;
+}
+
+export type WaistDirection = 'lose' | 'maintain';
+export type WaistGoal = { direction: WaistDirection; targetCm: number };
+
+export const MAINTAIN_TOLERANCE_CM = 1.0;
+
+// Compares on values rounded to 0.1 in stored cm, like isReached.
+export function isWaistReached(direction: WaistDirection, latestCm: number, targetCm: number): boolean {
+  const latest = round1(latestCm);
+  const target = round1(targetCm);
+  if (direction === 'lose') return latest <= target;
+  return round1(Math.abs(latest - target)) <= MAINTAIN_TOLERANCE_CM;
+}
+
+export function waistGoalPreview(
+  direction: WaistDirection | null,
+  targetCm: number | null,
+  latestCm: number | null,
+  units: Units = 'metric',
+): string {
+  const u = unitOf('waist', units);
+  const fmt = (cm: number) => formatValue('waist', cm, units);
+  const context = latestCm === null ? 'No waist logged yet.' : `Your latest waist is ${fmt(latestCm)} ${u}.`;
+  if (direction === null) return targetCm === null ? context : 'Choose lose or maintain.';
+  if (targetCm === null) return context;
+  const tolerance = `Within ${fmt(MAINTAIN_TOLERANCE_CM)} ${u} of ${fmt(targetCm)} ${u} counts as on target.`;
+  if (latestCm === null) return direction === 'maintain' ? tolerance : 'Measure your waist to see how far you have to go.';
+  const latest = fmt(latestCm);
+  if (isWaistReached(direction, latestCm, targetCm) || formatToGoValue('waist', latestCm, targetCm, units) === '0.0') {
+    return direction === 'maintain'
+      ? `Your latest waist of ${latest} ${u} is already on target.`
+      : `Your latest waist of ${latest} ${u} already meets this goal.`;
+  }
+  if (direction === 'maintain') return tolerance;
+  return `${formatToGoValue('waist', latestCm, targetCm, units)} ${u} to go from your latest waist of ${latest} ${u}.`;
+}
+
+export function waistGoalMeta(goal: WaistGoal, units: Units = 'metric'): string {
+  const target = `${formatValue('waist', goal.targetCm, units)} ${unitOf('waist', units)}`;
+  return goal.direction === 'maintain' ? `Goal: maintain ${target}` : `Goal: lose to ${target}`;
 }

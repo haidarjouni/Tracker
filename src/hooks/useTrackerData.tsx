@@ -1,15 +1,15 @@
 import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
 import { listAllMeasurements, type Measurement, type MetricType } from '@/db/measurements';
-import { DEFAULT_TARGET_STEPS, getGoal, getTargets } from '@/db/settings';
-import type { Goal } from '@/lib/goal';
+import { DEFAULT_TARGET_STEPS, getGoal, getTargets, getWaistGoal } from '@/db/settings';
+import type { Goal, WaistGoal } from '@/lib/goal';
 import { hideSplashOnce } from '@/ui/splash';
 
 type State = {
   status: 'loading' | 'ready' | 'error';
   entries: Record<MetricType, Measurement[]>;
   goal: Goal | null;
-  targetWaistCm: number | null;
+  waistGoal: WaistGoal | null;
   targetSteps: number;
 };
 
@@ -18,11 +18,12 @@ const empty = (): Record<MetricType, Measurement[]> => ({ weight: [], waist: [],
 async function read(db: SQLiteDatabase): Promise<State> {
   const rows = await listAllMeasurements(db);
   const goal = await getGoal(db);
-  const { targetWaistCm, targetSteps } = await getTargets(db);
+  const waistGoal = await getWaistGoal(db);
+  const { targetSteps } = await getTargets(db);
   // Rows come ordered by date, so each type's list stays date ASC.
   const entries = empty();
   for (const row of rows) entries[row.type].push(row);
-  return { status: 'ready', entries, goal, targetWaistCm, targetSteps };
+  return { status: 'ready', entries, goal, waistGoal, targetSteps };
 }
 
 type Value = State & { reload(): Promise<void> };
@@ -35,7 +36,7 @@ export function TrackerDataProvider({ children }: { children: ReactNode }) {
     status: 'loading',
     entries: empty(),
     goal: null,
-    targetWaistCm: null,
+    waistGoal: null,
     targetSteps: DEFAULT_TARGET_STEPS,
   });
 

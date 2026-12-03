@@ -2,17 +2,19 @@ import { beforeEach, describe, expect, test } from '@jest/globals';
 import { migrateDbIfNeeded } from '../migrations';
 import {
   clearGoal,
-  clearTargetWaist,
+  clearWaistGoal,
   DEFAULT_TARGET_STEPS,
   getGoal,
   getSetting,
   getTargets,
   getTheme,
   getUnits,
+  getWaistGoal,
+  isValidSettingValue,
   loadPreferences,
   saveGoal,
   saveTargetSteps,
-  saveTargetWaist,
+  saveWaistGoal,
   setSetting,
   setTheme,
   setUnits,
@@ -131,22 +133,16 @@ describe('theme and units', () => {
 describe('targets', () => {
   test('defaults when nothing is stored', async () => {
     expect(DEFAULT_TARGET_STEPS).toBe(10000);
-    expect(await getTargets(db)).toEqual({ targetWaistCm: null, targetSteps: 10000 });
+    expect(await getTargets(db)).toEqual({ targetSteps: 10000 });
   });
 
-  test('round trip', async () => {
+  test('round trip and bounds', async () => {
     await saveTargetSteps(db, 8000);
-    await saveTargetWaist(db, 85.5);
-    expect(await getTargets(db)).toEqual({ targetWaistCm: 85.5, targetSteps: 8000 });
-  });
-
-  test('bounds are accepted', async () => {
+    expect(await getTargets(db)).toEqual({ targetSteps: 8000 });
     await saveTargetSteps(db, 1);
-    await saveTargetWaist(db, 30);
-    expect(await getTargets(db)).toEqual({ targetWaistCm: 30, targetSteps: 1 });
+    expect(await getTargets(db)).toEqual({ targetSteps: 1 });
     await saveTargetSteps(db, 100000);
-    await saveTargetWaist(db, 250);
-    expect(await getTargets(db)).toEqual({ targetWaistCm: 250, targetSteps: 100000 });
+    expect(await getTargets(db)).toEqual({ targetSteps: 100000 });
   });
 
   test.each([0, 100001, 8000.5, -1, NaN, Infinity])('saveTargetSteps rejects %p and stores nothing', async (n) => {
@@ -154,26 +150,76 @@ describe('targets', () => {
     expect(await getSetting(db, 'target_steps')).toBeNull();
   });
 
-  test.each([29.9, 250.1, NaN, Infinity, 0])('saveTargetWaist rejects %p and stores nothing', async (cm) => {
-    await expect(saveTargetWaist(db, cm)).rejects.toThrow(RangeError);
-    expect(await getSetting(db, 'target_waist_cm')).toBeNull();
-  });
-
-  test('clearTargetWaist removes it and leaves steps alone', async () => {
-    await saveTargetSteps(db, 8000);
-    await saveTargetWaist(db, 85);
-    await clearTargetWaist(db);
-    expect(await getTargets(db)).toEqual({ targetWaistCm: null, targetSteps: 8000 });
-    expect(await getSetting(db, 'target_waist_cm')).toBeNull();
-  });
-
   test.each(['0', '100001', '8000.5', 'abc', '', 'NaN', '-5'])('invalid stored steps %p falls back to 10000', async (v) => {
     await setSetting(db, 'target_steps', v);
     expect((await getTargets(db)).targetSteps).toBe(10000);
   });
+});
 
-  test.each(['29.9', '250.1', 'abc', '', '0', 'NaN'])('invalid stored waist %p falls back to null', async (v) => {
+describe('waist goal', () => {
+  test('null when nothing is stored', async () => {
+    expect(await getWaistGoal(db)).toBeNull();
+  });
+
+  test('round trip, both directions, bounds accepted', async () => {
+    await saveWaistGoal(db, { direction: 'lose', targetCm: 88.5 });
+    expect(await getWaistGoal(db)).toEqual({ direction: 'lose', targetCm: 88.5 });
+    await saveWaistGoal(db, { direction: 'maintain', targetCm: 30 });
+    expect(await getWaistGoal(db)).toEqual({ direction: 'maintain', targetCm: 30 });
+    await saveWaistGoal(db, { direction: 'lose', targetCm: 250 });
+    expect(await getWaistGoal(db)).toEqual({ direction: 'lose', targetCm: 250 });
+  });
+
+  test('a target with no direction (old data) reads as lose', async () => {
+    await setSetting(db, 'target_waist_cm', '85.5');
+    expect(await getWaistGoal(db)).toEqual({ direction: 'lose', targetCm: 85.5 });
+  });
+
+  test('an invalid stored direction with a valid target reads as lose', async () => {
+    await setSetting(db, 'target_waist_cm', '85.5');
+    await setSetting(db, 'waist_goal_direction', 'gain');
+    expect(await getWaistGoal(db)).toEqual({ direction: 'lose', targetCm: 85.5 });
+  });
+
+  test('a direction with no target is no goal', async () => {
+    await setSetting(db, 'waist_goal_direction', 'maintain');
+    expect(await getWaistGoal(db)).toBeNull();
+  });
+
+  test.each(['29.9', '250.1', 'abc', '', '0', 'NaN'])('invalid stored target %p is no goal', async (v) => {
     await setSetting(db, 'target_waist_cm', v);
-    expect((await getTargets(db)).targetWaistCm).toBeNull();
+    await setSetting(db, 'waist_goal_direction', 'lose');
+    expect(await getWaistGoal(db)).toBeNull();
+  });
+
+  test.each([29.9, 250.1, NaN, Infinity, 0])('saveWaistGoal rejects target %p and stores nothing', async (cm) => {
+    await expect(saveWaistGoal(db, { direction: 'lose', targetCm: cm })).rejects.toThrow(RangeError);
+    expect(await getSetting(db, 'target_waist_cm')).toBeNull();
+    expect(await getSetting(db, 'waist_goal_direction')).toBeNull();
+  });
+
+  test.each(['gain', '', 'up'])('saveWaistGoal rejects direction %p and stores nothing', async (direction) => {
+    await expect(saveWaistGoal(db, { direction: direction as never, targetCm: 88 })).rejects.toThrow(RangeError);
+    expect(await getSetting(db, 'target_waist_cm')).toBeNull();
+    expect(await getSetting(db, 'waist_goal_direction')).toBeNull();
+  });
+
+  test('clear removes both keys and leaves steps and the weight goal alone', async () => {
+    await saveTargetSteps(db, 8000);
+    await saveGoal(db, { direction: 'lose', targetKg: 78 });
+    await saveWaistGoal(db, { direction: 'maintain', targetCm: 88 });
+    await clearWaistGoal(db);
+    expect(await getWaistGoal(db)).toBeNull();
+    expect(await getSetting(db, 'target_waist_cm')).toBeNull();
+    expect(await getSetting(db, 'waist_goal_direction')).toBeNull();
+    expect((await getTargets(db)).targetSteps).toBe(8000);
+    expect(await getGoal(db)).toEqual({ direction: 'lose', targetKg: 78 });
+  });
+
+  test('isValidSettingValue covers the direction key: lose and maintain only', () => {
+    expect(isValidSettingValue('waist_goal_direction', 'lose')).toBe(true);
+    expect(isValidSettingValue('waist_goal_direction', 'maintain')).toBe(true);
+    expect(isValidSettingValue('waist_goal_direction', 'gain')).toBe(false);
+    expect(isValidSettingValue('waist_goal_direction', '')).toBe(false);
   });
 });

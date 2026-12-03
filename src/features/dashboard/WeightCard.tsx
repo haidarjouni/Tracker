@@ -55,7 +55,7 @@ export function WeightCard({ stats, goal, units, onEditGoal, onSetGoal, goalMeta
     ...common,
     label: 'To target',
     token: 'stat',
-    value: toTarget.kind === 'distance' ? toTarget.kg : null,
+    value: toTarget.kind === 'distance' ? toTarget.value : null,
     ...(toTarget.kind === 'distance'
       ? { text: toGo, unit: u, tone: 'text', subLabel: 'to go', a11yLabel: `To target, ${toGo} ${weightUnitSpoken(units)} to go.` }
       : toTarget.kind === 'reached'

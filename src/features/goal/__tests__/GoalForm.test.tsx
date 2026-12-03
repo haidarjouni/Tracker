@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globa
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { migrateDbIfNeeded } from '@/db/migrations';
-import { getGoal, saveGoal } from '@/db/settings';
+import { getGoal, getWaistGoal, saveGoal, saveWaistGoal } from '@/db/settings';
 import { createTestDb } from '@/db/test-db';
-import type { Goal } from '@/lib/goal';
+import type { Goal, WaistGoal } from '@/lib/goal';
 import { GoalForm } from '../GoalForm';
 
 let db: SQLiteDatabase;
@@ -121,5 +121,82 @@ describe('GoalForm', () => {
       expect(onSaved).toHaveBeenCalledWith(goal, false);
       expect(run).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('GoalForm waist', () => {
+  async function setupWaist(goal: WaistGoal | null = null, latestCm: number | null = 91, units: 'metric' | 'imperial' = 'metric') {
+    const onSaved = jest.fn();
+    const onCleared = jest.fn();
+    await render(
+      <GoalForm metric="waist" goal={goal} latestCm={latestCm} db={db} onSaved={onSaved} onCleared={onCleared} units={units} />,
+    );
+    return { onSaved, onCleared };
+  }
+  const cm = () => screen.getByLabelText('Target waist in centimetres');
+  const loseWaist = () => screen.getByRole('radio', { name: 'Lose waist size' });
+
+  test('offers only lose and maintain', async () => {
+    await setupWaist();
+    expect(screen.getAllByRole('radio').map((r) => r.props.accessibilityLabel)).toEqual(['Lose waist size', 'Maintain waist size']);
+  });
+
+  test('preview with a latest value', async () => {
+    jest.useFakeTimers();
+    await setupWaist();
+    expect(screen.getByText('Your latest waist is 91.0 cm.')).toBeTruthy();
+    await fireEvent.press(loseWaist());
+    await fireEvent.changeText(cm(), '88');
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(screen.getByText('3.0 cm to go from your latest waist of 91.0 cm.')).toBeTruthy();
+  });
+
+  test('preview without a latest value', async () => {
+    jest.useFakeTimers();
+    await setupWaist(null, null);
+    expect(screen.getByText('No waist logged yet.')).toBeTruthy();
+    await fireEvent.press(loseWaist());
+    await fireEvent.changeText(cm(), '88');
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(screen.getByText('Measure your waist to see how far you have to go.')).toBeTruthy();
+  });
+
+  test('range and number errors in cm', async () => {
+    await setupWaist();
+    await fireEvent.press(loseWaist());
+    await fireEvent.changeText(cm(), '300');
+    await fireEvent.press(save());
+    expect(await screen.findByText('Enter a target between 30 and 250 cm.')).toBeTruthy();
+    await fireEvent.changeText(cm(), 'x');
+    expect(await screen.findByText('Enter a number, like 88.0.')).toBeTruthy();
+    expect(await getWaistGoal(db)).toBeNull();
+  });
+
+  test('range error in inches', async () => {
+    await setupWaist(null, 91, 'imperial');
+    await fireEvent.press(loseWaist());
+    await fireEvent.changeText(screen.getByLabelText('Target waist in inches'), '5');
+    await fireEvent.press(save());
+    expect(await screen.findByText('Enter a target between 11.9 and 98.4 in.')).toBeTruthy();
+  });
+
+  test('saves the waist goal', async () => {
+    const { onSaved } = await setupWaist();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Maintain waist size' }));
+    await fireEvent.changeText(cm(), '88');
+    await fireEvent.press(save());
+    expect(await getWaistGoal(db)).toEqual({ direction: 'maintain', targetCm: 88 });
+    expect(await getGoal(db)).toBeNull();
+    expect(onSaved).toHaveBeenCalledWith({ direction: 'maintain', targetCm: 88 }, true);
+  });
+
+  test('clears the waist goal', async () => {
+    const goal: WaistGoal = { direction: 'lose', targetCm: 88 };
+    await saveWaistGoal(db, goal);
+    const { onCleared } = await setupWaist(goal);
+    expect(cm().props.value).toBe('88.0');
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear goal' }));
+    expect(await getWaistGoal(db)).toBeNull();
+    expect(onCleared).toHaveBeenCalledWith(goal);
   });
 });

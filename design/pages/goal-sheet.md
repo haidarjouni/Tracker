@@ -3,6 +3,8 @@
 New in **Phase 1: Log weight** (brief: `docs/superpowers/specs/2026-12-01-log-weight-design.md`). Settings reuses this sheet later.
 
 > **Phase 2 (Settings):** this sheet also opens from the Settings Goal row, where no weight may be logged yet. Changes: the no-weight copy, imperial copy (`design/pages/settings.md` §9 and §11.2), the overlay host covering the navigation bar (DESIGN.md §5.11), and the stacked `fill` layout at large font scale (DESIGN.md §5.18, which supersedes §7 "never two rows of items"). Focus returns to the control that opened it (goal meta, "Set a goal", or the Settings Goal row).
+>
+> **Waist (brief `docs/superpowers/specs/2026-12-03-waist-design.md`):** the same sheet with `metric: 'waist'` sets the waist goal (Lose / Maintain + target waist). Specified in §14. §1–§13 describe the weight variant and stay as they are.
 
 ## 1. Summary
 
@@ -189,3 +191,115 @@ Overflow: target at most 5 characters ("400.0"). Preview sentence longest case a
 - ASSUMPTION: edit mode does not focus the input on open (most edits change one thing; the keyboard would cover nothing but adds a motion).
 - ASSUMPTION: the preview waits 300 ms after the last keystroke before updating.
 - Builder must not decide alone: adding a goal date, a start weight or a progress percentage (the data model stores none).
+
+## 14. Waist variant (`metric: 'waist'`)
+
+Brief: `docs/superpowers/specs/2026-12-03-waist-design.md`. The same `GoalForm` / `GoalSheet` with `metric: 'waist'`. Everything in §1–§13 applies unless this section says otherwise. The weight variant does not change in any way (title, copy, behaviour, tests).
+
+### 14.1 Summary
+
+- **Job:** set, change or clear the waist goal: a direction (lose or maintain, no gain) and a target waist.
+- **Entry points:** Settings › Goal › Waist row (new or edit), and the waist card's goal tag "Goal: lose to 88.0 cm ›" on the Dashboard (edit only: the tag exists only when a goal is set).
+- **Context number:** the latest waist entry (`latestCm`, any age), not an average. Waist is measured weekly, so the latest value is the reading.
+- **Writes:** `saveWaistGoal` / `clearWaistGoal` (direction and target together, one transaction).
+
+### 14.2 Layout
+
+```
+┌─────────────────────────────────────────┐
+│                 ────                    │  drag handle
+│ Set a waist goal                   [✕]  │  title-lg + close (48 row)
+│                                         │  space-6
+│ Direction                               │  body-sm text-secondary
+│ [      Lose       ][     Maintain     ] │  choice group fill, 2 items
+│                                         │  space-6
+│ Target waist                            │  body-sm text-secondary
+│              88.0  cm                   │  display-lg + unit
+│           ──────────────                │  underline 160
+│ 3.0 cm to go from your latest waist     │  helper, centered,
+│              of 91.0 cm.                │  up to 2 lines
+│                                         │  space-6
+│ [               Save                 ]  │  filled, full width
+│               Clear goal                │  text button (edit only)
+├────────────── keyboard ─────────────────┤
+```
+
+Rhythm, padding, pinned footer and keyboard behaviour exactly as §3. Two `fill` items are ≈ 136 dp each at 360 dp, so the group never stacks at any font scale ("Maintain" at 2.0× ≈ 130 dp of text plus padding fits; the measured stacking rule of DESIGN.md §5.18 still decides).
+
+### 14.3 Components (differences only)
+
+| Element | Waist variant |
+|---|---|
+| Title | "Set a waist goal" (no goal) / "Edit waist goal" (goal exists). Design call: the weight titles stay "Set a goal" / "Edit goal"; only waist names its metric, because the weight goal was the app's only goal and its copy is frozen |
+| Direction picker | Choice group `fill`, **2 items**: Lose / Maintain. Group label "Direction". New: nothing selected. Edit: the saved direction. A stored target without a direction reads as Lose (brief) |
+| Target input | Unit "cm" / "in" (`unitOf('waist', units)`). Placeholder "0.0". `decimal-pad`, `,` and `.`. New: empty, focused on open. Edit: prefilled in the current unit, not focused. An untouched prefilled target keeps the stored cm (no cm → in → cm drift), like the weight form |
+| Helper | Live preview from `waistGoalPreview(direction, targetCm, latestCm, units)` or an error (§14.5) |
+| Save | Disabled until a direction is selected and the target parses. Disabled hint "Choose a direction and enter a target waist." |
+| Clear goal | Edit only. Same neutral `text` button, same instant clear + Undo |
+
+### 14.4 Behaviour
+
+- Validation on Save, then live: 30–250 cm (11.9–98.4 in), checked after rounding to 0.1 like the log sheet.
+- A target already met is allowed; the helper says so.
+- Save: one transaction, sheet closes. No snackbar (the change is visible on the card or the Settings row). Edit with nothing changed: closes, no write, no motion.
+- Clear goal: removes direction and target together, closes. The screen that opened the sheet shows the snackbar "Waist goal cleared" + Undo ("Undo clear waist goal", 10 s). Undo restores the exact previous direction and target in one transaction. Undo fails: "Couldn't undo. Your waist goal is still cleared."
+- Motion, Back, predictive back, drag, dismiss: §8 unchanged. Direction indicator slides between two items (row 7).
+
+### 14.5 States
+
+"Latest" = the most recent waist entry. All "reached" rules are the waist card's (dashboard.md W4), compared in stored cm, so the sheet and the card always agree. A to-go that displays as 0.0 counts as met.
+
+| State | Helper |
+|---|---|
+| New, waist logged | "Your latest waist is 91.0 cm." |
+| New, no waist logged (only possible from Settings) | "No waist logged yet." |
+| Direction only | unchanged context line |
+| Target only (valid) | "Choose lose or maintain." |
+| Lose, target below latest | "3.0 cm to go from your latest waist of 91.0 cm." |
+| Lose, latest ≤ target | "Your latest waist of 87.5 cm already meets this goal." |
+| Maintain, latest within 1.0 cm of target | "Your latest waist of 88.4 cm is already on target." |
+| Maintain, latest outside 1.0 cm | "Within 1.0 cm of 88.0 cm counts as on target." |
+| Lose + target, no waist logged | "Measure your waist to see how far you have to go." |
+| Maintain + target, no waist logged | "Within 1.0 cm of 88.0 cm counts as on target." |
+| Edit | title "Edit waist goal", saved direction and target, preview for them, Clear goal shown |
+| Out of range | (error) "Enter a target between 30 and 250 cm." / "Enter a target between 11.9 and 98.4 in." |
+| Not a number | (error) "Enter a number, like 88.0." / "Enter a number, like 34.6." |
+| Save failed | (error) "Couldn't save your goal. Try again." Sheet stays open, values kept |
+| Clear failed | (error) "Couldn't clear your goal. Try again." |
+| Saving | spinner on Save only if > 200 ms |
+
+Imperial: every cm becomes in with 1 decimal ("Within 0.4 in of 34.6 in counts as on target.", "1.2 in to go from your latest waist of 35.8 in."). The tolerance is still 1.0 cm in stored cm; only its display converts (1.0 cm = 0.4 in).
+
+Overflow: target at most 5 characters ("250.0"). The longest preview ("Your latest waist of 250.0 cm already meets this goal.") takes two lines at 360 dp 1.0×, up to four at 2.0×; the body scrolls if needed.
+
+### 14.6 Accessibility
+
+- Focus on open: the title. Order: title → Close → Direction group → target input (helper as its hint) → Save → Clear goal.
+- Direction: radiogroup "Direction", radios "Lose waist size", "Maintain waist size", checked state.
+- Target input: label "Target waist in centimetres" / "Target waist in inches". Errors announced assertively: "Error: enter a target between 30 and 250 centimetres."
+- Preview changes are not announced while typing (read with the input's hint), as §10.
+- After Save, polite: "Waist goal saved: lose to 88.0 centimetres." / "Waist goal saved: maintain 34.6 inches." After Clear: the snackbar's live region "Waist goal cleared. Undo available."; after Undo: "Waist goal restored."
+- Focus return: to the control that opened the sheet (Settings Waist row; the card's goal tag). After Clear from the card, the tag is gone: focus goes to the waist card title. After Undo focus stays where it is.
+- Targets ≥ 48 dp, contrast as §10.
+
+### 14.7 UX copy (waist)
+
+| Where | Copy |
+|---|---|
+| Title | Set a waist goal · Edit waist goal |
+| Field labels | Direction · Target waist |
+| Direction | Lose · Maintain |
+| Unit | cm · in |
+| Helper (context) | Your latest waist is 91.0 cm. · No waist logged yet. · Choose lose or maintain. |
+| Helper (preview) | 3.0 cm to go from your latest waist of 91.0 cm. · Within 1.0 cm of 88.0 cm counts as on target. · Your latest waist of 87.5 cm already meets this goal. · Your latest waist of 88.4 cm is already on target. · Measure your waist to see how far you have to go. |
+| Errors | Enter a target between 30 and 250 cm. · Enter a number, like 88.0. · Couldn't save your goal. Try again. · Couldn't clear your goal. Try again. |
+| Buttons | Save · Clear goal |
+| Snackbar | Waist goal cleared [Undo] · Couldn't undo. Your waist goal is still cleared. |
+| Announcements | Waist goal saved: lose to 88.0 centimetres. · Waist goal restored. |
+
+### 14.8 Design calls
+
+- Design call: titles "Set a waist goal" / "Edit waist goal" (brief suggested "Waist goal"; a verb keeps the weight sheet's pattern).
+- Design call: context number is the latest entry, phrased "your latest waist", whatever its age. The sheet does not repeat the age; the card shows it.
+- Design call: maintain already on target reads "Your latest waist of 88.4 cm is already on target." (added for parity with the weight sheet; the brief had no maintain-reached line).
+- Design call: no waist logged + lose reads "Measure your waist to see how far you have to go." (parallels the weight sheet's "Log a weight to see how far you have to go.").

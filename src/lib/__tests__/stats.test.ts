@@ -86,14 +86,14 @@ describe('goal colouring of changes', () => {
 describe('to target', () => {
   test('distance is the unrounded gap, so display rounds once', () => {
     const s = weightStats([w(TODAY, 82.64)], TODAY, { direction: 'lose', targetKg: 78.04 });
-    expect((s.toTarget as { kg: number }).kg).toBeCloseTo(4.6, 10);
+    expect((s.toTarget as { value: number }).value).toBeCloseTo(4.6, 10);
     const t = weightStats([w(TODAY, 82.64)], TODAY, { direction: 'lose', targetKg: 78.0001 });
-    expect((t.toTarget as { kg: number }).kg).toBeCloseTo(4.6399, 10);
+    expect((t.toTarget as { value: number }).value).toBeCloseTo(4.6399, 10);
   });
   test('distance', () => {
     const s = weightStats([w(TODAY, 82.6)], TODAY, lose);
     expect(s.toTarget).toMatchObject({ kind: 'distance' });
-    expect((s.toTarget as { kg: number }).kg).toBeCloseTo(4.6, 10);
+    expect((s.toTarget as { value: number }).value).toBeCloseTo(4.6, 10);
     expect(s.avg7Toward).toBe(false);
   });
   test('reached compares rounded values', () => {
@@ -101,9 +101,9 @@ describe('to target', () => {
     expect(s.toTarget).toEqual({ kind: 'reached' });
     expect(s.avg7Toward).toBe(true);
     expect(weightStats([w(TODAY, 81.0)], TODAY, maintain).toTarget).toEqual({ kind: 'reached' });
-    const far = weightStats([w(TODAY, 81.1)], TODAY, maintain).toTarget as { kind: string; kg: number };
+    const far = weightStats([w(TODAY, 81.1)], TODAY, maintain).toTarget as { kind: string; value: number };
     expect(far.kind).toBe('distance');
-    expect(far.kg).toBeCloseTo(1.1, 10);
+    expect(far.value).toBeCloseTo(1.1, 10);
   });
   test('no goal colours nothing', () => {
     const s = weightStats([w('2026-11-24', 83), w(TODAY, 82)], TODAY, null);

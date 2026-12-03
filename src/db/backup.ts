@@ -12,6 +12,7 @@ export type BackupSettingKey =
   | 'goal_direction'
   | 'target_weight_kg'
   | 'target_waist_cm'
+  | 'waist_goal_direction'
   | 'target_steps';
 export type BackupMeasurement = { type: MetricType; date: string; value: number };
 export type Backup = {
@@ -38,18 +39,21 @@ const SETTING_KEYS: readonly BackupSettingKey[] = [
   'goal_direction',
   'target_weight_kg',
   'target_waist_cm',
+  'waist_goal_direction',
   'target_steps',
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-// A goal is two settings that only make sense together.
+// The weight goal is two settings that only make sense together. A waist direction needs its target,
+// but a waist target alone is fine (it reads as lose).
 function dropHalfGoal(settings: Partial<Record<BackupSettingKey, string>>) {
   if (settings.goal_direction === undefined || settings.target_weight_kg === undefined) {
     delete settings.goal_direction;
     delete settings.target_weight_kg;
   }
+  if (settings.target_waist_cm === undefined) delete settings.waist_goal_direction;
 }
 
 export async function buildBackup(db: SQLiteDatabase, now: Date = new Date()): Promise<Backup> {
@@ -118,6 +122,9 @@ export function parseBackup(text: string): Backup {
     cleanSettings[key] = value;
   }
   if ((cleanSettings.goal_direction === undefined) !== (cleanSettings.target_weight_kg === undefined)) {
+    throw new BackupError('invalid');
+  }
+  if (cleanSettings.waist_goal_direction !== undefined && cleanSettings.target_waist_cm === undefined) {
     throw new BackupError('invalid');
   }
 

@@ -1,6 +1,6 @@
 # Settings
 
-Phase 2 (brief: `docs/superpowers/specs/2026-12-02-settings-design.md`). This rewrite replaces the older v1 Settings spec in full. Waist, steps and the About footer are **not** part of this screen yet. Later features each add their own section using the parts in §4. They must not restructure the screen. The Backup section (export, import, the export celebration) is specified in §14 (brief: `docs/superpowers/specs/2026-12-03-backup-design.md`).
+Phase 2 (brief: `docs/superpowers/specs/2026-12-02-settings-design.md`). This rewrite replaces the older v1 Settings spec in full. Waist, steps and the About footer are **not** part of this screen yet. Later features each add their own section using the parts in §4. They must not restructure the screen. The Backup section (export, import, the export celebration) is specified in §14 (brief: `docs/superpowers/specs/2026-12-03-backup-design.md`). The Goal section's second row, **Waist** (waist goal), is specified in §15 (brief: `docs/superpowers/specs/2026-12-03-waist-design.md`).
 
 ## 1. Summary
 
@@ -34,6 +34,7 @@ Single scrolling column inside safe areas, edge-to-edge behind transparent syste
 │                                         │  space-8
 │ Goal                                    │  section header
 │ Weight             Lose to 172.0 lb  ›  │  list row 56 (Settings variant, inset ripple)
+│ Waist               Lose to 34.6 in  ›  │  list row 56, waist goal (§15)
 │                                         │
 ├─────────────────────────────────────────┤
 │        ▭                 [▮ ⚙ ▮]        │  navigation bar 80 + bottom inset
@@ -63,6 +64,7 @@ Order is fixed: Appearance, Units, Goal, Backup (§14). Later features insert th
 | Theme picker | Choice group §5.18, variant `fill`, 3 items | System / Light / Dark. Group label "Theme". Always one selected (default System). Selecting changes the theme and may play the reveal (§8) |
 | Units picker | Choice group §5.18, variant `fill`, 2 items | kg, cm / lb, in. Group label "Units". Always one selected (default kg, cm) |
 | Goal row | List row §5.14, **Settings variant (new)**, one line | Label "Weight". Trailing: value (`body` tnum, `text-secondary`) + `chevron-right` `icon-sm` 20 `text-secondary`, gap `space-2`. Opens the existing goal sheet (`design/pages/goal-sheet.md`) over Settings: "Set a goal" when no goal exists, "Edit goal" otherwise |
+| Waist goal row | List row §5.14, Settings variant, one line (§15) | Label "Waist". Same trailing value + chevron. Opens the goal sheet with `metric: 'waist'` (goal-sheet.md §14) |
 | Goal sheet | Bottom sheet §5.11, existing | Unchanged, apart from unit-aware copy (§11.2) and the no-weight-yet copy (§9) |
 | Snackbar | Snackbar §5.13 | "Goal cleared" + Undo; write failures (§11). Sits 16 dp above the navigation bar |
 | Navigation bar | Navigation bar §5.4 | Settings selected |
@@ -184,7 +186,7 @@ Overflow: the longest row value is "Maintain 881.8 lb" (17 characters). At 360 d
 ## 10. Accessibility
 
 - **Landmarks and headings:** "Settings" (app bar title), "Appearance", "Units" and "Goal" are headers (`accessibilityRole="header"`), so TalkBack heading navigation jumps section to section.
-- **Focus order:** Settings → Appearance → Theme group (System, Light, Dark) → Units → Units group (kg, cm; lb, in) → Goal → Goal row → navigation bar (Dashboard, Settings).
+- **Focus order:** Settings → Appearance → Theme group (System, Light, Dark) → Units → Units group (kg, cm; lb, in) → Goal → Goal row (Weight) → Waist row (§15) → Backup → navigation bar (Dashboard, Settings).
 - **Theme group:** `radiogroup` labelled "Theme". Radios: "System, matches your phone", "Light", "Dark", each with checked state. TalkBack reads e.g. "Dark, radio button, checked, 3 of 3".
 - **Units group:** `radiogroup` labelled "Units". Radios: "kg, cm. Kilograms and centimetres" / "lb, in. Pounds and inches". The visible text comes first, so the accessible name contains the visible label (WCAG 2.5.3, Voice Access). Checked state is exposed.
 - **Goal row:** one focusable element, role `button`. Label "Weight goal, lose to 78.0 kilograms" / "Weight goal, gain to 180.8 pounds" / "Weight goal, maintain 80.0 kilograms" / "Weight goal, not set". Hint "Edit goal" (goal set) / "Set a goal" (not set). The chevron is decorative (hidden).
@@ -209,7 +211,7 @@ Overflow: the longest row value is "Maintain 881.8 lb" (17 characters). At 360 d
 | Section headers | Appearance · Units · Goal |
 | Theme items | System · Light · Dark |
 | Units items | kg, cm · lb, in |
-| Goal row label | Weight |
+| Goal row labels | Weight · Waist (§15) |
 | Goal row value, metric | Lose to 78.0 kg · Gain to 82.0 kg · Maintain 80.0 kg · Not set |
 | Goal row value, imperial | Lose to 172.0 lb · Gain to 180.8 lb · Maintain 176.4 lb · Not set |
 | Snackbars | Goal cleared [Undo] · Couldn't undo. Your goal is still cleared. · Couldn't save the theme. Try again. · Couldn't save the units. Try again. |
@@ -602,3 +604,76 @@ Rejected:
 - ASSUMPTION: `Directory.name` returns something whose last `/` or `:` segment is the folder's display name (check on the phone).
 - ASSUMPTION: export and import each finish in well under a second for ten years of data, so the 200 ms spinner rarely shows.
 - Builder must not decide alone: adding a "last backup" line, a share option, an import undo, a different confetti palette, or auto-dismiss.
+
+---
+
+## 15. Waist goal row (Goal section)
+
+Brief: `docs/superpowers/specs/2026-12-03-waist-design.md`. Adds one row to the Goal section and nothing else. Sections, order and the Backup section stay as they are. The sheet it opens is goal-sheet.md §14.
+
+### 15.1 Placement and layout
+
+Directly under the Weight row, inside the Goal section (not a new section; it is a goal). Rows stack with no gap and no divider, like the Backup rows.
+
+```
+│ Goal                                    │  section header
+│ Weight             Lose to 172.0 lb  ›  │  list row 56
+│ Waist               Lose to 34.6 in  ›  │  list row 56 (new)
+│                                         │  space-8
+│ Backup                                  │
+```
+
+Settings content grows by 56 dp (about 666 dp at 1.0×, from §14.3's 610). Phones that cannot fit it scroll; nothing else changes.
+
+### 15.2 Component
+
+List row §5.14, Settings variant, one line, identical to the Weight row: label `body` `text`, trailing value `body` tabular `text-secondary`, `chevron-right` 20 `text-secondary`, inset ripple shape, `press-scale-wide`. Tap opens `GoalSheet metric="waist"`: "Set a waist goal" when none is set, "Edit waist goal" otherwise.
+
+**DECIDED (user, 2026-12-03): the label is "Waist", not "Target waist".** Under the header "Goal", the two rows then read as a pair, "Weight · Lose to 78.0 kg" and "Waist · Lose to 88.0 cm". "Target waist · Lose to 88.0 cm" says "target" twice and breaks the pattern. The brief's decision was the row's place and what it opens; the label was in its copy table, which the designer may change.
+
+### 15.3 Value texts
+
+Same rule as the Weight row (§11.1): the card tag's words without "Goal:", capital first letter, 1 decimal in the current unit.
+
+| State | Metric | Imperial |
+|---|---|---|
+| Lose | Lose to 88.0 cm | Lose to 34.6 in |
+| Maintain | Maintain 88.0 cm | Maintain 34.6 in |
+| Not set | Not set | Not set |
+
+A stored target with no direction (old data, old backups) reads as Lose. Longest value: "Maintain 250.0 cm" (17 characters), fits beside "Waist" at 360 dp with room to spare. At large font scale the row becomes two-line (§7): label on line 1, value on line 2.
+
+### 15.4 Behaviour and motion
+
+Same as the Weight row (§8.1, §8.2 M5–M9), with the waist sheet and waist copy:
+- **Save:** the sheet closes; the row value crossfades (out `spring-effects-fast`, in `spring-effects-default`) at `delay-follow` 100. No snackbar. TalkBack: "Waist goal saved: lose to 88.0 centimetres." (current unit).
+- **Clear goal:** the sheet closes; the value crossfades to "Not set" at 100; snackbar "Waist goal cleared" + Undo ("Undo clear waist goal") above the navigation bar at 200, held `snackbar-hold-action`.
+- **Undo:** restores the previous direction and target in one transaction; the value crossfades back at 0 after the write resolves. TalkBack "Waist goal restored." Failure: snackbar "Couldn't undo. Your waist goal is still cleared." (4 s, no action).
+- The snackbar belongs to the app (DESIGN.md §5.13): switching to the Dashboard keeps it and its Undo works there; the waist card's tag then fades back in (dashboard.md W7 d).
+- **Unit change:** the value switches unit in place with no motion (§8.2 rejected list).
+- **Reduced motion:** value swaps instantly; press is ripple only; snackbar `dur-quick` fade.
+
+### 15.5 States
+
+| State | What shows |
+|---|---|
+| Not set (default) | "Not set". Sheet opens as "Set a waist goal" |
+| Lose / Maintain | value per §15.3. Sheet opens as "Edit waist goal" |
+| No waist logged yet | Row unchanged. The sheet's helper reads "No waist logged yet." (goal-sheet.md §14.5) |
+| Loading, database error | as the Weight row (§9) |
+
+### 15.6 Accessibility
+
+- One focusable element, role `button`. Label "Waist goal, lose to 88.0 centimetres" / "Waist goal, maintain 34.6 inches" / "Waist goal, not set". The name starts with the visible label "Waist" (WCAG 2.5.3). Hint "Edit waist goal" / "Set a waist goal". Chevron hidden.
+- Focus order: Weight row → Waist row → Backup header.
+- Focus returns to the Waist row when the sheet closes (it always exists).
+- Touch target ≥ 56 tall, full row width.
+
+### 15.7 UX copy
+
+| Where | Copy |
+|---|---|
+| Row label | Waist |
+| Row value | Lose to 88.0 cm · Maintain 88.0 cm · Not set (imperial: Lose to 34.6 in · Maintain 34.6 in) |
+| Snackbars | Waist goal cleared [Undo] · Couldn't undo. Your waist goal is still cleared. |
+| Announcements | Waist goal saved: lose to 88.0 centimetres. · Waist goal restored. |

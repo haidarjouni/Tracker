@@ -19,7 +19,7 @@ import {
   type Backup,
   type BackupCounts,
 } from '@/db/backup';
-import { getBackupFolder, saveGoal, setBackupFolder, type ThemePreference } from '@/db/settings';
+import { getBackupFolder, saveGoal, saveWaistGoal, setBackupFolder, type ThemePreference } from '@/db/settings';
 import { BackupCelebration, type CelebrationKind } from '@/features/backup/BackupCelebration';
 import { importDialogBody, importErrorBody } from '@/features/backup/backupText';
 import { FolderLostError, folderName, pickBackupText, pickFolder, writeBackup } from '@/features/backup/files';
@@ -29,7 +29,7 @@ import { goalWords } from '@/features/goal/goalWords';
 import { usePreferences } from '@/hooks/usePreferences';
 import { useToday } from '@/hooks/useToday';
 import { useTrackerData } from '@/hooks/useTrackerData';
-import type { Goal } from '@/lib/goal';
+import type { Goal, WaistGoal } from '@/lib/goal';
 import { stepsStats, weightStats } from '@/lib/stats';
 import { formatValue, type Units } from '@/lib/units';
 import { delays } from '@/motion/choreography';
@@ -64,7 +64,7 @@ export default function Settings() {
   const db = useSQLiteContext();
   const today = useToday();
   const { theme, units, setTheme, setUnits, reload: reloadPrefs } = usePreferences();
-  const { status, entries: { weight: entries, steps }, goal, targetSteps, reload } = useTrackerData();
+  const { status, entries: { weight: entries, waist, steps }, goal, waistGoal, targetSteps, reload } = useTrackerData();
   const { showSnack, hideSnack } = useSnackbar();
   const revealing = useRevealing();
   const scrolled = useSharedValue(false);
@@ -73,17 +73,18 @@ export default function Settings() {
   });
 
   const rowRef = useRef<HostInstance>(null);
-  const [sheet, setSheet] = useState({ open: false, n: 0 });
+  const waistRowRef = useRef<HostInstance>(null);
+  const [sheet, setSheet] = useState<{ open: boolean; metric: 'weight' | 'waist'; n: number }>({ open: false, metric: 'weight', n: 0 });
   // Crossfade delay for the row value after a goal save, clear or undo (settings.md M7, M8); null = no motion.
   const [valueDelay, setValueDelay] = useState<number | null>(null);
 
-  const openGoal = () => {
+  const openGoal = (metric: 'weight' | 'waist') => {
     hideSnack(); // opening a sheet ends the Undo window (DESIGN.md §5.13)
-    setSheet((s) => ({ open: true, n: s.n + 1 }));
+    setSheet((s) => ({ open: true, metric, n: s.n + 1 }));
   };
   const closeGoal = () => setSheet((s) => ({ ...s, open: false }));
 
-  // Daily steps target (settings.md §15).
+  // Daily steps target (settings.md §16).
   const stepsRowRef = useRef<HostInstance>(null);
   const [targetSheet, setTargetSheet] = useState({ open: false, n: 0 });
   const openTarget = () => {
@@ -274,6 +275,38 @@ export default function Settings() {
     );
   };
 
+  // Waist row (settings.md §15.4): the weight row's behaviour with the waist copy.
+  const onWaistSaved = (saved: WaistGoal, changed: boolean) => {
+    closeGoal();
+    if (!changed) return;
+    setValueDelay(motion.delayFollow);
+    reload();
+    announce(`Waist goal saved: ${goalWords(saved, units, true)}.`);
+  };
+
+  const onWaistCleared = (previous: WaistGoal) => {
+    closeGoal();
+    setValueDelay(motion.delayFollow);
+    reload();
+    showSnack(
+      'Waist goal cleared',
+      {
+        label: 'Undo',
+        a11yLabel: 'Undo clear waist goal',
+        onPress: () =>
+          saveWaistGoal(db, previous).then(
+            () => {
+              setValueDelay(0);
+              reload();
+              announce('Waist goal restored.');
+            },
+            () => showSnack("Couldn't undo. Your waist goal is still cleared."),
+          ),
+      },
+      delays('sheet', false).snackbar,
+    );
+  };
+
   const chooseTheme = (t: ThemePreference, origin: () => Promise<{ x: number; y: number }>) => {
     if (op || t === theme) return; // tapping the selected item does nothing
     setImportJump(false);
@@ -295,6 +328,8 @@ export default function Settings() {
   const value = goal ? capital(goalWords(goal, units)) : 'Not set';
   const valueLabel = goal ? goalWords(goal, units, true) : 'not set';
   const stepsValue = formatValue('steps', targetSteps);
+  const waistValue = waistGoal ? capital(goalWords(waistGoal, units)) : 'Not set';
+  const waistValueLabel = waistGoal ? goalWords(waistGoal, units, true) : 'not set';
 
   return (
     <View className="flex-1 bg-bg">
@@ -342,7 +377,28 @@ export default function Settings() {
               }
               accessibilityLabel={`Weight goal, ${valueLabel}`}
               accessibilityHint={goal ? 'Edit goal' : 'Set a goal'}
-              onPress={openGoal}
+              onPress={() => openGoal('weight')}
+            />
+            <SettingsRow
+              ref={waistRowRef}
+              label="Waist"
+              valueText={status === 'ready' ? waistValue : ''}
+              value={
+                status === 'ready' && (
+                  <Animated.Text
+                    key={waistValue}
+                    entering={valueDelay !== null ? fadeIn(valueDelay) : undefined}
+                    exiting={valueDelay !== null ? fadeOut(valueDelay) : undefined}
+                    className="font-sans text-body font-normal text-text-secondary"
+                    style={{ fontVariant: ['tabular-nums'] }}
+                  >
+                    {waistValue}
+                  </Animated.Text>
+                )
+              }
+              accessibilityLabel={`Waist goal, ${waistValueLabel}`}
+              accessibilityHint={waistGoal ? 'Edit waist goal' : 'Set a waist goal'}
+              onPress={() => openGoal('waist')}
             />
             <SettingsRow
               ref={stepsRowRef}
@@ -408,19 +464,35 @@ export default function Settings() {
         )}
       </View>
       <Overlay modal={sheet.open || targetSheet.open}>
-        <GoalSheet
-          key={sheet.n}
-          open={sheet.open}
-          goal={goal}
-          avg7={weightStats(entries, today, goal, units).avg7}
-          hasWeight={entries.length > 0}
-          db={db}
-          units={units}
-          onDismiss={closeGoal}
-          onClosed={() => focusElement(rowRef)}
-          onSaved={onSaved}
-          onCleared={onCleared}
-        />
+        {sheet.metric === 'waist' ? (
+          <GoalSheet
+            key={sheet.n}
+            metric="waist"
+            open={sheet.open}
+            goal={waistGoal}
+            latestCm={waist.at(-1)?.value ?? null}
+            db={db}
+            units={units}
+            onDismiss={closeGoal}
+            onClosed={() => focusElement(waistRowRef)}
+            onSaved={onWaistSaved}
+            onCleared={onWaistCleared}
+          />
+        ) : (
+          <GoalSheet
+            key={sheet.n}
+            open={sheet.open}
+            goal={goal}
+            avg7={weightStats(entries, today, goal, units).avg7}
+            hasWeight={entries.length > 0}
+            db={db}
+            units={units}
+            onDismiss={closeGoal}
+            onClosed={() => focusElement(rowRef)}
+            onSaved={onSaved}
+            onCleared={onCleared}
+          />
+        )}
         <TargetStepsSheet
           key={`target-${targetSheet.n}`}
           open={targetSheet.open}

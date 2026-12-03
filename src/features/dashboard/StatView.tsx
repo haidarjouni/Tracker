@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import type { ComponentRef, Ref } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { Pressable, Text, View, useColorScheme } from 'react-native';
 import { Odometer } from '@/components/Odometer';
 import { colors } from '@/theme/tokens';
@@ -19,10 +19,12 @@ export type StatProps = {
   delay: number;
   a11yLabel: string;
   list?: boolean;
+  // Trailing control on the value row, e.g. the waist card's edit button (dashboard.md W3a).
+  action?: ReactNode;
 };
 
 // Label above value + unit, optional sub-label or link (DESIGN.md §5.6). `list`: font scale >= 1.3 row.
-export function StatView({ label, text, value, unit, token, tone, subLabel, subLink, subLinkRef, icon, animate, delay, a11yLabel, list }: StatProps) {
+export function StatView({ label, text, value, unit, token, tone, subLabel, subLink, subLinkRef, icon, animate, delay, a11yLabel, list, action }: StatProps) {
   const c = colors[useColorScheme() ?? 'dark'];
   const valueRow = (
     <View className="flex-row flex-wrap items-baseline gap-x-1">
@@ -62,9 +64,12 @@ export function StatView({ label, text, value, unit, token, tone, subLabel, subL
         <Text importantForAccessibility="no" className="shrink font-sans text-caption font-medium text-text-secondary">
           {label}
         </Text>
-        <View className="items-end">
-          {valueRow}
-          {sub}
+        <View className="min-h-12 flex-row items-center">
+          <View className="items-end">
+            {valueRow}
+            {sub}
+          </View>
+          {action}
         </View>
       </View>
     );
@@ -74,7 +79,15 @@ export function StatView({ label, text, value, unit, token, tone, subLabel, subL
       <Text importantForAccessibility="no" className="font-sans text-caption font-medium text-text-secondary">
         {label}
       </Text>
-      {valueRow}
+      {action ? (
+        // The row grows to 48 so the whole edit target sits inside it (touches outside a parent are lost).
+        <View className="min-h-12 flex-row items-center">
+          <View className="flex-1">{valueRow}</View>
+          {action}
+        </View>
+      ) : (
+        valueRow
+      )}
       {sub}
     </View>
   );

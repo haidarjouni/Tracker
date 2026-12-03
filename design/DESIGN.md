@@ -298,7 +298,7 @@ Rules for numbers that change in place (component in §5.19):
 ### 4.7 Choreography rules
 
 - One trigger, one sequence. Cause first, effect after: sheet closes → the card that changed → the stats it moves (`delay-follow`, then `delay-cascade`).
-- At most two groups in motion at once; never more than one third of the visible cards moving at the same time, except the cold-start entrance (up to four cards).
+- At most two groups in motion at once; never more than one third of the visible cards moving at the same time, except the cold-start entrance (up to six cards: log, waist prompt, weight, steps today, steps, waist; last at rest 5 × 40 + 195 = 395 ms).
 - Exits use the faster spring of their family and never wait for anything; entrances may wait for the element they depend on.
 - Every sequence is interruptible: a new trigger retargets the running springs from where they are.
 
@@ -519,7 +519,7 @@ Stats grid: two equal columns, gap `space-3`: weight 2 × 2; steps uses the same
 
 ### 5.7 Range tabs (new)
 
-Segmented control: track `surface-sunken`, `radius-full`, height 40 visual inside a 48 touch row, full card width. Five equal segments: `1W` `1M` `3M` `1Y` `All` (`label`). Selected segment: pill thumb in `surface` (dark) / `surface` with `elevation-0` and `outline` 1 dp border (light), text `text`. Unselected text `text-secondary`. Thumb slides between segments (translateX + width, `spring-spatial-fast`; reduced motion: instant). Accessibility: role `tablist`, each segment role `tab`, labels "1 week", "1 month", "3 months", "1 year", "All time", selected state exposed.
+Segmented control: track `surface-sunken`, `radius-full`, height 40 visual inside a 48 touch row, full card width. Five equal segments: `1W` `1M` `3M` `1Y` `All` (`label`). A chart may leave out a range its cadence cannot use; the remaining segments stay equal (waist: `1M` `3M` `1Y` `All`, `design/pages/dashboard.md` W3). Selected segment: pill thumb in `surface` (dark) / `surface` with `elevation-0` and `outline` 1 dp border (light), text `text`. Unselected text `text-secondary`. Thumb slides between segments (translateX + width, `spring-spatial-fast`; reduced motion: instant). Accessibility: role `tablist`, each segment role `tab`, labels "1 week", "1 month", "3 months", "1 year", "All time", selected state exposed.
 
 Range tabs are for switching a **view** (chart range) only. Stored settings (Settings → Theme, Units) use the Choice group `fill` (§5.18), not range tabs (Phase 2 decision; see `design/pages/settings.md` §4). Open for the chart phase: the light-theme thumb's `outline` border is 2.6:1 against the `surface-sunken` track. Re-check it before range tabs are built.
 

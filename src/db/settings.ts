@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import type { Goal, GoalDirection } from '@/lib/goal';
+import type { Goal, GoalDirection, WaistDirection, WaistGoal } from '@/lib/goal';
 import type { Units } from '@/lib/units';
 
 export type SettingKey =
@@ -8,6 +8,7 @@ export type SettingKey =
   | 'goal_direction'
   | 'target_weight_kg'
   | 'target_waist_cm'
+  | 'waist_goal_direction'
   | 'target_steps'
   | 'backup_folder_uri';
 
@@ -87,14 +88,13 @@ export async function clearGoal(db: SQLiteDatabase): Promise<void> {
 export const DEFAULT_TARGET_STEPS = 10000;
 const isTargetSteps = (n: number) => Number.isInteger(n) && n >= 1 && n <= 100000;
 const isTargetWaistCm = (cm: number) => Number.isFinite(cm) && cm >= 30 && cm <= 250;
+const isWaistDirection = (value: string): value is WaistDirection => value === 'lose' || value === 'maintain';
 
-// Invalid or missing stored values fall back: no waist target, 10,000 steps.
-export async function getTargets(db: SQLiteDatabase): Promise<{ targetWaistCm: number | null; targetSteps: number }> {
-  const waist = await getSetting(db, 'target_waist_cm');
+// An invalid or missing stored value falls back: 10,000 steps.
+export async function getTargets(db: SQLiteDatabase): Promise<{ targetSteps: number }> {
   const steps = await getSetting(db, 'target_steps');
-  const targetWaistCm = waist !== null && isTargetWaistCm(Number(waist)) ? Number(waist) : null;
   const targetSteps = steps !== null && isTargetSteps(Number(steps)) ? Number(steps) : DEFAULT_TARGET_STEPS;
-  return { targetWaistCm, targetSteps };
+  return { targetSteps };
 }
 
 export async function saveTargetSteps(db: SQLiteDatabase, n: number): Promise<void> {
@@ -102,13 +102,27 @@ export async function saveTargetSteps(db: SQLiteDatabase, n: number): Promise<vo
   await setSetting(db, 'target_steps', String(n));
 }
 
-export async function saveTargetWaist(db: SQLiteDatabase, cm: number): Promise<void> {
-  if (!isTargetWaistCm(cm)) throw new RangeError('target waist must be between 30 and 250 cm');
-  await setSetting(db, 'target_waist_cm', String(cm));
+// A target without a valid direction (data from before the direction existed) reads as lose.
+export async function getWaistGoal(db: SQLiteDatabase): Promise<WaistGoal | null> {
+  const target = await getSetting(db, 'target_waist_cm');
+  if (target === null || !isTargetWaistCm(Number(target))) return null;
+  const direction = await getSetting(db, 'waist_goal_direction');
+  return { direction: direction !== null && isWaistDirection(direction) ? direction : 'lose', targetCm: Number(target) };
 }
 
-export async function clearTargetWaist(db: SQLiteDatabase): Promise<void> {
-  await db.runAsync('DELETE FROM settings WHERE key = ?', ['target_waist_cm']);
+export async function saveWaistGoal(db: SQLiteDatabase, goal: WaistGoal): Promise<void> {
+  if (!isWaistDirection(goal.direction)) throw new RangeError(`Unknown waist goal direction: ${goal.direction}`);
+  if (!isTargetWaistCm(goal.targetCm)) throw new RangeError('target waist must be between 30 and 250 cm');
+  await db.withTransactionAsync(async () => {
+    await setSetting(db, 'waist_goal_direction', goal.direction);
+    await setSetting(db, 'target_waist_cm', String(goal.targetCm));
+  });
+}
+
+export async function clearWaistGoal(db: SQLiteDatabase): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM settings WHERE key IN (?, ?)', ['waist_goal_direction', 'target_waist_cm']);
+  });
 }
 
 // Same rules the getters and savers above use; backup export and import reuse them.
@@ -124,6 +138,8 @@ export function isValidSettingValue(key: Exclude<SettingKey, 'backup_folder_uri'
       return isDirection(value);
     case 'target_weight_kg':
       return isCanonical(value) && isTargetKg(Number(value));
+    case 'waist_goal_direction':
+      return isWaistDirection(value);
     case 'target_waist_cm':
       return isCanonical(value) && isTargetWaistCm(Number(value));
     case 'target_steps':

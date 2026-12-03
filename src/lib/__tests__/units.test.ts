@@ -1,14 +1,17 @@
 import { describe, expect, test } from '@jest/globals';
 import {
+  formatDelta,
   formatDeltaKg,
   formatKg,
   formatSignedSteps,
+  formatToGoValue,
   formatValue,
   inputText,
   parseValue,
   parseWeight,
   resolveEditedValue,
   round1,
+  spokenDelta,
   spokenDeltaKg,
   spokenSignedSteps,
   resolveEditedKg,
@@ -339,5 +342,34 @@ describe('signed steps', () => {
     expect(spokenSignedSteps(-1204)).toBe('minus 1,204 steps');
     expect(spokenSignedSteps(0)).toBe('0 steps');
     expect(spokenSignedSteps(-0.4)).toBe('0 steps');
+  });
+});
+
+describe('per-metric deltas and to-go', () => {
+  test('formatDelta: weight matches formatDeltaKg', () => {
+    for (const kg of [-1.04, 0.3, -0.04, 0]) {
+      expect(formatDelta('weight', kg)).toBe(formatDeltaKg(kg));
+      expect(formatDelta('weight', kg, 'imperial')).toBe(formatDeltaKg(kg, 'imperial'));
+    }
+  });
+  test('formatDelta: waist in cm and in, signed, no minus zero', () => {
+    expect(formatDelta('waist', -1)).toBe('−1.0');
+    expect(formatDelta('waist', 0.3)).toBe('+0.3');
+    expect(formatDelta('waist', -0.04)).toBe('0.0');
+    expect(formatDelta('waist', -2.54, 'imperial')).toBe('−1.0');
+    expect(formatDelta('waist', -0.05, 'imperial')).toBe('0.0');
+  });
+  test('spokenDelta', () => {
+    expect(spokenDelta('weight', -1.5)).toBe(spokenDeltaKg(-1.5));
+    expect(spokenDelta('waist', -1)).toBe('minus 1.0 centimetres');
+    expect(spokenDelta('waist', 0.3)).toBe('plus 0.3 centimetres');
+    expect(spokenDelta('waist', 2.54, 'imperial')).toBe('plus 1.0 inches');
+    expect(spokenDelta('waist', 0.01)).toBe('0.0 centimetres');
+  });
+  test('formatToGoValue is the difference of the two shown values', () => {
+    expect(formatToGoValue('waist', 91, 88)).toBe('3.0');
+    expect(formatToGoValue('waist', 88.04, 91)).toBe('3.0');
+    expect(formatToGoValue('waist', 91, 88, 'imperial')).toBe('1.2');
+    expect(formatToGoValue('weight', 82.6, 78)).toBe('4.6');
   });
 });

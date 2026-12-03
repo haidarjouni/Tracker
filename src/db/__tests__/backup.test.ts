@@ -19,7 +19,7 @@ import {
   getSetting,
   saveGoal,
   saveTargetSteps,
-  saveTargetWaist,
+  saveWaistGoal,
   setBackupFolder,
   setSetting,
 } from '../settings';
@@ -45,6 +45,8 @@ async function seed(target: SQLiteDatabase) {
   await setSetting(target, 'goal_direction', 'lose');
   await setSetting(target, 'target_weight_kg', '78');
   await setSetting(target, 'target_steps', '12000');
+  await setSetting(target, 'target_waist_cm', '88');
+  await setSetting(target, 'waist_goal_direction', 'maintain');
 }
 
 // Consecutive days from 2000-01-01, all valid weights.
@@ -91,6 +93,8 @@ describe('buildBackup', () => {
       theme: 'dark',
       goal_direction: 'lose',
       target_weight_kg: '78',
+      target_waist_cm: '88',
+      waist_goal_direction: 'maintain',
       target_steps: '12000',
     });
     expect(JSON.stringify(backup)).not.toContain('content://folder');
@@ -114,14 +118,31 @@ describe('buildBackup', () => {
 
   test('exports every number value the app itself writes', async () => {
     await saveGoal(db, { direction: 'lose', targetKg: 77.11 });
-    await saveTargetWaist(db, 85.5);
+    await saveWaistGoal(db, { direction: 'maintain', targetCm: 85.5 });
     await saveTargetSteps(db, 8000);
     expect((await buildBackup(db, NOW)).settings).toEqual({
       goal_direction: 'lose',
       target_weight_kg: '77.11',
       target_waist_cm: '85.5',
+      waist_goal_direction: 'maintain',
       target_steps: '8000',
     });
+  });
+
+  test('drops a waist direction that has no target, and keeps a target alone', async () => {
+    await setSetting(db, 'waist_goal_direction', 'maintain');
+    expect((await buildBackup(db, NOW)).settings).toEqual({});
+    await setSetting(db, 'target_waist_cm', '85.5');
+    await db.runAsync('DELETE FROM settings WHERE key = ?', ['waist_goal_direction']);
+    const backup = await buildBackup(db, NOW);
+    expect(backup.settings).toEqual({ target_waist_cm: '85.5' });
+    expect(() => parseBackup(JSON.stringify(backup))).not.toThrow();
+  });
+
+  test('drops a waist direction whose target is invalid', async () => {
+    await setSetting(db, 'waist_goal_direction', 'lose');
+    await setSetting(db, 'target_waist_cm', '9999');
+    expect((await buildBackup(db, NOW)).settings).toEqual({});
   });
 
   test('skips non-canonical stored number text', async () => {
@@ -212,6 +233,14 @@ describe('parseBackup accepts', () => {
     expect('polluted' in backup.measurements[0]).toBe(false);
   });
 
+  test('a waist direction with its target, and a target alone, are accepted', () => {
+    expect(parseBackup(file({ settings: { waist_goal_direction: 'maintain', target_waist_cm: '88' } })).settings).toEqual({
+      waist_goal_direction: 'maintain',
+      target_waist_cm: '88',
+    });
+    expect(parseBackup(file({ settings: { target_waist_cm: '88' } })).settings).toEqual({ target_waist_cm: '88' });
+  });
+
   test('canonical number settings are accepted', () => {
     const backup = parseBackup(
       file({ settings: { goal_direction: 'lose', target_weight_kg: '82.5', target_waist_cm: '85.5', target_steps: '8000' } })
@@ -287,6 +316,9 @@ describe('parseBackup rejects', () => {
     ['invalid', file({ settings: { goal_direction: 'up', target_weight_kg: '78' } })],
     ['invalid', file({ settings: { goal_direction: 'lose', target_weight_kg: '19' } })],
     ['invalid', file({ settings: { goal_direction: 'lose', target_weight_kg: 'abc' } })],
+    ['invalid', file({ settings: { waist_goal_direction: 'lose' } })],
+    ['invalid', file({ settings: { waist_goal_direction: 'gain', target_waist_cm: '88' } })],
+    ['invalid', file({ settings: { waist_goal_direction: 5, target_waist_cm: '88' } })],
     ['invalid', file({ settings: { target_waist_cm: '29' } })],
     ['invalid', file({ settings: { target_waist_cm: '251' } })],
     ['invalid', file({ settings: { target_steps: '0' } })],
@@ -361,6 +393,7 @@ describe('applyBackup', () => {
     await applyBackup(db, parseBackup(file({ settings: { theme: 'light', target_waist_cm: '85' } })));
     expect(await getSetting(db, 'theme')).toBe('light');
     expect(await getSetting(db, 'target_waist_cm')).toBe('85');
+    expect(await getSetting(db, 'waist_goal_direction')).toBeNull();
     expect(await getSetting(db, 'units')).toBeNull();
     expect(await getSetting(db, 'goal_direction')).toBeNull();
     expect(await getSetting(db, 'target_weight_kg')).toBeNull();

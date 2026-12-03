@@ -5,6 +5,8 @@
 > **Phase 2 (Settings, brief `docs/superpowers/specs/2026-12-02-settings-design.md`)** changes the slice in three places only, listed directly below and marked "(Phase 2)" inline: the navigation bar, unit-aware copy, and the snackbar position. Everything else in the slice is unchanged.
 >
 > **Steps slice (branch `feat/steps`)** adds the Steps today card, the Steps card (stats, range tabs, bars chart) and the daily steps target sheet. It is specified in its own section right after the Phase 2 changes. Where it differs from the full v1 spec (stats grid, Steps today layout, goal-hit label position), the Steps slice wins.
+>
+> **Waist (brief `docs/superpowers/specs/2026-12-03-waist-design.md`)** adds the waist prompt card and the waist card with its chart. They are specified in full in "Waist" (W1–W13) below. Where W conflicts with the full v1 spec further down, W wins. The weight card and the log card do not change.
 
 ---
 
@@ -58,7 +60,7 @@ Snackbars sit 16 dp above the top of the navigation bar (DESIGN.md §5.13), no l
 
 ## Steps slice
 
-User decisions (2026-12-03) are fixed and not repeated as open questions: two cards, evening logging for today, stats that skip unlogged days, the always-present Steps today card, the Steps card hidden until the first steps entry, one target sheet opened from Settings and from the Steps card, the chart as specified, manual entry only, `+` still opens on Weight, no Undo after a target change, no reset-to-default button, no haptics, and units never affect steps. The target sheet and the Settings row are in `design/pages/settings.md` §15.
+User decisions (2026-12-03) are fixed and not repeated as open questions: two cards, evening logging for today, stats that skip unlogged days, the always-present Steps today card, the Steps card hidden until the first steps entry, one target sheet opened from Settings and from the Steps card, the chart as specified, manual entry only, `+` still opens on Weight, no Undo after a target change, no reset-to-default button, no haptics, and units never affect steps. The target sheet and the Settings row are in `design/pages/settings.md` §16.
 
 ### SP1. Summary
 
@@ -136,7 +138,7 @@ Vertical rhythm (padding `space-5` on every card):
 | Stats | Stat §5.6 via `StatView`, all odometers | `7-day average`: `headline`, unit " steps", no sub-label. `Goal hit`: `stat`, value "4", unit "of 7", sub-label "last 7 days" (the odometer rolls only the count). `vs last week`: `stat`, "+820" / "−1,204" / "0", no unit, sub-label "steps a day" |
 | Range tabs | `RangeTabs` §5.7 | 1W 1M 3M 1Y All, default 1M, held in the Steps card's state (memory only, survives tab switches, resets on app restart) |
 | Chart | `Chart` (`src/chart/`, never edited by this page) | `mode="bars"`, `values` = daily steps, `line` = `trendSeries(values)` (7-day average), `goal` = target, `goalLabel` "Target 10,000", `formatTick` grouped ("10,000"), strings SP11, `land` SP7.6. **Keyed on `today`** so a date rollover remounts it instead of zooming (SP5) |
-| Target sheet (new composition) | Bottom sheet §5.11 + Numeric input §5.9 + Button `filled` | `design/pages/settings.md` §15.3. Rendered by the Dashboard into its overlay, like the goal sheet |
+| Target sheet (new composition) | Bottom sheet §5.11 + Numeric input §5.9 + Button `filled` | `design/pages/settings.md` §16.3. Rendered by the Dashboard into its overlay, like the goal sheet |
 | Log sheet | `design/pages/log-sheet.md` | Opened on Steps from this card; its steps rules are the core-metrics spec's |
 
 Stats rules (user decision 3), all over calendar days, using the **current** target:
@@ -368,10 +370,292 @@ Rules: "Goal hit" means steps ≥ target (equal counts). A week or month bar is 
 - ASSUMPTION: week and month readout wording ("Week of 23 Nov · 8,412 a day", "Nov 2026 · …").
 - ASSUMPTION: the Chart is keyed on `today`; otherwise the engine would zoom one day on a midnight resume.
 - ASSUMPTION: no Steps card skeleton while loading.
-- ASSUMPTION: the cold-start entrance now staggers up to four cards (DESIGN.md §4.7 wording updated).
+- ASSUMPTION: the cold-start entrance staggers every card present, in screen order: log card, waist prompt, weight card, steps today, steps card, waist card (up to six after the waist merge; DESIGN.md §4.7 wording updated).
 - Engine behaviour to accept, not change: a reload that changes the y domain (new max, new target) zooms at once, behind the closing sheet, not at the choreography delay.
 - First page to use `Chart` on a device: the frontend report's "Check by hand" list must include the bars chart in both themes, scrub, range zoom, the landing, light-theme `data-quiet` bars and the range-tab thumb border (DESIGN.md §5.7 open item).
 - Do not decide alone: extra stats, a streak, a weekly total, a reset-to-default, Undo on target, a celebration on goal hit, importing steps from Health Connect.
+
+---
+
+## Waist
+
+Brief: `docs/superpowers/specs/2026-12-03-waist-design.md` (user decisions final). Goal sheet variant: `design/pages/goal-sheet.md` §14. Settings row: `design/pages/settings.md` §15. Imperial (in) everywhere through `formatValue('waist', …)` / `unitOf`. Every rule that compares (reached, steady, toward) uses stored cm; only the display converts.
+
+### W1. Summary
+
+- **Job:** remind the user to measure their waist about once a week, take the measurement in three taps, and show whether the waist is moving toward its target.
+- **Audience and scene:** the owner, weekly, at the same morning visit as the weight (dashboard §1).
+- **Mode:** Operate. The waist is secondary to the daily weight, so nothing waist-related is amber except the chart's now-dot.
+- **Primary action of the waist parts:** "Log waist" (`tonal`) on the prompt card. The screen's one `filled` amber button stays "Log weight".
+- **In:** waist prompt card, waist card (header, goal tag, 3 stats, an edit button for the latest entry, range tabs, `points` chart), the waist goal sheet opened from the goal tag, all motion, states, TalkBack, copy.
+- **Out:** the weight card chart, steps cards, History.
+
+### W2. Layout
+
+Card order (fixed): log card → waist prompt (when due) → weight card (when any weight exists) → *steps cards, later* → waist card (when any waist entry exists). Conditional cards leave no gap. The waist card does not depend on weight data: with waist entries and no weight, the order is log card (first run) → prompt (if due) → waist card.
+
+```
+│ ┌─────────────────────────────────────┐ │
+│ │ Time to measure your waist          │ │  prompt: title (title)
+│ │ Last measured 9 days ago: 91.0 cm   │ │  sub-line (body-sm, text-secondary)
+│ │ [ Log waist ]                       │ │  tonal, hugs its label, left-aligned
+│ └─────────────────────────────────────┘ │  height 152
+│ ┌ weight card (unchanged) ────────────┐ │
+│ └─────────────────────────────────────┘ │
+│ ┌─────────────────────────────────────┐ │
+│ │ Waist        Goal: lose to 88.0 cm ›│ │  header row 48; tag is a text button
+│ │ Latest               To target      │ │
+│ │ 91.0 cm     [✎]      3.0 cm         │ │  headline / stat; edit icon button (W3a)
+│ │ 9 days ago           to go          │ │  sub-labels
+│ │ vs previous                         │ │
+│ │ −1.0 cm                             │ │  stat; right column empty
+│ │                                     │ │  space-5
+│ │ [ 1M ][▮ 3M ▮][ 1Y ][ All ]         │ │  range tabs, 4 segments
+│ │ Latest Mon 23 Nov · 91.0 cm         │ │  readout row 32 (chart-owned)
+│ │ 94 ─────────────────────────────    │ │
+│ │    •──•                             │ │
+│ │ 92 ────`•──•──•─────────────────    │ │  plot 184: line through entries,
+│ │                 `•──•  •            │ │  6 dp points, gap, amber now-dot
+│ │ - - - - - - - - - - Target 88.0 cm  │ │  dashed target line (if set)
+│ │ Sep        Oct        Nov           │ │  x labels
+│ └─────────────────────────────────────┘ │
+```
+
+Vertical rhythm:
+- **Prompt card:** padding `space-5`; title (24) → `space-1` → sub-line (20) → `space-4` → button (48). Height 152, the same as log card A, so the two read as one family.
+- **Waist card:** padding `space-5`; header row (48) → `space-2` → stats row 1 → `space-3` → stats row 2 → `space-5` → range tabs (48 touch) → `space-3` → chart (readout 32 + plot 184 + `space-1` + x labels 16). About 552 tall at 1.0×.
+- **Design call: stats in the weight card's 2-column grid, not a 3-across row** (the v1 sketch). Row 1 `Latest` (lead) + `To target`; row 2 `vs previous` in the left column, right column empty. At 360 dp a third of the card is about 88 dp, too narrow for "Reached" + check at `stat` or "−12.4 cm". The 2-column grid also puts each stat where the weight card has its twin (lead top-left, `To target` top-right, change bottom-left), so the eye finds it without reading.
+
+### W3. Components
+
+| Element | Component (DESIGN.md) | Content / props |
+|---|---|---|
+| Prompt card | Card §5.5 + Button `tonal` §5.1 | Title (header), sub-line, `tonal` "Log waist" hugging its label (`press-scale`). Opens the log sheet: new mode, type `waist` preselected in its type tabs, date Today. No dismiss control (user: no setting) |
+| Waist card | Card §5.5 + Stat §5.6 + Odometer §5.19 + Range tabs §5.7 + Chart (`points`) §6 | Hidden until the first waist entry exists |
+| Header | Card title row §5.5 | Title "Waist" (`title`, header) left; goal tag right (only when a waist goal is set) |
+| Goal tag | Text button, same as the weight goal meta (slice P3) | `caption` `text-secondary` "Goal: lose to 88.0 cm" / "Goal: maintain 88.0 cm" (`waistGoalMeta`) + `chevron-right` 16 `text-secondary`, gap `space-1`. 48 touch, ripple in a `radius-full` pill. Opens the waist goal sheet (edit). No press scale (text link, DESIGN.md §4.4) |
+| Stats | `StatView`, as `WeightCard` | `Latest` (lead, `headline`), `To target` (`stat`), `vs previous` (`stat`). All values are odometers. Rules in W4 |
+| Edit latest | Icon button §5.2, the log card's `edit-2` pattern | On the `Latest` stat (W3a). Opens the log sheet in edit mode for the latest waist entry |
+| Range tabs | `RangeTabs` §5.7 | Items `1M` `3M` `1Y` `All` (4 equal segments, ≈ 72 dp each at 360 dp). Default `3M`. State held in the card, in memory (resets on app restart, survives tab switches) |
+| Chart | `Chart` `mode="points"` | Props in W5 |
+| Log sheet | `design/pages/log-sheet.md` | Unchanged |
+| Waist goal sheet | `GoalSheet metric="waist"`, goal-sheet.md §14 | |
+
+No new components. No change to `Chart`, `RangeTabs` or `Button`. `StatView` gets one optional trailing slot for the edit button (W3a).
+
+#### W3a. Edit latest (user decision 2026-12-03)
+
+- **Placement:** inside the `Latest` column, at its right edge, vertically centred on the value row (`headline` line, 36). The value row reserves 40 dp on its right for it; value + unit use the rest and the unit wraps under the value if needed (never truncate). The 48 dp target overhangs the 40 slot by 4 dp into the column gap and 6 dp above and below into the label and sub-label lines, which are not interactive, so no targets overlap.
+- **Button:** Icon button §5.2, identical to the log card's edit button: `edit-2` `icon-md` 24 in `text-secondary`, 48 × 48 target, ripple circle 40, icon `press-scale` (`spring-spatial-fast`). Reduced motion: ripple only.
+- **Font scale ≥ 1.3 (list layout):** the button sits at the end of the `Latest` row, after the value, still 48 × 48; the row is at least 48 tall.
+- **Action:** opens the log sheet in **edit** mode, type `waist`, `editDate` = the latest waist entry's date. Title "Edit waist", that day's date chip selected, value prefilled. From there the user can change the value, move the date, or delete (with the confirm dialog). All sheet behaviour is log-sheet.md, unchanged.
+- **Shown:** whenever the card is shown (it always has a latest entry). It edits the latest entry only; older entries wait for History.
+
+### W4. Stats and goal-direction colouring
+
+Values from `waistStats(entries.waist, waistGoal)`. Stored cm, shown in cm or in with 1 decimal. "Shown" = rounded to 0.1 in the stored unit, as the weight rules.
+
+| Stat | Value | Sub-label | Colour |
+|---|---|---|---|
+| `Latest` | latest entry, "91.0 cm" | age of the entry: "today" · "yesterday" · "9 days ago" (whole days, any size: "43 days ago"). **Design call:** the age, not the date, because the readout under it already shows the date and the age is what tells the user whether "latest" is current | `positive` when `To target` is Reached (mirrors the weight lead stat); else `text` |
+| `To target` · no goal | "—" `text-secondary` | "Optional, set in Settings" (plain text, not a link) | none |
+| `To target` · lose, latest > target | distance "3.0 cm" | "to go" | `text` |
+| `To target` · lose, latest ≤ target | "Reached" + `check` 16 | none | `positive` |
+| `To target` · maintain, \|latest − target\| ≤ 1.0 cm | "Reached" + `check` 16 | none | `positive` |
+| `To target` · maintain, outside 1.0 cm | distance "1.6 cm" | "to go" | `text` |
+| `vs previous` · one entry | "—" `text-secondary` | "Needs a second measurement" | none |
+| `vs previous` · no goal | signed change "−1.0 cm" (latest − previous entry, any gap) | none | `text` |
+| `vs previous` · lose | change < 0 → `positive`, no sub-label; otherwise `text`, "away from goal" | | |
+| `vs previous` · maintain | \|change\| ≤ 0.5 cm → `positive`, "Steady"; otherwise `text`, "away from goal" | | |
+
+- A to-go that would display as "0.0" counts as Reached, so the card never reads "0.0 cm to go" (as `weightStats`; see Contract changes in the report: `waistStats` needs `units` for the inch case).
+- A change of 0.0 with a lose goal follows the weight rule: `text`, "away from goal". Not special-cased, so the two cards never disagree.
+- Never red or amber for "away" (DESIGN.md §1.4). Colour is never alone: sign, words and TalkBack carry it.
+- Design call: "Optional, set in Settings" stays plain text (brief copy, verification list). The weight card's "Set a goal" link is not copied: a waist goal is optional and a link on every visit would nag. Setting it lives in Settings › Goal › Waist.
+
+### W5. Chart (`points` mode)
+
+| Prop | Value |
+|---|---|
+| `mode` | `'points'`: one `data` line through every entry (never breaks across gaps), 6 dp `data` points, the amber now-dot on the latest entry with the 4 dp gap |
+| `range` / `today` | card state / `useToday()` |
+| `values` | `toPoints(entries.waist)` converted to the display unit |
+| `goal` | waist target in the display unit, or `null` |
+| `goalLabel` | "Target 88.0 cm" (imperial "Target 34.6 in") |
+| `formatTick` | whole numbers with no unit ("92"); the engine picks nice ticks |
+| `renderReadout(sel)` | resting: "Today · 91.0 cm" when the latest entry is today, else "Latest Mon 23 Nov · 91.0 cm"; scrub: "Mon 16 Nov · 92.0 cm". Date part `caption` `text-secondary`, " · " `text-secondary`, value `body-sm` 600 tnum `text` |
+| `a11yLabel` | W9 |
+| `a11yValue(sel)` | W9 |
+| `emptyText` | "Your waist line starts with your first measurement." (only reachable if the card is ever shown with no entries; it is not, see W6) |
+| `onePointText` | "Measure again next week to start your line." |
+| `emptyRangeText` | per range: "No waist entries in the last month" / "… in the last 3 months" / "… in the last year" (`All` is never empty when entries exist) |
+| `land` | W7 |
+
+- **Target line:** one dashed `chart-goal` line at the target, label right-aligned above it (DESIGN.md §6.2). It joins the y domain only when it lies within one data span of the data; otherwise the engine pins "Target 70.0 cm" to the plot's bottom edge (target below the data) or top edge (above), with no line.
+- **Design call: maintain draws the same single dashed line, no ±1.0 cm band.** The engine has no band and DESIGN.md §6 has no band mark; the tolerance is stated in the goal sheet and shows as "Reached".
+- **Design call: the chart is not coloured by goal direction.** Points and line stay `data` (mint = data, DESIGN.md §1.4); "toward / away" lives in the stats. Lose and maintain charts differ only in where the target line sits.
+- Scrub snaps to entries (points). Tap places the marker. Marker fades 1.5 s after release (engine).
+
+### W6. States
+
+| State | Prompt card | Waist card |
+|---|---|---|
+| **Loading** (> 500 ms splash cap) | not shown | not shown. Design call: no waist skeleton; the dashboard skeleton stays two blocks, because whether the waist card exists is unknown until the read finishes. Prompt and card arrive with the content (§5.16 `dur-quick` fade) |
+| **First run** (no waist entry) | "never": "Measure your waist" · "Once a week is enough." | **not rendered** (no gap). Design call: the prompt is the waist's first-run state; an empty chart under it would say the same thing twice |
+| **Due** (latest ≥ 7 days old) | "Time to measure your waist" · "Last measured 9 days ago: 91.0 cm" | normal |
+| **Not due** (latest 0–6 days old) | not rendered | normal |
+| **One entry** | per due rule | `Latest` value + age; `vs previous` "—" + "Needs a second measurement"; `To target` per goal. Chart: the single amber now-dot only, readout row "Measure again next week to start your line." (scrubbing the dot shows its readout) |
+| **Two or more** | | line through all points, now-dot on the latest |
+| **Empty range** (entries exist, none in the selected range, e.g. last one 5 months ago on `3M`) | due | stats unchanged (they do not depend on the range); plot shows the baseline and "No waist entries in the last 3 months"; x labels stay; tabs stay active |
+| **No goal** | | no tag, no target line, `To target` "—" + "Optional, set in Settings", nothing coloured |
+| **Lose, not reached** | | tag "Goal: lose to 88.0 cm"; target line (or pinned label); `To target` "3.0 cm" "to go"; `vs previous` coloured by direction |
+| **Lose, reached** | | `Latest` and `To target` `positive`, "Reached" + check; the line is at or under the dashed target line |
+| **Maintain** | | tag "Goal: maintain 88.0 cm"; within 1.0 cm → "Reached"; `vs previous` "Steady" when \|change\| ≤ 0.5 cm |
+| **Goal far outside the data** (e.g. target 70 with data 88–95) | | pinned label "Target 70.0 cm" at the plot's bottom edge, no line; the y axis keeps the data's own scale |
+| **Database error** | the dashboard's error block replaces everything (§9) | |
+| **Midnight / resume** | can appear (day 7 crossed) or change age **without motion** | `Latest` age and the readout's "Today" update without motion |
+
+Overflow and ranges: waist 30–250 cm (11.9–98.4 in), 1 decimal. Longest strings in a ≈ 138 dp column at 360 dp: "250.0 cm" (`headline`), "−220.0 cm" (`stat`), "Reached" + check. Never truncate; the unit wraps under the value. Prompt sub-line longest: "Last measured 400 days ago: 250.0 cm" wraps to 2 lines (card grows 20 dp). Goal tag longest: "Goal: maintain 250.0 cm".
+
+### W7. Motion
+
+Gate (find-animation-opportunities): waist events are weekly, goal changes rare, so each may carry motion that explains the change. Range tabs and scrub are engine-owned and already specified. Times are from the moment the write resolves (t = 0), tokens per DESIGN.md §4. Delays come from `delays(cause, cardAboveChanged)`: a change to the prompt card counts like a log-card change (stats at 160, else 100).
+
+**a. Waist save that removes the prompt** (any waist save dated within the last 6 days, from the prompt, `+` or "Log weight" with the type switched):
+
+| # | Element | Property | Token | Delay | Reduced motion |
+|---|---|---|---|---|---|
+| W-S1 | Sheet + scrim | close | `spring-spatial-default` | 0 | `dur-quick` fade |
+| W-S2 | Prompt card | exit: opacity → 0 + height → 0 (layout exit); the gap above it closes with it | opacity `spring-effects-fast`; height `spring-spatial-default` | `delay-follow` 100 | removed instantly |
+| W-S3 | Cards below (weight, waist) | move up with W-S2 (same layout transition) | `spring-spatial-default` | 100 | instant |
+| W-S4 | Waist stats | odometer on changed digits; crossfade where "—" becomes a number or a value becomes "Reached"; colours and sub-labels | §5.19, `spring-effects-default` | 160 | instant swap |
+| W-S5 | Now-dot landing (signature, v1 #5) | the line's last segment extends from the previous point to the new one; dot scale 0.4 → 1 + opacity 0 → 1 | engine: `spring-spatial-default` / `spring-effects-default` | 160 (`land.delay`) | engine: instant |
+
+At rest ≈ 160 + 195 = 355 ms. No snackbar for a save dated today (TalkBack: "Waist saved: 91.0 centimetres for today."). A save dated yesterday or earlier keeps the existing snackbar ("Waist saved: 91.0 cm for yesterday") at 200.
+
+**b. First waist entry ever:** W-S1, W-S2/S3 at 100, then the waist card **enters** at 160: opacity 0 → 1 (`spring-effects-default`) + translateY `entrance-rise` → 0 (`spring-spatial-default`), the cold-start entrance (§4.5's one allowed exception, as the weight card's first save). Its stats and single now-dot appear with it (no odometer, no landing). Reduced motion: appears instantly.
+
+**c. Waist save with the prompt not shown, or a backdated save that leaves it due:** no W-S2/S3. Stats at 100, landing at 100 if the latest point changed. If the prompt stays but its text changes ("never" → "due" after a backdated first entry, or a new age), title and sub-line crossfade at 100 (out `spring-effects-fast`, in `spring-effects-default`; height animates with `spring-spatial-default` only if the line count changes). A backdated entry older than the latest changes no now-dot: no landing, the new point is simply there.
+
+**Landing rule:** the landing plays only when the latest waist point changes because of a save made on this screen. Never on mount, resume, tab return, unit change or backup import. Implementer note: `land.key` = latest entry's date + stored cm (not the display value, so a unit switch never lands); advance it only when the change has a motion cause (`d !== null`), otherwise keep the previous key.
+
+**d. Waist goal saved, cleared or undone** (from the card's tag; from Settings the dashboard is not visible and nothing plays on return):
+
+| # | Element | Property | Token | Delay | Reduced motion |
+|---|---|---|---|---|---|
+| W-G1 | Sheet + scrim | close | `spring-spatial-default` | 0 | `dur-quick` fade |
+| W-G2 | Goal tag | first goal: fade in; changed: text crossfade (keyed on the text); cleared: fade out | in `spring-effects-default`, out `spring-effects-fast` | 100 | instant |
+| W-G3 | `To target` | "—" ↔ number ↔ "Reached": crossfade; number → number of equal length: odometer; sub-label crossfade | §5.19 | 160 | instant |
+| W-G4 | `Latest`, `vs previous` colours and sub-labels | `text` ↔ `positive`, sub-label crossfade | `spring-effects-default` | 160 | instant |
+| W-G5 | Chart target line + label | engine: the y domain springs to include or drop the target (zoom), labels crossfade | engine (`spring-spatial-default`, `dur-quick`) | on the reload render (≈ 0) | engine crossfade |
+| W-G6 | Snackbar "Waist goal cleared" + Undo (clear only) | enter §5.13, held `snackbar-hold-action` | §5.13 | 200 | `dur-quick` fade |
+
+Design call: W-G5 is not delayed by the page. The engine reacts when the new goal arrives, while the sheet is closing; delaying it would need a timer in the card for a rare event.
+
+**Undo clear waist goal:** snackbar exits on tap; W-G2 at 0; W-G3/W-G4 at `delay-cascade` 60; W-G5 on the reload render. At rest ≈ 255 ms. TalkBack "Waist goal restored."
+
+**e. Cold-start entrance:** every card present enters in screen order with `stagger-entrance` (40) between consecutive cards: log card 0, prompt 40 (if shown), weight card next slot, waist card next slot. Four cards: last at 120 + 195 = 315 ms, inside the 450 ms budget. The waist card is usually below the fold; its entrance still plays so a fast scroll never finds it mid-rise. Reduced motion: none.
+
+**f. Edit, move and delete from the edit button** (t = 0 when the write resolves). "Card above changed" = the prompt appeared, disappeared or changed text.
+
+| Case | What the card does | Prompt | Snackbar / TalkBack | Focus after |
+|---|---|---|---|---|
+| Value changed, same date | stats odometer; the now-dot re-lands on the new value (W-S5, the latest point changed) at 100 | unchanged | today: none, "Waist updated: 91.0 centimetres for today."; other day: "Waist updated: 91.0 cm for Mon 23 Nov" at 200 | edit button |
+| Moved to another date | stats at 100/160; if the moved entry is still the latest, it re-lands at its new place; if an older entry becomes latest, the line simply ends there (no landing) | may **appear** (new latest ≥ 7 days old) or disappear | "Waist updated: 91.0 cm for Mon 30 Nov" at 200 | edit button |
+| Deleted, others remain | stats at 100 (160 if the prompt changed); the line ends on the previous entry, which takes the now-dot instantly (**no landing**: nothing arrived) | appears if the new latest is ≥ 7 days old | "Entry deleted" + Undo at 200 | edit button |
+| Deleted, it was the only entry | the waist card **exits**: opacity → 0 (`spring-effects-fast`) at 100, then removed (it is the last card, nothing below reflows) | the "never" prompt **enters** at 100 | "Entry deleted" + Undo at 200 | prompt's "Log waist" |
+
+- **Prompt entering** (new in this case): layout entering, height 0 → 152 (`spring-spatial-default`) + opacity 0 → 1 (`spring-effects-default`) at 100; cards below move down with the same spring. Reduced motion: appears instantly.
+- **Undo delete:** restores the row (existing `onDeleted` Undo). Snackbar exits on tap. If the card was removed, it enters at `delay-cascade` 60 (opacity + `entrance-rise`, as U3); if the prompt is no longer due it exits as W-S2 at 0; stats at 60. No landing. TalkBack "Entry restored." Focus: if it was on Undo, it moves to the edit button.
+- **Landing key rule (extends W7):** advance `land.key` only after a **save** (value change or move). Delete and Undo leave it as it was, so an undone delete never "lands" a restored point.
+- Reduced motion: every row instant, snackbar `dur-quick` fade.
+
+Rejected (gate): auto-scrolling to the waist card after a save (moves the page under the user's eyes; the stats odometer and TalkBack carry the result); a pulse or highlight on the prompt (it is not urgent); motion when the prompt appears at midnight or on resume (unseen cause); animating the target line's colour by direction (no direction colours on charts); a celebration when "Reached" first appears (the check and green are the signal).
+
+### W8. Snackbars and announcements
+
+| Event | Snackbar | TalkBack (polite) |
+|---|---|---|
+| Waist saved for today | none | "Waist saved: 91.0 centimetres for today." / "Waist updated: …" (existing `saveOutcome`) |
+| Waist saved for another day | "Waist saved: 91.0 cm for Mon 30 Nov" (existing) | the snackbar |
+| Waist goal saved | none | "Waist goal saved: lose to 88.0 centimetres." / "Waist goal saved: maintain 34.6 inches." |
+| Waist goal cleared | "Waist goal cleared" + Undo (label "Undo clear waist goal"), 10 s | "Waist goal cleared. Undo available." |
+| Undo restored | none | "Waist goal restored." |
+| Undo failed | "Couldn't undo. Your waist goal is still cleared." (4 s) | the snackbar |
+| Latest waist edited, today | none | "Waist updated: 91.0 centimetres for today." |
+| Latest waist edited or moved, other day | "Waist updated: 91.0 cm for Mon 30 Nov" | the snackbar |
+| Latest waist deleted | "Entry deleted" + Undo ("Undo delete"), 10 s | "Entry deleted. Undo available."; after Undo "Entry restored." |
+| Undo delete failed | "Couldn't undo. The entry is still deleted." | the snackbar |
+
+### W9. Accessibility
+
+- **Focus order:** `+` → log card → **prompt** (title, "Log waist") → weight card → (steps cards, later) → **waist card**: title "Waist" → goal tag → `Latest` → edit button → `To target` → `vs previous` → range tabs (1 month … All time) → chart → navigation bar.
+- **Headers:** prompt title and "Waist" are `header`.
+- **Prompt button:** label "Log waist" (the visible text). The sub-line is read as part of the card's reading order.
+- **Edit button:** "Edit latest waist, 91.0 centimetres" (imperial "Edit latest waist, 35.8 inches"), role `button`. Its own focus stop after the `Latest` stat.
+- **Goal tag:** "Goal: lose to 88.0 centimetres. Edit waist goal." / "Goal: maintain 34.6 inches. Edit waist goal." Starts with the visible word "Goal" (WCAG 2.5.3).
+- **Stats:**
+  - "Latest waist, 91.0 centimetres, measured 9 days ago." (today: "measured today")
+  - "To target, 3.0 centimetres to go." · "To target, reached." · "To target, no waist goal set. Optional, set in Settings."
+  - "Change versus previous measurement, minus 1.0 centimetres, toward your goal." · "…, plus 0.3 centimetres, away from your goal." · no goal: no toward words · one entry: "Change versus previous measurement, needs a second measurement."
+- **Range tabs:** tablist "Waist chart range"; tabs "1 month", "3 months", "1 year", "All time" with selected state. After a range change, announce the new chart summary (polite).
+- **Chart** (role `adjustable`):
+  - Label: "Waist, last 3 months. From 93.0 to 91.0 centimetres, down 2.0. Target 88.0 centimetres." Range words: last month / last 3 months / last year / all time. Change words: "down 2.0" / "up 1.0" / "no change". No goal: no target sentence. One point in range: "Waist, last 3 months. One measurement, 91.0 centimetres." Empty range: "Waist, last 3 months. No measurements in this range."
+  - Value: resting "Latest, Monday 23 November, 91.0 centimetres" (today: "Today, 91.0 centimetres"); selected "Monday 16 November, 92.0 centimetres". Swipe up/down steps entry to entry (engine).
+- **Focus after a sheet closes:** prompt's sheet: back to "Log waist" if the prompt is still there, else to the waist card title (new focus target). Edit sheet (`waistEdit`): back to the edit button after a save, a move or a delete that leaves entries; after deleting the only entry, to the prompt's "Log waist" (`waistLog`). Dismissed without a change: the edit button. Goal sheet from the tag: back to the tag; after Clear, to the waist card title (the tag is gone); after Undo it stays where it is.
+- **Touch targets:** tag 48 tall; "Log waist" 48; range segments ≈ 72 × 48 at 360 dp; chart scrub area the whole plot.
+- **Contrast:** tokens only, as DESIGN.md §1.3: `data` line and points 11.9 / 4.1, now-dot 10.0 / 3.2, `positive` text 9.1 / 5.5, `text-secondary` on `surface` 7.6 / 6.5. Nothing new.
+- **Reduced motion:** every row in W7 has its fallback; the chart's own fallbacks are the engine's.
+
+### W10. Responsive, font scale, themes
+
+- **Compact (360–599 dp):** as sketched. ≥ 600 dp: 640 column, unchanged.
+- **Font scale ≥ 1.3:** the stats become the vertical list (label left, value right, 48 rows) in the order Latest, To target, vs previous, as the weight card. The goal tag text wraps (never truncates) and the header row grows past 48. Prompt title and sub-line wrap; "Log waist" stays one line. The readout row may wrap to two lines (engine `min-h-8`). Range tabs stay one row (2–3 character labels). Skia axis and target labels do not scale (engine limitation, CLAUDE.md).
+- **Display caps:** `headline` at 1.3×, the rest to 2.0× (DESIGN.md §2).
+- **Light and dark:** semantic tokens only. Light: cards white on Paper, points and line deep teal `data`, now-dot deep amber, target line `chart-goal` grey, `positive` deep green. The tonal "Log waist" is `surface-sunken` with `text` in both themes. No new colour.
+
+### W11. UX copy
+
+| Where | Copy |
+|---|---|
+| Prompt, never | Measure your waist · Once a week is enough. · Log waist |
+| Prompt, due | Time to measure your waist · Last measured 9 days ago: 91.0 cm (imperial: 35.8 in) · Log waist |
+| Card | Waist · Goal: lose to 88.0 cm · Goal: maintain 88.0 cm |
+| Edit button (TalkBack) | Edit latest waist, 91.0 centimetres · Edit latest waist, 35.8 inches |
+| Edit sheet (existing) | Edit waist · Waist updated: 91.0 cm for Mon 30 Nov · Entry deleted [Undo] · Couldn't undo. The entry is still deleted. · Entry restored. |
+| Stat labels | Latest · To target · vs previous |
+| Sub-labels | today · yesterday · 9 days ago · to go · Reached · Steady · away from goal · Needs a second measurement · Optional, set in Settings |
+| Readout | Today · 91.0 cm · Latest Mon 23 Nov · 91.0 cm · Mon 16 Nov · 92.0 cm |
+| Chart | Target 88.0 cm · Your waist line starts with your first measurement. · Measure again next week to start your line. · No waist entries in the last month / last 3 months / last year |
+| Range tabs | 1M · 3M · 1Y · All |
+| Snackbars | Waist goal cleared [Undo] · Couldn't undo. Your waist goal is still cleared. |
+| Announcements | Waist goal saved: lose to 88.0 centimetres. · Waist goal restored. |
+
+The days count is whole calendar days between the entry and today. "1 day ago" never appears ("yesterday").
+
+### W12. Implementer notes
+
+- `src/app/(tabs)/index.tsx`: the log-sheet state carries `type`, so the prompt opens it with `type="waist"`. Focus targets `waistLog` (prompt button), `waistMeta` (goal tag), `waistEdit` (edit button) and `waistTitle` (waist card title), for the cases in W9. The log-sheet state also carries `editDate` (the latest waist date) for the edit button.
+- `StatView` gets an optional trailing slot (`action`) for the edit button; the weight card does not use it.
+- `onDeleted` for waist rows: "card above changed" = the prompt's presence or text changed; the waist card removal mirrors the weight card's D5. The goal sheet state carries `metric`. Waist saves never change the log card.
+- The prompt's presence before and after a save decides the delays (W7 a vs c).
+- No change to `src/chart/`.
+
+### W13. Design calls and open decisions (waist)
+
+- Design call: the waist card is hidden until the first waist entry; the "never" prompt is the first-run state (W6).
+- Design call: 2-column stats grid instead of three across (W2).
+- Design call: `Latest` sub-label is the entry's age ("9 days ago"), not its date (W4).
+- Design call: `Latest` turns `positive` when `To target` is Reached, like the weight lead stat (W4).
+- Design call: no-goal `To target` is plain text "Optional, set in Settings", not a "Set a goal" link (W4).
+- Design call: one dashed target line for maintain, no tolerance band; the chart has no direction colouring (W5).
+- Design call: one-point text "Measure again next week to start your line." (brief had "Log a few more measurements…": one more is enough, and the cadence is weekly).
+- Design call: chart target-line change is not delayed by the page (W7 d).
+- Design call: no waist skeleton (W6).
+- DECIDED (user, 2026-12-03): an `edit-2` icon button on the `Latest` stat edits the latest waist entry (value, date, delete) through the existing log sheet. Spec in W3a, W7 f, W8, W9. Older entries are edited in History later.
+- DECIDED (user, 2026-12-03): the Settings row label is "Waist" (settings.md §15).
+- Design call: a delete or Undo never plays the landing; only saves do (W7 f).
+- Do not decide alone: adding waist stats, a band or direction colours on the chart, a link or nag for an unset waist goal, auto-scroll after save.
 
 ---
 
@@ -723,11 +1007,11 @@ Medium / expanded width (≥ 600 dp, foldables unfolded, tablets): navigation ba
 |---|---|---|
 | Top app bar | Top app bar §5.3 | Leading: horizontal lockup (`tracker-horizontal-on-dark/-on-light.svg`, 24 dp tall), not tappable. Trailing: icon button `plus`, label "Log entry", opens log sheet (type weight, date today) |
 | Log-weight card | Card §5.5 + Button `filled` §5.1 | State A (not logged today): title, sub-line, full-width `filled` "Log weight". State B (logged): title, value in `display` + unit, trailing icon button `edit-2` "Edit today's weight" |
-| Waist prompt card | Card + Button `tonal` | Title, sub-line, `tonal` "Log waist" (left-aligned, hugs label). Opens log sheet type waist, date today |
+| Waist prompt card | Card + Button `tonal` | Title, sub-line, `tonal` "Log waist" (left-aligned, hugs label). Opens log sheet type waist, date today. Full spec: W3 |
 | Weight card | Card + Stat row §5.6 + Range tabs §5.7 + Chart (line mode) §6 | Header row: title "Weight", trailing `caption` goal meta. Stats in a 2 × 2 grid (equal columns): row 1 lead `7-day average` (`headline`) + `To target` (`stat`); row 2 `vs last week` (`stat`, kg) + `4-week rate` (`stat`, kg/wk). Default range `1M` |
 | Steps today card | Card + Progress bar §5.15 + Button `tonal` | Value `display` "6,240" + "of 10,000" (`title`, `text-secondary`), progress bar. Not logged: "Log steps" `tonal`. Logged: trailing `edit-2` "Edit today's steps" |
 | Steps card | Card + Stat row + Range tabs + Chart (bars mode) | Stats: `7-day average` (lead, `headline`), `vs last week`, `Goal hit`. Default range `1M` |
-| Waist card | Card + Stat row + Range tabs + Chart (line mode, points) | Stats: `Latest` (lead, `headline`), `vs previous`, `To target`. Default range `3M` (weekly cadence: `1M` shows only 4–5 points) |
+| Waist card | Card + Stat row + Range tabs + Chart (`points` mode) | Superseded by W2–W5: stats `Latest` (lead) + `To target` / `vs previous` in a 2-column grid; ranges `1M` `3M` `1Y` `All`, default `3M` |
 | Snackbar | Snackbar §5.13 | After any save from this screen |
 | Navigation bar | Navigation bar §5.4 | Dashboard selected |
 
@@ -737,7 +1021,7 @@ Chart specifics per metric (grammar in DESIGN.md §6):
 
 | | Weight | Steps | Waist |
 |---|---|---|---|
-| Mode | line | bars | line |
+| Mode | line | bars | points (W5) |
 | Marks | `data-raw` dots + `data` trend (7-day trailing mean) | `data-quiet` / `positive` bars + `data` 7-day average line on casing | `data` line through entries + 6 dp `data` points |
 | Reference line | Goal (target weight), if set | Target (`target_steps`), always | Target waist, if set |
 | Now-dot | On the trend line's latest day | On the average line at the latest day | On the latest entry |
@@ -808,8 +1092,8 @@ Tap targets: the log card's sub-line is not tappable; only buttons are.
 | Weight `4-week rate` | same rule as `vs last week`, applied to the rate (maintain: \|rate\| ≤ 0.5 kg/wk) | `text`, sub-label "away from goal" |
 | Weight `7-day average` | lose: avg ≤ target · gain: avg ≥ target · maintain: \|avg − target\| ≤ 1.0 kg (≈2.2 lb) | `text` |
 | Weight `To target` | target reached (same rule as above): value "Reached" with `check` icon 16 | `text`: distance, e.g. "4.6 kg" with sub-label "to go" |
-| Waist `vs previous` | target waist set and change moves toward it | `text` (also when no target waist) |
-| Waist `To target` | latest ≤ target waist: "Reached" + `check` | `text` distance; no target: "—", sub-label "Optional, set in Settings" |
+| Waist `vs previous` | lose: change < 0 · maintain: \|change\| ≤ 0.5 cm, "Steady" (W4) | `text`, "away from goal"; no target waist: `text`, no sub-label |
+| Waist `To target` | lose: latest ≤ target · maintain: \|latest − target\| ≤ 1.0 cm: "Reached" + `check` (W4) | `text` distance + "to go"; no target: "—", sub-label "Optional, set in Settings" |
 | Steps `7-day average` | ≥ daily target | `text` |
 | Steps `vs last week` | change > 0 | `text` |
 | Steps `Goal hit` | never coloured (it is a count) | `text`, "4 of 7", sub-label "last 7 days" |
@@ -833,7 +1117,7 @@ Gate results first (find-animation-opportunities): only moments that are occasio
 | 5 | Now-dot "landing" (signature) | Save from log sheet that changes the latest point of a visible chart | trend path `end` extends from previous point to new point; dot scale 0.4→1 + opacity 0→1 | path `dur-standard`; dot `spring-land` (≈400 ms), opacity `dur-quick` | path `ease-decelerate` | 120 ms after the sheet finishes closing | Chart updates instantly, dot appears at full size |
 | 6 | Log card A→B, Steps today card | Save | content crossfade + height change | `dur-standard` | `ease-standard` | together with #5 | Instant swap |
 | 7 | Steps progress fill | Save of today's steps | fill length; colour switches to `positive` at the end if goal hit | `dur-fill` 400 | `ease-standard` | together with #5 | Instant |
-| 8 | Waist prompt card | Waist logged | height → 0 + opacity → 0; cards below move up | `dur-standard` | `ease-accelerate` | together with #5 | Instant removal |
+| 8 | Waist prompt card | Waist logged | height → 0 + opacity → 0; cards below move up. Superseded for waist by W7 (W-S2/S3 at 100, landing W-S5 at 160) | `dur-standard` | `ease-accelerate` | together with #5 | Instant removal |
 | 9 | Top app bar fill | Scroll past 0 | colour `bg` → `surface` | `dur-standard` | `ease-standard` | 0 | Instant |
 
 Haptics: ASSUMPTION none in v1 (`expo-haptics` is not installed). If added later: `selection` on scrub start only.
@@ -845,8 +1129,8 @@ Rejected (do not build): chart line draw-on at app open (read every day, decorat
 | State | Log card | Waist prompt | Weight card | Steps today | Steps card | Waist card |
 |---|---|---|---|---|---|---|
 | **Loading** (> 200 ms only) | Skeleton: title bar 120 × 16, button-shaped block 48 tall | hidden | Skeleton: title bar, 3 stat blocks (64 × 28), tabs track, plot block 184 tall `radius-sm` | Skeleton value block + progress track | as weight card | as weight card |
-| **First run (no data at all)** | State A, title "Log your first weight", sub-line "Using kg and cm. You can change units in Settings." | Shown: "Measure your waist", "Once a week is enough." | Stats row and range tabs hidden. Plot area shows one `line` baseline across the plot and, at its right end, a hollow 10 dp ring (2 dp `outline`), the place where the first dot will land. Centered line above: "Your trend line starts with your first entry." | "—" + "of 10,000", empty track, `tonal` "Log steps" | Empty plot as weight, line: "Log steps to see your daily bars." Dashed target line still drawn with its label | Empty plot, line: "Your waist line starts with your first measurement." |
-| **1 data point** | normal | normal | Lead stat = that value. `vs last week` "—", sub-label "Needs last week's data". Plot: the single amber now-dot only, no line (the logo's dot). Readout: "Log a few more days to see your trend." | normal | One bar + dot, no average line | Single now-dot, no line |
+| **First run (no data at all)** | State A, title "Log your first weight", sub-line "Using kg and cm. You can change units in Settings." | Shown: "Measure your waist", "Once a week is enough." | Stats row and range tabs hidden. Plot area shows one `line` baseline across the plot and, at its right end, a hollow 10 dp ring (2 dp `outline`), the place where the first dot will land. Centered line above: "Your trend line starts with your first entry." | "—" + "of 10,000", empty track, `tonal` "Log steps" | Empty plot as weight, line: "Log steps to see your daily bars." Dashed target line still drawn with its label | Not rendered (W6); the "never" prompt is the first-run state |
+| **1 data point** | normal | normal | Lead stat = that value. `vs last week` "—", sub-label "Needs last week's data". Plot: the single amber now-dot only, no line (the logo's dot). Readout: "Log a few more days to see your trend." | normal | One bar + dot, no average line | Single now-dot, no line; readout "Measure again next week to start your line." (W6) |
 | **Fewer than 7 days** | normal | normal | Trend line from available entries (trailing mean over what exists). `vs last week` "—" until the previous 7-day window has data | normal | Average line from available days | Line through available points |
 | **No entries in selected range** (older data exists) | — | — | Stats unchanged (they use the last 7/14 days). Plot: baseline + centered "No weight entries in the last week" (per range: "last month", "last 3 months", "last year"). Range tabs stay active | — | same pattern, "No steps logged in the last week" | same pattern |
 | **Today logged** | State B: value `display`, edit icon | — | Readout resting starts "Today" | Value, progress, edit icon; goal hit → `positive` fill + `check` + "Goal hit" | Today's bar coloured by rule | — |
@@ -931,9 +1215,9 @@ Screens: Dashboard (`index`), History (`history`), Settings (`settings`) as the 
 - DECIDED (user, 2026-12-01): two separate stats. `vs last week` = this 7-day mean minus the previous 7-day mean, in kg. `4-week rate` = (this 7-day mean − the 7-day mean of days 22–28 ago) ÷ 3, in kg/wk; it smooths a single noisy week. Before 4 weeks of data it shows "—" with sub-label "Needs 4 weeks of data". TalkBack: "4-week rate, minus 0.3 kilograms per week, toward your goal."
 - ASSUMPTION: "progress to target" is shown as remaining distance ("4.6 kg to go"), not a percentage bar, because the data model stores no goal start weight or date.
 - DECIDED (user, 2026-12-01): maintain tolerances: steady = \|weekly change\| ≤ 0.5 kg; on target = \|7-day average − target\| ≤ 1.0 kg. Compared in stored kg, so imperial display does not change the result.
-- ASSUMPTION: waist stats are coloured only when a target waist is set.
-- ASSUMPTION: waist prompt also shows when no waist entry exists yet.
-- ASSUMPTION: each chart keeps its own range (defaults weight 1M, steps 1M, waist 3M), in memory only, not persisted.
+- DECIDED (waist brief, 2026-12-03): waist stats are coloured only when a waist goal is set; the goal is lose or maintain (W4).
+- DECIDED (user, 2026-12-03): the waist prompt shows when the latest waist entry is 7 or more days old, or none exists. No setting (W6).
+- ASSUMPTION: each chart keeps its own range (defaults weight 1M, steps 1M, waist 3M), in memory only, not persisted. Waist: DECIDED (user, 2026-12-03), ranges 1M / 3M / 1Y / All, no 1W (W3).
 - DECIDED (user, 2026-12-01): steps `1Y` shows weekly bars and `All` monthly bars (mean daily steps per period, green when mean ≥ target), because daily bars cannot be drawn below ~1 dp. `1W`/`1M`/`3M` stay daily.
 - ASSUMPTION: no haptics in v1.
 - Do not decide alone: adding any stat, card or action beyond this list; colouring "away from goal" in red or amber.

@@ -36,7 +36,7 @@ function parseTarget(text: string) {
   return p.kind === 'ok' && p.value < 1 ? { kind: 'range' as const } : p;
 }
 
-// Daily steps target sheet body (settings.md §15.3).
+// Daily steps target sheet body (settings.md §16.3).
 export function TargetStepsForm({ target, avg7, db, onSaved, frame = plain }: TargetStepsFormProps) {
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [text, setText] = useState(inputText('steps', target));

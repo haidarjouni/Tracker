@@ -1,5 +1,5 @@
 import { describe, expect, test } from '@jest/globals';
-import { goalMeta, goalPreview, isReached } from '../goal';
+import { goalMeta, goalPreview, isReached, isWaistReached, waistGoalMeta, waistGoalPreview } from '../goal';
 import { weightStats } from '../stats';
 import { formatKg, formatToGo } from '../units';
 
@@ -96,5 +96,60 @@ describe('weight logged but none in the last 7 days', () => {
   test('no weight at all keeps the no-weight copy', () => {
     expect(goalPreview(null, null, null, 'metric', false)).toBe('No weight logged yet.');
     expect(goalPreview('lose', 78, null, 'metric', false)).toBe('Log a weight to see how far you have to go.');
+  });
+});
+
+describe('isWaistReached', () => {
+  test('lose: latest at or below target, on values rounded to 0.1', () => {
+    expect(isWaistReached('lose', 88.0, 88)).toBe(true);
+    expect(isWaistReached('lose', 88.04, 88)).toBe(true);
+    expect(isWaistReached('lose', 88.1, 88)).toBe(false);
+  });
+  test('maintain: within 1.0 cm either side', () => {
+    expect(isWaistReached('maintain', 89.0, 88)).toBe(true);
+    expect(isWaistReached('maintain', 87.0, 88)).toBe(true);
+    expect(isWaistReached('maintain', 89.1, 88)).toBe(false);
+    expect(isWaistReached('maintain', 86.9, 88)).toBe(false);
+  });
+});
+
+describe('waistGoalPreview', () => {
+  test('no complete goal shows the latest or asks for a direction', () => {
+    expect(waistGoalPreview(null, null, 91)).toBe('Your latest waist is 91.0 cm.');
+    expect(waistGoalPreview('lose', null, 91)).toBe('Your latest waist is 91.0 cm.');
+    expect(waistGoalPreview(null, 88, 91)).toBe('Choose lose or maintain.');
+    expect(waistGoalPreview(null, null, null)).toBe('No waist logged yet.');
+    expect(waistGoalPreview('maintain', null, null)).toBe('No waist logged yet.');
+    expect(waistGoalPreview(null, 88, null)).toBe('Choose lose or maintain.');
+  });
+  test('lose: distance to go and already met', () => {
+    expect(waistGoalPreview('lose', 88, 91)).toBe('3.0 cm to go from your latest waist of 91.0 cm.');
+    expect(waistGoalPreview('lose', 88, 87.5)).toBe('Your latest waist of 87.5 cm already meets this goal.');
+  });
+  test('maintain: tolerance and already on target', () => {
+    expect(waistGoalPreview('maintain', 88, 91)).toBe('Within 1.0 cm of 88.0 cm counts as on target.');
+    expect(waistGoalPreview('maintain', 88, 88.4)).toBe('Your latest waist of 88.4 cm is already on target.');
+  });
+  test('no waist logged', () => {
+    expect(waistGoalPreview('lose', 88, null)).toBe('Measure your waist to see how far you have to go.');
+    expect(waistGoalPreview('maintain', 88, null)).toBe('Within 1.0 cm of 88.0 cm counts as on target.');
+  });
+  test('inches', () => {
+    expect(waistGoalPreview(null, null, 91, 'imperial')).toBe('Your latest waist is 35.8 in.');
+    expect(waistGoalPreview('lose', 88, 91, 'imperial')).toBe('1.2 in to go from your latest waist of 35.8 in.');
+    expect(waistGoalPreview('maintain', 87.88, 91, 'imperial')).toBe('Within 0.4 in of 34.6 in counts as on target.');
+  });
+  test('a to-go that shows as 0.0 reads as met', () => {
+    // 88.0 cm is above 87.9 cm, but both show as 34.6 in
+    expect(waistGoalPreview('lose', 87.9, 88.0, 'imperial')).toBe('Your latest waist of 34.6 in already meets this goal.');
+  });
+});
+
+describe('waistGoalMeta', () => {
+  test('one line per direction, in cm and in', () => {
+    expect(waistGoalMeta({ direction: 'lose', targetCm: 88 })).toBe('Goal: lose to 88.0 cm');
+    expect(waistGoalMeta({ direction: 'maintain', targetCm: 88 })).toBe('Goal: maintain 88.0 cm');
+    expect(waistGoalMeta({ direction: 'lose', targetCm: 88 }, 'imperial')).toBe('Goal: lose to 34.6 in');
+    expect(waistGoalMeta({ direction: 'maintain', targetCm: 88 }, 'imperial')).toBe('Goal: maintain 34.6 in');
   });
 });

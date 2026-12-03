@@ -61,32 +61,46 @@ export function round1(x: number): number {
   return Math.round(x * 10) / 10;
 }
 
-const inUnit = (kg: number, units: Units) => (units === 'imperial' ? kg / KG_PER_LB : kg);
+// Metric value shown in the chosen unit (steps have no imperial form).
+const inUnit = (type: MetricType, value: number, units: Units) =>
+  units === 'imperial' && type !== 'steps' ? value / PER_IMPERIAL[type] : value;
 
 export function formatKg(kg: number, units: Units = 'metric'): string {
   return formatValue('weight', kg, units);
 }
 
 // Distance between the two numbers the screen shows, so it always equals their difference.
+export function formatToGoValue(type: MetricType, current: number, target: number, units: Units = 'metric'): string {
+  return Math.abs(round1(inUnit(type, current, units)) - round1(inUnit(type, target, units))).toFixed(1);
+}
+
 export function formatToGo(avgKg: number, targetKg: number, units: Units = 'metric'): string {
-  return Math.abs(round1(inUnit(avgKg, units)) - round1(inUnit(targetKg, units))).toFixed(1);
+  return formatToGoValue('weight', avgKg, targetKg, units);
 }
 
 // Rounds first so -0.04 yields "0.0", never a minus zero.
-export function formatDeltaKg(kg: number, units: Units = 'metric'): string {
-  const r = round1(inUnit(kg, units));
+export function formatDelta(type: MetricType, value: number, units: Units = 'metric'): string {
+  const r = round1(inUnit(type, value, units));
   if (r === 0) return '0.0';
   return (r < 0 ? '−' : '+') + Math.abs(r).toFixed(1);
+}
+
+export function formatDeltaKg(kg: number, units: Units = 'metric'): string {
+  return formatDelta('weight', kg, units);
 }
 
 export function spokenKg(kg: number, units: Units = 'metric'): string {
   return spokenValue('weight', kg, units);
 }
 
+export function spokenDelta(type: MetricType, value: number, units: Units = 'metric'): string {
+  const r = round1(inUnit(type, value, units));
+  if (r === 0) return `0.0 ${unitSpoken(type, units)}`;
+  return `${r < 0 ? 'minus' : 'plus'} ${Math.abs(r).toFixed(1)} ${unitSpoken(type, units)}`;
+}
+
 export function spokenDeltaKg(kg: number, units: Units = 'metric'): string {
-  const r = round1(inUnit(kg, units));
-  if (r === 0) return `0.0 ${weightUnitSpoken(units)}`;
-  return `${r < 0 ? 'minus' : 'plus'} ${Math.abs(r).toFixed(1)} ${weightUnitSpoken(units)}`;
+  return spokenDelta('weight', kg, units);
 }
 
 export type ParsedValue =

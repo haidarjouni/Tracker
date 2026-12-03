@@ -6,7 +6,7 @@ Branch `feat/steps`, worktree `.worktrees/steps`.
 
 Steps can be logged since core metrics (#9), but nothing shows them and the target cannot be changed. This work finishes steps on the Dashboard and in Settings, reusing what exists: `useTrackerData` (`entries.steps`, `targetSteps`), `saveTargetSteps`, `LogSheet` with `type="steps"`, `StatView`, `Odometer`, `RangeTabs`, `Chart` (bars mode), `Rise`, `Sheet`, `NumericInput`, `SettingsRow`, `delays()`.
 
-Look, states, motion, a11y and copy: `design/pages/dashboard.md` "Steps slice" (SP1–SP12), `design/pages/settings.md` §15, `design/DESIGN.md` §5.15 (progress bar). This document adds the decisions and the code contract only.
+Look, states, motion, a11y and copy: `design/pages/dashboard.md` "Steps slice" (SP1–SP12), `design/pages/settings.md` §16, `design/DESIGN.md` §5.15 (progress bar). This document adds the decisions and the code contract only.
 
 ## Goals
 
@@ -34,7 +34,7 @@ Look, states, motion, a11y and copy: `design/pages/dashboard.md` "Steps slice" (
 | "Goal hit" label | Its own row under the progress bar at every font scale; card 156 → 188 |
 | Approach | Designer pass first (done), then implementers |
 
-Builder's calls are recorded in the slice's assumptions list (SP12) and settings.md §15.
+Builder's calls are recorded in the slice's assumptions list (SP12) and settings.md §16.
 
 ## Code contract
 
@@ -55,7 +55,7 @@ spokenSignedSteps(n: number): string   // "plus 820 steps" · "minus 1,204 steps
 // src/components/ProgressBar.tsx (frontend), DESIGN.md §5.15
 <ProgressBar value max animate delay accessibilityLabel />
 
-// src/features/steps/TargetStepsForm.tsx + TargetStepsSheet.tsx (frontend), settings.md §15.3
+// src/features/steps/TargetStepsForm.tsx + TargetStepsSheet.tsx (frontend), settings.md §16.3
 // Form validates with the same rule as saveTargetSteps (whole 1-100,000) and calls it.
 // Rendered by both Settings and the Dashboard, like GoalSheet.
 

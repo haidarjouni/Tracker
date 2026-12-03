@@ -5,28 +5,56 @@ import { Button } from '@/components/Button';
 import { ChoiceGroup } from '@/components/ChoiceGroup';
 import { HelperLine } from '@/components/HelperLine';
 import { NumericInput } from '@/components/NumericInput';
-import { clearGoal, saveGoal } from '@/db/settings';
-import { goalPreview, type Goal, type GoalDirection } from '@/lib/goal';
-import { formatKg, parseWeight, resolveEditedKg, weightBounds, weightUnit, weightUnitSpoken, type Units } from '@/lib/units';
+import { clearGoal, clearWaistGoal, saveGoal, saveWaistGoal } from '@/db/settings';
+import { goalPreview, waistGoalPreview, type Goal, type GoalDirection, type WaistDirection, type WaistGoal } from '@/lib/goal';
+import { formatValue, parseValue, resolveEditedValue, unitOf, unitSpoken, valueBounds, type Units } from '@/lib/units';
 
-export type GoalFormProps = {
-  goal: Goal | null;
-  avg7: number | null;
-  // Any weight logged at all; without one the preview asks for a weight instead of quoting an average.
-  hasWeight?: boolean;
+type Common = {
   db: SQLiteDatabase;
-  onSaved: (goal: Goal, changed: boolean) => void;
-  onCleared: (previous: Goal) => void;
   units?: Units;
   // GoalSheet places the body in the sheet's scroll area and the footer in its pinned slot.
   frame?: (body: ReactNode, footer: ReactNode, writing: boolean) => ReactNode;
 };
 
-const errors = (units: Units) => {
-  const { min, max } = weightBounds(units);
+export type GoalFormProps =
+  | (Common & {
+      metric?: 'weight';
+      goal: Goal | null;
+      avg7: number | null;
+      // Any weight logged at all; without one the preview asks for a weight instead of quoting an average.
+      hasWeight?: boolean;
+      onSaved: (goal: Goal, changed: boolean) => void;
+      onCleared: (previous: Goal) => void;
+    })
+  | (Common & {
+      metric: 'waist';
+      goal: WaistGoal | null;
+      latestCm: number | null;
+      onSaved: (goal: WaistGoal, changed: boolean) => void;
+      onCleared: (previous: WaistGoal) => void;
+    });
+
+type AnyGoal = Goal | WaistGoal;
+
+const DIRECTIONS = {
+  weight: [
+    { value: 'lose', label: 'Lose', a11yLabel: 'Lose weight' },
+    { value: 'gain', label: 'Gain', a11yLabel: 'Gain weight' },
+    { value: 'maintain', label: 'Maintain', a11yLabel: 'Maintain weight' },
+  ],
+  waist: [
+    { value: 'lose', label: 'Lose', a11yLabel: 'Lose waist size' },
+    { value: 'maintain', label: 'Maintain', a11yLabel: 'Maintain waist size' },
+  ],
+} satisfies Record<'weight' | 'waist', { value: GoalDirection; label: string; a11yLabel: string }[]>;
+
+const EXAMPLE = { weight: 78, waist: 88 };
+
+const errors = (type: 'weight' | 'waist', units: Units) => {
+  const { min, max } = valueBounds(type, units);
   return {
-    range: `Enter a target between ${min} and ${max} ${weightUnit(units)}.`,
-    nan: `Enter a number, like ${formatKg(78, units)}.`,
+    range: `Enter a target between ${min} and ${max} ${unitOf(type, units)}.`,
+    nan: `Enter a number, like ${formatValue(type, EXAMPLE[type], units)}.`,
     save: "Couldn't save your goal. Try again.",
     clear: "Couldn't clear your goal. Try again.",
   };
@@ -41,11 +69,22 @@ const plain = (body: ReactNode, footer: ReactNode) => (
   </>
 );
 
-export function GoalForm({ goal, avg7, hasWeight, db, onSaved, onCleared, units = 'metric', frame = plain }: GoalFormProps) {
+export function GoalForm(props: GoalFormProps) {
+  const { db, units = 'metric', frame = plain } = props;
+  const type = props.metric ?? 'weight';
+  // One cast: each metric's callbacks only ever receive goals built by `make` for that metric.
+  const { goal, onSaved, onCleared } = props as {
+    goal: AnyGoal | null;
+    onSaved: (g: AnyGoal, changed: boolean) => void;
+    onCleared: (g: AnyGoal) => void;
+  };
+  const stored = goal ? ('targetCm' in goal ? goal.targetCm : goal.targetKg) : null;
+  const make = (d: GoalDirection, value: number): AnyGoal =>
+    type === 'waist' ? { direction: d as WaistDirection, targetCm: value } : { direction: d, targetKg: value };
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [direction, setDirection] = useState<GoalDirection | null>(goal?.direction ?? null);
-  const ERRORS = errors(units);
-  const [text, setText] = useState(goal ? formatKg(goal.targetKg, units) : '');
+  const ERRORS = errors(type, units);
+  const [text, setText] = useState(stored !== null ? formatValue(type, stored, units) : '');
   const [previewText, setPreviewText] = useState(text);
   const [submitted, setSubmitted] = useState(false);
   const [writeError, setWriteError] = useState<string | null>(null);
@@ -57,13 +96,18 @@ export function GoalForm({ goal, avg7, hasWeight, db, onSaved, onCleared, units 
     return () => clearTimeout(t);
   }, [text]);
 
-  // An untouched target keeps the stored kg, so a lb round trip never drifts it.
-  const read = (t: string) => (goal ? resolveEditedKg(t, goal.targetKg, units) : parseWeight(t, units));
+  // An untouched target keeps the stored value, so an imperial round trip never drifts it.
+  const read = (t: string) => (stored !== null ? resolveEditedValue(type, t, stored, units) : parseValue(type, t, units));
   const parsed = read(text);
   const preview = read(previewText);
+  const previewValue = preview.kind === 'ok' ? preview.value : null;
   const validation = submitted && (parsed.kind === 'range' || parsed.kind === 'nan') ? ERRORS[parsed.kind] : null;
   const error = validation ?? writeError;
-  const helper = error ?? goalPreview(direction, preview.kind === 'ok' ? preview.kg : null, avg7, units, hasWeight ?? avg7 !== null);
+  const helper =
+    error ??
+    (props.metric === 'waist'
+      ? waistGoalPreview(direction as WaistDirection | null, previewValue, props.latestCm, units)
+      : goalPreview(direction, previewValue, props.avg7, units, props.hasWeight ?? props.avg7 !== null));
   const canSave = direction !== null && parsed.kind !== 'empty';
 
   const change = (t: string) => {
@@ -85,8 +129,8 @@ export function GoalForm({ goal, avg7, hasWeight, db, onSaved, onCleared, units 
       inputRef.current?.focus();
       return;
     }
-    const next: Goal = { direction, targetKg: parsed.kg };
-    if (goal && goal.direction === next.direction && goal.targetKg === next.targetKg) {
+    const next = make(direction, parsed.value);
+    if (goal && goal.direction === direction && stored === parsed.value) {
       onSaved(goal, false);
       return;
     }
@@ -94,7 +138,7 @@ export function GoalForm({ goal, avg7, hasWeight, db, onSaved, onCleared, units 
     setWriting(true);
     setWriteError(null);
     try {
-      await saveGoal(db, next);
+      await (type === 'waist' ? saveWaistGoal(db, next as WaistGoal) : saveGoal(db, next as Goal));
     } catch {
       setWriteError(ERRORS.save);
       return;
@@ -110,7 +154,7 @@ export function GoalForm({ goal, avg7, hasWeight, db, onSaved, onCleared, units 
     busy.current = true;
     setWriting(true);
     try {
-      await clearGoal(db);
+      await (type === 'waist' ? clearWaistGoal(db) : clearGoal(db));
     } catch {
       setWriteError(ERRORS.clear);
       return;
@@ -129,20 +173,16 @@ export function GoalForm({ goal, avg7, hasWeight, db, onSaved, onCleared, units 
         label="Direction"
         value={direction}
         onChange={choose}
-        items={[
-          { value: 'lose', label: 'Lose', a11yLabel: 'Lose weight' },
-          { value: 'gain', label: 'Gain', a11yLabel: 'Gain weight' },
-          { value: 'maintain', label: 'Maintain', a11yLabel: 'Maintain weight' },
-        ]}
+        items={DIRECTIONS[type]}
       />
-      <Text className="mb-2 mt-6 font-sans text-body-sm font-normal text-text-secondary">Target weight</Text>
+      <Text className="mb-2 mt-6 font-sans text-body-sm font-normal text-text-secondary">{type === 'waist' ? 'Target waist' : 'Target weight'}</Text>
       <NumericInput
         inputRef={inputRef}
         value={text}
         onChangeText={change}
         placeholder="0.0"
-        unit={weightUnit(units)}
-        accessibilityLabel={`Target weight in ${weightUnitSpoken(units)}`}
+        unit={unitOf(type, units)}
+        accessibilityLabel={`Target ${type} in ${unitSpoken(type, units)}`}
         hint={helper}
         invalid={error !== null}
         autoFocus={!goal}
@@ -163,7 +203,7 @@ export function GoalForm({ goal, avg7, hasWeight, db, onSaved, onCleared, units 
         onPress={save}
         disabled={!canSave}
         busy={writing}
-        accessibilityHint={canSave ? undefined : 'Choose a direction and enter a target weight.'}
+        accessibilityHint={canSave ? undefined : `Choose a direction and enter a target ${type}.`}
       />
       {goal && (
         <View className="flex-row justify-center">

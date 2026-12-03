@@ -8,7 +8,7 @@ export type ToTarget =
   | { kind: 'noGoal' }
   | { kind: 'noData' }
   | { kind: 'reached' }
-  | { kind: 'distance'; kg: number };
+  | { kind: 'distance'; value: number };
 export type WeightStats = {
   avg7: number | null;
   avg7Toward: boolean;
@@ -56,7 +56,7 @@ export function weightStats(entries: Entry[], today: string, goal: Goal | null, 
   else if (isReached(goal.direction, avg7, goal.targetKg) || formatToGo(avg7, goal.targetKg, units) === '0.0') {
     toTarget = { kind: 'reached' };
     avg7Toward = true;
-  } else toTarget = { kind: 'distance', kg: Math.abs(avg7 - goal.targetKg) };
+  } else toTarget = { kind: 'distance', value: Math.abs(avg7 - goal.targetKg) };
 
   return { avg7, avg7Toward, vsLastWeek, rate4w, toTarget };
 }

@@ -17,7 +17,7 @@ export function LogSheet({ open, onDismiss, onClosed, ...form }: Props) {
           open={open}
           onDismiss={onDismiss}
           onClosed={onClosed}
-          title={form.mode === 'new' ? 'Log weight' : 'Edit weight'}
+          title={form.mode === 'new' ? 'Log entry' : `Edit ${form.type}`}
           footer={footer}
           locked={writing}
         >

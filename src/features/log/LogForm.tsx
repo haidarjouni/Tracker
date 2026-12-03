@@ -8,36 +8,58 @@ import { Dialog } from '@/components/Dialog';
 import { HelperLine } from '@/components/HelperLine';
 import { InlineNotice } from '@/components/InlineNotice';
 import { NumericInput } from '@/components/NumericInput';
+import { RangeTabs } from '@/components/RangeTabs';
 import {
   deleteMeasurement,
   moveMeasurement,
   upsertMeasurement,
   type Measurement,
+  type MetricType,
 } from '@/db/measurements';
 import { addDays, formatDayShort, formatDaySpoken, relativeDay } from '@/lib/dates';
 import { saveOutcome, type SaveOutcome } from '@/lib/saveOutcome';
-import { formatKg, parseWeight, resolveEditedKg, weightBounds, weightUnit, weightUnitSpoken, type Units } from '@/lib/units';
+import {
+  formatValue,
+  inputText,
+  parseValue,
+  resolveEditedValue,
+  unitOf,
+  unitSpoken,
+  valueBounds,
+  type Units,
+} from '@/lib/units';
 import { colors } from '@/theme/tokens';
 
 type Choice = 'today' | 'yesterday' | 'other';
 
 export type LogFormProps = {
   mode: 'new' | 'edit';
+  // New: the initially selected type. Edit: the entry's type, fixed.
+  type: MetricType;
+  // Edit: the entry's date (any day).
+  editDate?: string;
   today: string;
-  entries: Measurement[];
+  entries: Record<MetricType, Measurement[]>;
   db: SQLiteDatabase;
-  onSaved: (outcome: SaveOutcome, kg: number, date: string) => void;
+  onSaved: (outcome: SaveOutcome, row: { type: MetricType; date: string; value: number }) => void;
   onDeleted: (row: Measurement) => void;
   units?: Units;
   // LogSheet places the body in the sheet's scroll area and the footer in its pinned slot.
   frame?: (body: ReactNode, footer: ReactNode, writing: boolean) => ReactNode;
 };
 
-const errors = (units: Units) => {
-  const { min, max } = weightBounds(units);
+const LABEL: Record<MetricType, string> = { weight: 'Weight', waist: 'Waist', steps: 'Steps' };
+const EXAMPLE: Record<MetricType, number> = { weight: 82.4, waist: 91.5, steps: 8000 };
+const TABS = (['weight', 'waist', 'steps'] as const).map((value) => ({ value, label: LABEL[value] }));
+
+const errors = (type: MetricType, units: Units) => {
+  const { min, max } = valueBounds(type, units);
   return {
-    range: `Enter a weight between ${min} and ${max} ${weightUnit(units)}.`,
-    nan: `Enter a number, like ${formatKg(82.4, units)}.`,
+    range:
+      type === 'steps'
+        ? `Enter steps between ${min} and ${formatValue('steps', max)}.`
+        : `Enter a ${type} between ${min} and ${max} ${unitOf(type, units)}.`,
+    nan: `Enter ${type === 'steps' ? 'a whole number' : 'a number'}, like ${inputText(type, EXAMPLE[type], units)}.`,
     save: "Couldn't save. Try again.",
     delete: "Couldn't delete this entry. Try again.",
   };
@@ -50,18 +72,37 @@ const plain = (body: ReactNode, footer: ReactNode) => (
   </>
 );
 
-export function LogForm({ mode, today: todayProp, entries: entriesProp, db, onSaved, onDeleted, units = 'metric', frame = plain }: LogFormProps) {
+export function LogForm({
+  mode,
+  type: typeProp,
+  editDate,
+  today: todayProp,
+  entries: entriesProp,
+  db,
+  onSaved,
+  onDeleted,
+  units = 'metric',
+  frame = plain,
+}: LogFormProps) {
   const c = colors[useColorScheme() ?? 'dark'];
   // One sheet visit works on the data it opened with: a reload behind the closing sheet changes nothing here.
-  const [{ today, entries }] = useState({ today: todayProp, entries: entriesProp });
-  const editing = mode === 'edit' ? (entries.find((e) => e.date === today) ?? null) : null;
+  const [{ today, all, editing }] = useState(() => ({
+    today: todayProp,
+    all: entriesProp,
+    editing: mode === 'edit' ? (entriesProp[typeProp].find((e) => e.date === editDate) ?? null) : null,
+  }));
+  const [type, setType] = useState(typeProp);
+  const entries = all[type];
   const last = entries.filter((e) => e !== editing).at(-1);
 
-  const unit = weightUnit(units);
-  const ERRORS = errors(units);
-  const [text, setText] = useState(editing ? formatKg(editing.value, units) : '');
-  const [choice, setChoice] = useState<Choice>('today');
-  const [otherDate, setOtherDate] = useState<string | null>(null);
+  const unit = unitOf(type, units);
+  const ERRORS = errors(type, units);
+  const yesterday = addDays(today, -1);
+  const [text, setText] = useState(editing ? inputText(type, editing.value, units) : '');
+  // The edit date picks the chip even if its entry is missing, so a save never lands on today by accident.
+  const start = mode === 'edit' && editDate ? editDate : today;
+  const [choice, setChoice] = useState<Choice>(start === today ? 'today' : start === yesterday ? 'yesterday' : 'other');
+  const [otherDate, setOtherDate] = useState<string | null>(start !== today && start !== yesterday ? start : null);
   const [picking, setPicking] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [writeError, setWriteError] = useState<string | null>(null);
@@ -69,20 +110,33 @@ export function LogForm({ mode, today: todayProp, entries: entriesProp, db, onSa
   const [confirming, setConfirming] = useState(false);
   const busy = useRef(false); // guards a second press landing before the re-render
 
-  const yesterday = addDays(today, -1);
   const date = choice === 'today' ? today : choice === 'yesterday' ? yesterday : (otherDate ?? today);
-  // An untouched edit keeps the stored kg, so a lb round trip never drifts it.
-  const parsed = editing ? resolveEditedKg(text, editing.value, units) : parseWeight(text, units);
+  // An untouched edit keeps the stored value, so an imperial round trip never drifts it.
+  const parsed = editing ? resolveEditedValue(type, text, editing.value, units) : parseValue(type, text, units);
   const conflict = entries.find((e) => e.date === date && e !== editing);
 
   const validation = submitted && (parsed.kind === 'range' || parsed.kind === 'nan') ? ERRORS[parsed.kind] : null;
   const error = validation ?? writeError;
   const helper =
-    error ?? (last ? `Last: ${formatKg(last.value, units)} ${unit}, ${relativeDay(last.date, today)}` : `Weight in ${unit}`);
+    error ??
+    (last
+      ? `Last: ${formatValue(type, last.value, units)} ${unit}, ${relativeDay(last.date, today)}`
+      : type === 'steps'
+        ? 'Steps for the day'
+        : `${LABEL[type]} in ${type === 'waist' && units === 'imperial' ? 'inches' : unit}`);
 
   const change = (t: string) => {
     if (busy.current) return;
     setText(t);
+    setWriteError(null);
+  };
+
+  // Switching type starts the value over; the chosen date stays.
+  const switchType = (t: MetricType) => {
+    if (busy.current || t === type) return;
+    setType(t);
+    setText('');
+    setSubmitted(false);
     setWriteError(null);
   };
 
@@ -114,7 +168,8 @@ export function LogForm({ mode, today: todayProp, entries: entriesProp, db, onSa
       mode,
       editingDate: editing?.date ?? null,
       date,
-      kg: parsed.kg,
+      type,
+      value: parsed.value,
       today,
       existingDates: new Set(entries.map((e) => e.date)),
       units,
@@ -123,8 +178,8 @@ export function LogForm({ mode, today: todayProp, entries: entriesProp, db, onSa
     setWriting(true);
     setWriteError(null);
     try {
-      if (outcome.op === 'move' && editing) await moveMeasurement(db, 'weight', editing.date, date, parsed.kg);
-      else await upsertMeasurement(db, 'weight', date, parsed.kg);
+      if (outcome.op === 'move' && editing) await moveMeasurement(db, type, editing.date, date, parsed.value);
+      else await upsertMeasurement(db, type, date, parsed.value);
     } catch {
       setWriteError(ERRORS.save);
       return;
@@ -132,7 +187,7 @@ export function LogForm({ mode, today: todayProp, entries: entriesProp, db, onSa
       busy.current = false;
       setWriting(false);
     }
-    onSaved(outcome, parsed.kg, date);
+    onSaved(outcome, { type, date, value: parsed.value });
   };
 
   const remove = async () => {
@@ -156,15 +211,22 @@ export function LogForm({ mode, today: todayProp, entries: entriesProp, db, onSa
   const canSave = parsed.kind !== 'empty';
 
   const body = (
-    <View className="pt-6">
+    <View className={mode === 'new' ? 'pt-3' : 'pt-6'}>
+      {mode === 'new' && (
+        <View className="mb-6">
+          <RangeTabs items={TABS} value={type} onChange={switchType} accessibilityLabel="Entry type" />
+        </View>
+      )}
       <NumericInput
         value={text}
         onChangeText={change}
-        placeholder={last ? formatKg(last.value, units) : '0.0'}
+        placeholder={last ? inputText(type, last.value, units) : type === 'steps' ? '0' : '0.0'}
         unit={unit}
-        accessibilityLabel={`Weight in ${weightUnitSpoken(units)}`}
+        accessibilityLabel={type === 'steps' ? 'Step count' : `${LABEL[type]} in ${unitSpoken(type, units)}`}
         hint={helper}
         invalid={error !== null}
+        keyboardType={type === 'steps' ? 'number-pad' : 'decimal-pad'}
+        maxLength={type === 'steps' ? 6 : 5}
         autoFocus
         onSubmitEditing={() => canSave && save()}
       />
@@ -193,7 +255,7 @@ export function LogForm({ mode, today: todayProp, entries: entriesProp, db, onSa
         <InlineNotice
           text={
             conflict
-              ? `You already logged ${formatKg(conflict.value, units)} ${unit} for this day. Saving replaces it.`
+              ? `You already logged ${formatValue(type, conflict.value, units)} ${unit} for this day. Saving replaces it.`
               : null
           }
         />
@@ -209,7 +271,7 @@ export function LogForm({ mode, today: todayProp, entries: entriesProp, db, onSa
           <Button
             variant="text-danger"
             label="Delete entry"
-            accessibilityLabel="Delete this weight entry"
+            accessibilityLabel={`Delete this ${type} entry`}
             onPress={() => setConfirming(true)}
             disabled={writing}
           />
@@ -225,7 +287,8 @@ export function LogForm({ mode, today: todayProp, entries: entriesProp, db, onSa
         <Dialog
           open={confirming}
           title="Delete this entry?"
-          body={`Weight ${formatKg(editing.value, units)} ${unit} for ${relativeDay(editing.date, today)} will be removed. This can't be undone.`}
+          // Steps carry no unit word (spec copy table).
+          body={`${LABEL[type]} ${formatValue(type, editing.value, units)}${type === 'steps' ? '' : ` ${unit}`} for ${relativeDay(editing.date, today)} will be removed. This can't be undone.`}
           confirmLabel="Delete"
           cancelLabel="Cancel"
           onConfirm={remove}

@@ -12,7 +12,7 @@ import { GoalSheet } from '@/features/goal/GoalSheet';
 import { goalWords } from '@/features/goal/goalWords';
 import { usePreferences } from '@/hooks/usePreferences';
 import { useToday } from '@/hooks/useToday';
-import { useWeightData } from '@/hooks/useWeightData';
+import { useTrackerData } from '@/hooks/useTrackerData';
 import type { Goal } from '@/lib/goal';
 import { weightStats } from '@/lib/stats';
 import type { Units } from '@/lib/units';
@@ -41,7 +41,7 @@ export default function Settings() {
   const db = useSQLiteContext();
   const today = useToday();
   const { theme, units, setTheme, setUnits } = usePreferences();
-  const { status, entries, goal, reload } = useWeightData();
+  const { status, entries: { weight: entries }, goal, reload } = useTrackerData();
   const { showSnack, hideSnack } = useSnackbar();
   const revealing = useRevealing();
   const scrolled = useSharedValue(false);

@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import { NavigationBar, type Destination } from '@/components/NavigationBar';
-import { WeightDataProvider } from '@/hooks/useWeightData';
+import { TrackerDataProvider } from '@/hooks/useTrackerData';
 import { OverlayHost } from '@/ui/overlay';
 
 // Order of the navigation bar. History goes between these two later: one route file + one entry here.
@@ -11,7 +11,7 @@ const DESTINATIONS: Destination[] = [
 
 export default function TabsLayout() {
   return (
-    <WeightDataProvider>
+    <TrackerDataProvider>
       <OverlayHost>
         <Tabs
           screenOptions={{ headerShown: false, animation: 'none' }}
@@ -22,6 +22,6 @@ export default function TabsLayout() {
           ))}
         </Tabs>
       </OverlayHost>
-    </WeightDataProvider>
+    </TrackerDataProvider>
   );
 }

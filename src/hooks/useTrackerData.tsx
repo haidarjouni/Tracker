@@ -1,25 +1,43 @@
 import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
-import { listMeasurements, type Measurement } from '@/db/measurements';
-import { getGoal } from '@/db/settings';
+import { listAllMeasurements, type Measurement, type MetricType } from '@/db/measurements';
+import { DEFAULT_TARGET_STEPS, getGoal, getTargets } from '@/db/settings';
 import type { Goal } from '@/lib/goal';
 import { hideSplashOnce } from '@/ui/splash';
 
-type State = { status: 'loading' | 'ready' | 'error'; entries: Measurement[]; goal: Goal | null };
+type State = {
+  status: 'loading' | 'ready' | 'error';
+  entries: Record<MetricType, Measurement[]>;
+  goal: Goal | null;
+  targetWaistCm: number | null;
+  targetSteps: number;
+};
+
+const empty = (): Record<MetricType, Measurement[]> => ({ weight: [], waist: [], steps: [] });
 
 async function read(db: SQLiteDatabase): Promise<State> {
-  const entries = await listMeasurements(db, 'weight');
+  const rows = await listAllMeasurements(db);
   const goal = await getGoal(db);
-  return { status: 'ready', entries, goal };
+  const { targetWaistCm, targetSteps } = await getTargets(db);
+  // Rows come ordered by date, so each type's list stays date ASC.
+  const entries = empty();
+  for (const row of rows) entries[row.type].push(row);
+  return { status: 'ready', entries, goal, targetWaistCm, targetSteps };
 }
 
 type Value = State & { reload(): Promise<void> };
 const Ctx = createContext<Value | null>(null);
 
-// One copy of the weight data for every tab, so a goal set in Settings is already on the Dashboard.
-export function WeightDataProvider({ children }: { children: ReactNode }) {
+// One copy of all tracker data for every tab, so a goal set in Settings is already on the Dashboard.
+export function TrackerDataProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
-  const [state, setState] = useState<State>({ status: 'loading', entries: [], goal: null });
+  const [state, setState] = useState<State>({
+    status: 'loading',
+    entries: empty(),
+    goal: null,
+    targetWaistCm: null,
+    targetSteps: DEFAULT_TARGET_STEPS,
+  });
 
   // The splash waits for the first dashboard read (success or error), capped in the root layout.
   // Only the latest request lands; a failed reload keeps data that is already shown.
@@ -43,8 +61,8 @@ export function WeightDataProvider({ children }: { children: ReactNode }) {
   return <Ctx value={{ ...state, reload: load }}>{children}</Ctx>;
 }
 
-export function useWeightData(): Value {
+export function useTrackerData(): Value {
   const v = use(Ctx);
-  if (!v) throw new Error('useWeightData outside WeightDataProvider');
+  if (!v) throw new Error('useTrackerData outside TrackerDataProvider');
   return v;
 }

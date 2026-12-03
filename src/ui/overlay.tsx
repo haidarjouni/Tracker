@@ -12,25 +12,23 @@ function createStore() {
   let snack: Snack | null = null;
   let snackId = 0;
   let barHeight = 0;
-  let version = 0;
+  // Rebuilt only on change: snapshots must stay the same object between changes.
+  let list: [string, Layer][] = [];
   const subs = new Set<() => void>();
-  const emit = () => {
-    version += 1;
-    subs.forEach((s) => s());
-  };
+  const emit = () => subs.forEach((s) => s());
   return {
     subscribe(cb: () => void) {
       subs.add(cb);
       return () => subs.delete(cb);
     },
-    version: () => version,
-    layers: () => [...layers.entries()],
-    modal: () => [...layers.values()].some((l) => l.modal),
+    layers: () => list,
+    modal: () => list.some(([, l]) => l.modal),
     snack: () => snack,
     barHeight: () => barHeight,
     setLayer(id: string, layer: Layer | null) {
       if (layer) layers.set(id, layer);
       else layers.delete(id);
+      list = [...layers.entries()];
       emit();
     },
     showSnack(text: string, action?: SnackbarMessage['action'], delay = 0) {
@@ -64,8 +62,9 @@ function useStore(): Store {
 
 function useSelect<T>(read: (s: Store) => T): T {
   const store = useStore();
-  useSyncExternalStore(store.subscribe, store.version);
-  return read(store);
+  // read(store) is the snapshot itself: the React Compiler memoizes a plain read(store) call by its
+  // arguments, so read after the subscription it would never see a change.
+  return useSyncExternalStore(store.subscribe, () => read(store));
 }
 
 export function OverlayHost({ children }: { children: ReactNode }) {

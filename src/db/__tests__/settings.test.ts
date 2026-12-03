@@ -2,12 +2,17 @@ import { beforeEach, describe, expect, test } from '@jest/globals';
 import { migrateDbIfNeeded } from '../migrations';
 import {
   clearGoal,
+  clearTargetWaist,
+  DEFAULT_TARGET_STEPS,
   getGoal,
   getSetting,
+  getTargets,
   getTheme,
   getUnits,
   loadPreferences,
   saveGoal,
+  saveTargetSteps,
+  saveTargetWaist,
   setSetting,
   setTheme,
   setUnits,
@@ -120,5 +125,55 @@ describe('theme and units', () => {
     await setTheme(db, 'dark');
     await setUnits(db, 'imperial');
     expect(await loadPreferences(db)).toEqual({ theme: 'dark', units: 'imperial' });
+  });
+});
+
+describe('targets', () => {
+  test('defaults when nothing is stored', async () => {
+    expect(DEFAULT_TARGET_STEPS).toBe(10000);
+    expect(await getTargets(db)).toEqual({ targetWaistCm: null, targetSteps: 10000 });
+  });
+
+  test('round trip', async () => {
+    await saveTargetSteps(db, 8000);
+    await saveTargetWaist(db, 85.5);
+    expect(await getTargets(db)).toEqual({ targetWaistCm: 85.5, targetSteps: 8000 });
+  });
+
+  test('bounds are accepted', async () => {
+    await saveTargetSteps(db, 1);
+    await saveTargetWaist(db, 30);
+    expect(await getTargets(db)).toEqual({ targetWaistCm: 30, targetSteps: 1 });
+    await saveTargetSteps(db, 100000);
+    await saveTargetWaist(db, 250);
+    expect(await getTargets(db)).toEqual({ targetWaistCm: 250, targetSteps: 100000 });
+  });
+
+  test.each([0, 100001, 8000.5, -1, NaN, Infinity])('saveTargetSteps rejects %p and stores nothing', async (n) => {
+    await expect(saveTargetSteps(db, n)).rejects.toThrow(RangeError);
+    expect(await getSetting(db, 'target_steps')).toBeNull();
+  });
+
+  test.each([29.9, 250.1, NaN, Infinity, 0])('saveTargetWaist rejects %p and stores nothing', async (cm) => {
+    await expect(saveTargetWaist(db, cm)).rejects.toThrow(RangeError);
+    expect(await getSetting(db, 'target_waist_cm')).toBeNull();
+  });
+
+  test('clearTargetWaist removes it and leaves steps alone', async () => {
+    await saveTargetSteps(db, 8000);
+    await saveTargetWaist(db, 85);
+    await clearTargetWaist(db);
+    expect(await getTargets(db)).toEqual({ targetWaistCm: null, targetSteps: 8000 });
+    expect(await getSetting(db, 'target_waist_cm')).toBeNull();
+  });
+
+  test.each(['0', '100001', '8000.5', 'abc', '', 'NaN', '-5'])('invalid stored steps %p falls back to 10000', async (v) => {
+    await setSetting(db, 'target_steps', v);
+    expect((await getTargets(db)).targetSteps).toBe(10000);
+  });
+
+  test.each(['29.9', '250.1', 'abc', '', '0', 'NaN'])('invalid stored waist %p falls back to null', async (v) => {
+    await setSetting(db, 'target_waist_cm', v);
+    expect((await getTargets(db)).targetWaistCm).toBeNull();
   });
 });

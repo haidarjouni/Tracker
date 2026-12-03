@@ -14,6 +14,7 @@ type Props = {
   invalid: boolean;
   autoFocus?: boolean;
   maxLength?: number;
+  keyboardType?: 'decimal-pad' | 'number-pad';
   onSubmitEditing?: () => void;
   inputRef?: Ref<ComponentRef<typeof TextInput>>;
 };
@@ -28,6 +29,7 @@ export function NumericInput({
   invalid,
   autoFocus,
   maxLength = 5,
+  keyboardType = 'decimal-pad',
   onSubmitEditing,
   inputRef,
 }: Props) {
@@ -53,7 +55,7 @@ export function NumericInput({
           placeholderTextColor={c['text-secondary']}
           accessibilityLabel={accessibilityLabel}
           accessibilityHint={hint}
-          keyboardType="decimal-pad"
+          keyboardType={keyboardType}
           autoFocus={autoFocus}
           maxLength={maxLength}
           onSubmitEditing={onSubmitEditing}

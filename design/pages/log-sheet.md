@@ -1,5 +1,7 @@
 # Log sheet
 
+> **Core metrics (2026-12-03, `docs/superpowers/specs/2026-12-03-core-metrics-design.md`):** the type control is now rendered. New mode: title "Log entry", `RangeTabs` (§5.7) Weight / Waist / Steps between the title row and the input (space-3 above, space-6 below); switching clears the value and keeps the date. Edit mode: no tabs, title "Edit weight" / "Edit waist" / "Edit steps", opens any day (`editDate`) with that day's date chip selected. Waist: cm / in, 1 decimal, 30-250 cm (11.9-98.4 in), `decimal-pad`. Steps: whole 0-100,000, `number-pad`, max 6 digits, shown as "6,240", input label "Step count". Per-type copy (helpers, errors, conflict, snackbars, delete dialog) is the Copy table in that spec; imperial waist empty helper reads "Waist in inches". Weight copy below is unchanged.
+
 > **Phase 2 (Settings):** every kg string follows Settings → Units. The imperial copy (unit, helpers, errors 44.1–881.8 lb, conflict, delete dialog, labels) is in `design/pages/settings.md` §11.2. The sheet and its dialog cover the navigation bar (DESIGN.md §5.11).
 
 Revised 2026-12-01 for **Phase 1: Log weight** (brief: `docs/superpowers/specs/2026-12-01-log-weight-design.md`). This phase renders the weight-only sheet. The component stays built for three types: waist and steps plug in later by adding the type control back (see §3, "Later phases"), with no change to anything below it.

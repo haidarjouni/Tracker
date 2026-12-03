@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { migrateDbIfNeeded } from '../migrations';
-import { upsertMeasurement, listMeasurements, deleteMeasurement, moveMeasurement } from '../measurements';
+import { upsertMeasurement, listAllMeasurements, listMeasurements, deleteMeasurement, moveMeasurement } from '../measurements';
 import { createTestDb } from '../test-db';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
@@ -55,6 +55,18 @@ describe('measurements', () => {
     await upsertMeasurement(db, 'weight', '2026-12-02', 81);
     const rows = await listMeasurements(db, 'weight');
     expect(rows.map((r) => r.date)).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
+  });
+
+  test('listAll returns every type, ascending by date', async () => {
+    expect(await listAllMeasurements(db)).toEqual([]);
+    await upsertMeasurement(db, 'steps', '2026-12-03', 9000);
+    await upsertMeasurement(db, 'weight', '2026-12-01', 82);
+    await upsertMeasurement(db, 'waist', '2026-12-02', 91);
+    await upsertMeasurement(db, 'weight', '2026-12-03', 81);
+    const rows = await listAllMeasurements(db);
+    expect(rows.map((r) => r.date)).toEqual(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-03']);
+    expect(rows.map((r) => r.type).sort()).toEqual(['steps', 'waist', 'weight', 'weight']);
+    expect(rows[0]).toMatchObject({ type: 'weight', value: 82 });
   });
 
   test('delete removes row', async () => {

@@ -2,11 +2,19 @@ import { describe, expect, test } from '@jest/globals';
 import {
   formatDeltaKg,
   formatKg,
+  formatValue,
+  inputText,
+  parseValue,
   parseWeight,
+  resolveEditedValue,
   round1,
   spokenDeltaKg,
   resolveEditedKg,
   spokenKg,
+  spokenValue,
+  unitOf,
+  unitSpoken,
+  valueBounds,
   weightBounds,
   weightUnit,
   weightUnitSpoken,
@@ -162,5 +170,149 @@ describe('resolveEditedKg', () => {
     expect(resolveEditedKg('', 80, 'imperial')).toEqual({ kind: 'empty' });
     expect(resolveEditedKg('x', 80)).toEqual({ kind: 'nan' });
     expect(resolveEditedKg('900', 80, 'imperial')).toEqual({ kind: 'range' });
+  });
+});
+
+describe('generic per-metric helpers', () => {
+  test('unit labels', () => {
+    expect(unitOf('weight', 'metric')).toBe('kg');
+    expect(unitOf('weight', 'imperial')).toBe('lb');
+    expect(unitOf('waist', 'metric')).toBe('cm');
+    expect(unitOf('waist', 'imperial')).toBe('in');
+    expect(unitOf('steps', 'imperial')).toBe('steps');
+    expect(unitSpoken('weight', 'metric')).toBe('kilograms');
+    expect(unitSpoken('weight', 'imperial')).toBe('pounds');
+    expect(unitSpoken('waist', 'metric')).toBe('centimetres');
+    expect(unitSpoken('waist', 'imperial')).toBe('inches');
+    expect(unitSpoken('steps', 'metric')).toBe('steps');
+  });
+
+  test('bounds per metric and unit system', () => {
+    expect(valueBounds('weight', 'metric')).toEqual({ min: 20, max: 400 });
+    expect(valueBounds('weight', 'imperial')).toEqual({ min: 44.1, max: 881.8 });
+    expect(valueBounds('waist', 'metric')).toEqual({ min: 30, max: 250 });
+    expect(valueBounds('waist', 'imperial')).toEqual({ min: 11.9, max: 98.4 });
+    expect(valueBounds('steps', 'metric')).toEqual({ min: 0, max: 100000 });
+    expect(valueBounds('steps', 'imperial')).toEqual({ min: 0, max: 100000 });
+  });
+
+  test('weight delegates: parseValue returns metric value', () => {
+    expect(parseValue('weight', '82,4', 'metric')).toEqual({ kind: 'ok', value: 82.4 });
+    expect(parseValue('weight', '180.5', 'imperial')).toEqual({ kind: 'ok', value: 180.5 * 0.45359237 });
+  });
+});
+
+describe('waist', () => {
+  test('metric edges: 30 and 250 accepted, 29.9 and 250.1 rejected', () => {
+    expect(parseValue('waist', '30', 'metric')).toEqual({ kind: 'ok', value: 30 });
+    expect(parseValue('waist', '250', 'metric')).toEqual({ kind: 'ok', value: 250 });
+    expect(parseValue('waist', '29.9', 'metric')).toEqual({ kind: 'range' });
+    expect(parseValue('waist', '250.1', 'metric')).toEqual({ kind: 'range' });
+  });
+
+  test('metric rounds to 1 decimal before the range check, accepts a comma', () => {
+    expect(parseValue('waist', '29.96', 'metric')).toEqual({ kind: 'ok', value: 30 });
+    expect(parseValue('waist', '91,5', 'metric')).toEqual({ kind: 'ok', value: 91.5 });
+    expect(parseValue('waist', '', 'metric')).toEqual({ kind: 'empty' });
+    expect(parseValue('waist', 'abc', 'metric')).toEqual({ kind: 'nan' });
+  });
+
+  test('imperial edges: 11.9 and 98.4 accepted, 11.8 and 98.5 rejected', () => {
+    expect(parseValue('waist', '11.9', 'imperial').kind).toBe('ok');
+    expect(parseValue('waist', '98.4', 'imperial').kind).toBe('ok');
+    expect(parseValue('waist', '11.8', 'imperial')).toEqual({ kind: 'range' });
+    expect(parseValue('waist', '98.5', 'imperial')).toEqual({ kind: 'range' });
+  });
+
+  test('imperial value is cm, unrounded, and stays inside 30-250', () => {
+    expect(parseValue('waist', '36.0', 'imperial')).toEqual({ kind: 'ok', value: 36 * 2.54 });
+    const lo = parseValue('waist', '11.9', 'imperial');
+    const hi = parseValue('waist', '98.4', 'imperial');
+    if (lo.kind !== 'ok' || hi.kind !== 'ok') throw new Error('bounds must parse');
+    expect(lo.value).toBeGreaterThanOrEqual(30);
+    expect(hi.value).toBeLessThanOrEqual(250);
+  });
+
+  test('every 0.1 in step reads back as typed', () => {
+    for (let tenths = 119; tenths <= 984; tenths++) {
+      const typed = (tenths / 10).toFixed(1);
+      const parsed = parseValue('waist', typed, 'imperial');
+      expect(parsed.kind).toBe('ok');
+      if (parsed.kind === 'ok') expect(formatValue('waist', parsed.value, 'imperial')).toBe(typed);
+    }
+  });
+
+  test('format, input text and spoken', () => {
+    expect(formatValue('waist', 91, 'metric')).toBe('91.0');
+    expect(formatValue('waist', 91.44, 'metric')).toBe('91.4');
+    expect(formatValue('waist', 91.44, 'imperial')).toBe('36.0');
+    expect(inputText('waist', 91, 'metric')).toBe('91.0');
+    expect(spokenValue('waist', 91, 'metric')).toBe('91.0 centimetres');
+    expect(spokenValue('waist', 91.44, 'imperial')).toBe('36.0 inches');
+  });
+
+  test('untouched imperial edit keeps the stored cm', () => {
+    expect(resolveEditedValue('waist', '36.0', 91.44, 'imperial')).toEqual({ kind: 'ok', value: 91.44 });
+    expect(resolveEditedValue('waist', '36.1', 91.44, 'imperial')).toEqual({ kind: 'ok', value: 36.1 * 2.54 });
+    expect(resolveEditedValue('waist', '91.0', 91.04, 'metric')).toEqual({ kind: 'ok', value: 91.04 });
+    expect(resolveEditedValue('waist', '', 91, 'metric')).toEqual({ kind: 'empty' });
+    expect(resolveEditedValue('waist', '99', 91, 'imperial')).toEqual({ kind: 'range' });
+  });
+
+  test('untouched imperial edit below the inward bound keeps the stored cm', () => {
+    expect(resolveEditedValue('waist', '11.8', 30, 'imperial')).toEqual({ kind: 'ok', value: 30 });
+    expect(resolveEditedValue('waist', '11.8', 31, 'imperial')).toEqual({ kind: 'range' });
+  });
+});
+
+describe('steps', () => {
+  test('digits only, whole numbers', () => {
+    expect(parseValue('steps', '8000', 'metric')).toEqual({ kind: 'ok', value: 8000 });
+    expect(parseValue('steps', ' 8000 ', 'metric')).toEqual({ kind: 'ok', value: 8000 });
+    expect(parseValue('steps', '0', 'metric')).toEqual({ kind: 'ok', value: 0 });
+    expect(parseValue('steps', '', 'metric')).toEqual({ kind: 'empty' });
+  });
+
+  test.each(['8000.5', '8,000', '8000,5', '-5', '1e3', 'abc', '8 000', '.5'])('rejects %p as nan', (text) => {
+    expect(parseValue('steps', text, 'metric')).toEqual({ kind: 'nan' });
+  });
+
+  test('range edges', () => {
+    expect(parseValue('steps', '100000', 'metric')).toEqual({ kind: 'ok', value: 100000 });
+    expect(parseValue('steps', '100001', 'metric')).toEqual({ kind: 'range' });
+    expect(parseValue('steps', '99999999999999999999', 'metric')).toEqual({ kind: 'range' });
+  });
+
+  test('imperial makes no difference', () => {
+    expect(parseValue('steps', '8000', 'imperial')).toEqual({ kind: 'ok', value: 8000 });
+    expect(formatValue('steps', 6240, 'imperial')).toBe('6,240');
+  });
+
+  test('thousands separator is fixed, not locale based', () => {
+    expect(formatValue('steps', 0, 'metric')).toBe('0');
+    expect(formatValue('steps', 999, 'metric')).toBe('999');
+    expect(formatValue('steps', 1000, 'metric')).toBe('1,000');
+    expect(formatValue('steps', 6240, 'metric')).toBe('6,240');
+    expect(formatValue('steps', 100000, 'metric')).toBe('100,000');
+  });
+
+  test('input text is plain digits, spoken has the unit word', () => {
+    expect(inputText('steps', 6240, 'metric')).toBe('6240');
+    expect(spokenValue('steps', 6240, 'metric')).toBe('6,240 steps');
+  });
+
+  test('resolveEditedValue passes parse results through and keeps unchanged value', () => {
+    expect(resolveEditedValue('steps', '6240', 6240, 'metric')).toEqual({ kind: 'ok', value: 6240 });
+    expect(resolveEditedValue('steps', '6241', 6240, 'metric')).toEqual({ kind: 'ok', value: 6241 });
+    expect(resolveEditedValue('steps', '6240.5', 6240, 'metric')).toEqual({ kind: 'nan' });
+  });
+});
+
+describe('weight via generic helpers matches the weight helpers', () => {
+  test('format, input text, spoken, resolve', () => {
+    expect(formatValue('weight', 80, 'imperial')).toBe(formatKg(80, 'imperial'));
+    expect(inputText('weight', 82.44, 'metric')).toBe('82.4');
+    expect(spokenValue('weight', 82.4, 'metric')).toBe('82.4 kilograms');
+    expect(resolveEditedValue('weight', '176.4', 80, 'imperial')).toEqual({ kind: 'ok', value: 80 });
   });
 });

@@ -66,6 +66,10 @@ export function listMeasurements(db: SQLiteDatabase, type: MetricType): Promise<
   );
 }
 
+export function listAllMeasurements(db: SQLiteDatabase): Promise<Measurement[]> {
+  return db.getAllAsync<Measurement>('SELECT id, type, date, value, created_at FROM measurements ORDER BY date ASC');
+}
+
 export async function deleteMeasurement(db: SQLiteDatabase, id: number): Promise<void> {
   await db.runAsync('DELETE FROM measurements WHERE id = ?', [id]);
 }

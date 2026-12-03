@@ -7,7 +7,7 @@ import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native
 import { DataError } from '@/components/DataError';
 import { IconButton } from '@/components/IconButton';
 import { TopAppBar } from '@/components/TopAppBar';
-import { upsertMeasurement, type Measurement } from '@/db/measurements';
+import { upsertMeasurement, type Measurement, type MetricType } from '@/db/measurements';
 import { saveGoal } from '@/db/settings';
 import { LogCard } from '@/features/dashboard/LogCard';
 import { Rise } from '@/features/dashboard/Rise';
@@ -17,7 +17,7 @@ import { goalWords } from '@/features/goal/goalWords';
 import { LogSheet } from '@/features/log/LogSheet';
 import { useUnits } from '@/hooks/usePreferences';
 import { useToday } from '@/hooks/useToday';
-import { useWeightData } from '@/hooks/useWeightData';
+import { useTrackerData } from '@/hooks/useTrackerData';
 import type { Goal } from '@/lib/goal';
 import type { SaveOutcome } from '@/lib/saveOutcome';
 import { weightStats } from '@/lib/stats';
@@ -46,7 +46,8 @@ export default function Dashboard() {
   const db = useSQLiteContext();
   const today = useToday();
   const units = useUnits();
-  const { status, entries, goal, reload } = useWeightData();
+  const { status, entries: all, goal, reload } = useTrackerData();
+  const entries = all.weight;
   const { showSnack, hideSnack } = useSnackbar();
   const scrolled = useSharedValue(false);
   const onScroll = useAnimatedScrollHandler((e) => {
@@ -135,9 +136,10 @@ export default function Dashboard() {
 
   const stats = weightStats(entries, today, goal, units);
 
-  const onSaved = (outcome: SaveOutcome, _kg: number, date: string) => {
+  const onSaved = (outcome: SaveOutcome, { type, date }: { type: MetricType; date: string }) => {
     closeLog();
-    const willHaveToday = date === today || (outcome.op !== 'move' && hasToday);
+    // Only weight rows change the log card; waist and steps have no card here yet.
+    const willHaveToday = type !== 'weight' ? hasToday : date === today || (outcome.op !== 'move' && hasToday);
     if (willHaveToday !== hasToday) focusNext.current = willHaveToday ? 'edit' : 'log';
     move('sheet', willHaveToday !== hasToday);
     reload();
@@ -147,8 +149,9 @@ export default function Dashboard() {
 
   const onDeleted = (row: Measurement) => {
     closeLog();
-    focusNext.current = 'log';
-    move('sheet', row.date === today);
+    const logCardChanged = row.type === 'weight' && row.date === today;
+    if (logCardChanged) focusNext.current = 'log';
+    move('sheet', logCardChanged);
     reload();
     showSnack(
       'Entry deleted',
@@ -158,14 +161,14 @@ export default function Dashboard() {
         onPress: () =>
           upsertMeasurement(db, row.type, row.date, row.value).then(
             () => {
-              move('undo', row.date === today);
+              move('undo', logCardChanged);
               reload();
               announce('Entry restored.');
             },
             () => showSnack("Couldn't undo. The entry is still deleted."),
           ),
       },
-      delays('sheet', row.date === today).snackbar,
+      delays('sheet', logCardChanged).snackbar,
     );
   };
 
@@ -182,7 +185,7 @@ export default function Dashboard() {
               <Image source={lockup[scheme]} style={LOGO} contentFit="contain" accessibilityElementsHidden />
             </View>
           }
-          trailing={<IconButton ref={addRef} icon="plus" label="Log weight" onPress={() => openLog('new', 'add')} />}
+          trailing={<IconButton ref={addRef} icon="plus" label="Log entry" onPress={() => openLog('new', 'add')} />}
         />
         {status === 'error' ? (
           <DataError onRetry={reload} />
@@ -236,8 +239,10 @@ export default function Dashboard() {
           key={log.n}
           open={log.open}
           mode={log.mode}
+          type="weight"
+          editDate={log.mode === 'edit' ? today : undefined}
           today={today}
-          entries={entries}
+          entries={all}
           db={db}
           units={units}
           onDismiss={closeLog}

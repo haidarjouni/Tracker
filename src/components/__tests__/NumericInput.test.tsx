@@ -24,6 +24,15 @@ describe('NumericInput', () => {
     expect(onChangeText).toHaveBeenCalledWith('82,4');
   });
 
+  test('keyboard defaults to decimal-pad and takes number-pad', async () => {
+    await renderInput();
+    expect(screen.getByLabelText('Weight in kilograms').props.keyboardType).toBe('decimal-pad');
+    await render(
+      <NumericInput value="" onChangeText={() => {}} placeholder="0" unit="steps" accessibilityLabel="Steps" hint="" invalid={false} keyboardType="number-pad" />,
+    );
+    expect(screen.getByLabelText('Steps').props.keyboardType).toBe('number-pad');
+  });
+
   test('has its label', async () => {
     await renderInput();
     expect(screen.getByLabelText('Weight in kilograms')).toBeTruthy();

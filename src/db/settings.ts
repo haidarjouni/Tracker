@@ -82,3 +82,30 @@ export async function clearGoal(db: SQLiteDatabase): Promise<void> {
     await db.runAsync('DELETE FROM settings WHERE key IN (?, ?)', ['goal_direction', 'target_weight_kg']);
   });
 }
+
+export const DEFAULT_TARGET_STEPS = 10000;
+const isTargetSteps = (n: number) => Number.isInteger(n) && n >= 1 && n <= 100000;
+const isTargetWaistCm = (cm: number) => Number.isFinite(cm) && cm >= 30 && cm <= 250;
+
+// Invalid or missing stored values fall back: no waist target, 10,000 steps.
+export async function getTargets(db: SQLiteDatabase): Promise<{ targetWaistCm: number | null; targetSteps: number }> {
+  const waist = await getSetting(db, 'target_waist_cm');
+  const steps = await getSetting(db, 'target_steps');
+  const targetWaistCm = waist !== null && isTargetWaistCm(Number(waist)) ? Number(waist) : null;
+  const targetSteps = steps !== null && isTargetSteps(Number(steps)) ? Number(steps) : DEFAULT_TARGET_STEPS;
+  return { targetWaistCm, targetSteps };
+}
+
+export async function saveTargetSteps(db: SQLiteDatabase, n: number): Promise<void> {
+  if (!isTargetSteps(n)) throw new RangeError('target steps must be a whole number between 1 and 100,000');
+  await setSetting(db, 'target_steps', String(n));
+}
+
+export async function saveTargetWaist(db: SQLiteDatabase, cm: number): Promise<void> {
+  if (!isTargetWaistCm(cm)) throw new RangeError('target waist must be between 30 and 250 cm');
+  await setSetting(db, 'target_waist_cm', String(cm));
+}
+
+export async function clearTargetWaist(db: SQLiteDatabase): Promise<void> {
+  await db.runAsync('DELETE FROM settings WHERE key = ?', ['target_waist_cm']);
+}

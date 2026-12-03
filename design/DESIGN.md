@@ -102,7 +102,7 @@ Never: amber text on light surfaces (1.8:1); `#FFB547` dot on white; mint (`#5EE
 
 - **Amber = "act here / you are here".** Primary button fills, current selection, the now-dot. Nothing decorative. A screen has at most one filled amber button.
 - **Mint = data.** Every measured series. Never a button, never a state.
-- **Green = goal reached / moving toward the goal.** Never decoration, never "success" toasts.
+- **Green = goal reached / moving toward the goal.** Never decoration, never "success" toasts. One named exception: the backup export celebration (§4.13) uses `positive` for its check disc and confetti. Nothing else may cite it as precedent.
 - **No red for bad progress.** Moving away from the goal is shown in `text` with the signed number and words; `danger` is reserved for errors and deletion.
 
 ---
@@ -315,7 +315,7 @@ When Android "Remove animations" is on (read once at start with Reanimated `useR
 
 ### 4.9 What never animates
 
-- Stat numbers counting up or down through intermediate values (the odometer moves each changed digit once, straight to its new value).
+- Stat numbers counting up or down through intermediate values (the odometer moves each changed digit once, straight to its new value). Sole exception: the counts in the backup celebration (§4.13).
 - Anything on app open except the cold-start entrance; the odometer on app open.
 - Entrance on resume, after a sheet closes, or after navigation.
 - Chart line draw-on (chart phase), navigation-bar tab switches (Phase 2: screen content and the indicator change instantly), History list rows entering.
@@ -365,9 +365,30 @@ motion: {
   snackbarHold: 4000,
   snackbarHoldAction: 10000,
   revealOverscan: 24, // Phase 2, §4.12
+  // Backup celebration, §4.13 (ms from mount unless noted)
+  celebrateDisc: 60,
+  celebrateBurst: 140,
+  celebrateCheck: 180,
+  celebrateText: 240,   // headline; sub-line, counts, button follow at staggerEntrance (40) steps
+  celebrateCount: 900,  // count-up duration, easeStandard
+  confetti: {
+    count: 80, strokes: 50, dots: 30,
+    strokeLength: 12, strokeWidth: 4, dotSize: 7, sizeJitter: [0.75, 1.25],
+    spawnRadius: 24,              // dp around the disc centre
+    speed: [600, 1300],           // dp/s, direction uniform 0–360°
+    lift: 300,                    // dp/s subtracted from vy
+    gravity: 1200,                // dp/s²
+    drag: 3,                      // 1/s, linear
+    spin: [240, 720],             // °/s, random sign
+    flutter: [8, 14],             // rad/s, strokes only (scaleY = cos)
+    life: [2000, 2800],           // ms
+    fadeOut: 500,                 // ms, last part of life
+  },
 }
 // radius gains xs: '8px'
 ```
+
+Confetti colour weights are token names, read from `colors[scheme]`: dark `accent` .35, `data` .30, `positive` .20, `text` .15; light `now-dot` .30, `data` .30, `positive` .25, `accent` .15.
 
 `durStandard`, `durRange`, `durSheetIn`, `durSheetOut`, `durFill`, `easeDecelerate`, `easeAccelerate` and `springLand` are removed (no code uses them yet).
 
@@ -396,6 +417,29 @@ Rules:
 - **Layers above the snapshot:** none. A snackbar, sheet or dialog that is visible at the moment of capture is part of the snapshot and is revealed in its new colours like everything else.
 - **Accessibility:** focus stays on the selected item. The reveal is not announced; the radio's checked state is the announcement.
 - **Implementation latitude:** the mechanism (Skia snapshot + clip or mask, or the native fallback named in the brief) is the builder's, as long as steps 2–6 and the rules above hold.
+
+### 4.13 Backup celebration (the one success moment)
+
+A **named exception**, user decision 2026-12-03 (brief `docs/superpowers/specs/2026-12-03-backup-design.md`). After every successful export, a full-screen celebration plays: opaque `bg` backdrop, a solid `positive` check disc, a Skia confetti burst of the logo's shapes (round-capped strokes and dots) in brand colours, the headline "Data backed up!", counts that run up from 0, and a "Nice!" button. Full spec: `design/pages/settings.md` §14.9.
+
+What the exception allows, **only here**:
+- Green (`positive`) for a success state (§1.4), and a full-screen success moment (§5.13's "never a success toast" still holds for every snackbar, including the import result).
+- Numbers counting through intermediate values (§4.9): 0 → final over `celebrate-count` (900 ms, `ease-standard`), all counts landing together.
+- Free-flying particles driven by physics (closed-form drag + gravity) instead of springs. Constants in §4.11 `confetti`.
+- More than two groups in motion at once (§4.7), for about one second.
+
+What still holds: no visible overshoot (the disc scales 0.4 → 1 on `spring-spatial-default`); interaction never blocked ("Nice!" and Back work from the first frame); exits fast (`spring-effects-fast` opacity, no slide); Reduced motion = no confetti, one `dur-quick` fade in and out.
+
+Gate: rare (every few weeks), purpose = delight + confirming that the copy exists, which nothing else on screen shows. Import, saves, goal changes and every other success get **no** celebration. A future celebration needs its own user decision and its own entry here.
+
+| Token | Value | Use |
+|---|---|---|
+| `celebrate-disc` | 60 ms | Disc scale/opacity start |
+| `celebrate-burst` | 140 ms | Confetti start |
+| `celebrate-check` | 180 ms | Check stroke draw start (`spring-spatial-slow` on path trim) |
+| `celebrate-text` | 240 ms | Headline entrance; sub-line, counts, button follow at `stagger-entrance` (40) steps |
+| `celebrate-count` | 900 ms | Count-up length, `ease-standard` |
+| `confetti` | §4.11 | Piece count, shapes, physics, lifetime |
 
 ---
 
@@ -562,6 +606,10 @@ Material 3 basic dialog: `surface-raised`, `radius-sheet`, padding 24, title `ti
 
 Motion: enter opacity 0 → 1 (`spring-effects-default`) + scale 0.95 → 1 (`spring-spatial-default`), scrim opacity with `spring-effects-default`. Exit: opacity → 0 (`spring-effects-fast`), no scale. Reduced motion: `dur-quick` fade both ways.
 
+Busy (backup feature): while `busy`, the confirm button shows its spinner, Cancel is disabled, and Back and scrim taps do nothing (`onCancel` is guarded), because the running work cannot be cancelled.
+
+Alert variant (backup feature, new): one `text` action ("OK") and no cancel; Back = that action. For errors the user must read after a deliberate action (import of a bad file). Same anatomy, motion and focus rules.
+
 ### 5.13 Snackbar
 
 `inverse-surface`, `radius-sm`, `body-sm` `inverse-text`, 48 min height, horizontal margin 16 (max width 640). Announced to TalkBack as a polite live region.
@@ -579,7 +627,7 @@ With action (Phase 1: **Undo** only, user decision 2026-12-01):
 - Undo failure (write error): a new snackbar without action, "Couldn't undo. The entry is still deleted." / "Couldn't undo. Your goal is still cleared."
 - Accessibility: the button has a full label ("Undo delete", "Undo clear goal"); the live-region text is the message plus "Undo available". Focus is never moved to the snackbar automatically. Touch target 48 × ≥ 48.
 
-When to show (Phase 1 rule): **only when the effect of a save is not visible on screen**: a backdated save, an edit that moves an entry to another day; plus the two destructive actions, which show it to offer Undo: a delete and Clear goal. Never for a change the user can see happen (today's value changing, a goal being set or changed). Never as decoration or a "success" toast. When no snackbar shows, the page still announces the result to TalkBack (page specs give the text).
+When to show (Phase 1 rule): **only when the effect of a save is not visible on screen**: a backdated save, an edit that moves an entry to another day, a backup import (its result is not visible on Settings); plus the two destructive actions, which show it to offer Undo: a delete and Clear goal. A successful export shows the celebration (§4.13), never a snackbar. Never for a change the user can see happen (today's value changing, a goal being set or changed). Never as decoration or a "success" toast. When no snackbar shows, the page still announces the result to TalkBack (page specs give the text).
 
 Motion: enter opacity 0 → 1 (`spring-effects-default`) + translateY 8 → 0 (`spring-spatial-default`). Exit opacity → 0 (`spring-effects-fast`), including the exit on Undo. A new snackbar replaces a visible one at once (old exits, new enters, no queue). Opening a sheet dismisses a visible snackbar. Reduced motion: `dur-quick` fade both ways.
 
@@ -592,6 +640,8 @@ Min 56 (one line) / 72 (two line), padding 16 horizontal, ripple full-bleed. Div
 - Content: leading label in `body` `text`. Optional second line in `body-sm` `text-secondary` (two-line, min 72). Trailing value in `body` (tabular figures) `text-secondary`, then `chevron-right` `icon-sm` 20 `text-secondary` with a `space-2` gap when the row opens something. No leading icon unless a later spec needs one (Export / Import).
 - Overflow: when label and value do not fit on one line, the value moves under the label (two-line, 72) and the chevron stays vertically centred. The value is never truncated.
 - Pressed: ripple + `press-scale-wide` (`spring-spatial-fast`), no shape morph. Reduced motion: ripple only.
+- Description (backup feature): an optional second line under the label (`body-sm` `text-secondary`, wraps, never truncated) makes the row two-line (min 72). Used by Export data / Import data. Label + description read as one name: "Export data, saves a copy to your folder".
+- Busy (backup feature): the chevron slot (20 × 20) shows a 20 dp indeterminate spinner in `text-secondary` when the row's work runs longer than 200 ms; no fade, no colour change, `accessibilityState.busy`. Rows blocked by a running operation ignore presses (no ripple, no scale) without changing colour, and expose `disabled`.
 - Accessibility: one focusable element, role `button`, label "<label>, <value spoken in full>" (e.g. "Goal, lose to 78.0 kilograms"). The chevron is hidden from TalkBack.
 
 ### 5.15 Progress bar (steps, new)
@@ -668,6 +718,10 @@ Accessibility: the odometer is one text element whose accessible label is the fu
 ### 5.20 Section header (Settings, Phase 2)
 
 One line of `caption` in `text-secondary`, sentence case, on the 16 dp gutter, `accessibilityRole="header"`. Spacing: `space-8` above (the first header on a screen sits `space-4` under the top app bar), `space-2` below to a choice group, 0 below to a list row (the row's own centring provides the gap). It names the controls under it. It is not an eyebrow and never sits above another heading. No divider, fill or icon. Later features add a section as one Section header followed by rows or a choice group.
+
+### 5.21 Backup celebration (backup feature, one-off)
+
+Full-window layer in the overlay host (§5.11, same level as a modal: above the navigation bar and snackbar, below the theme reveal). Opaque `bg` backdrop; 112 dp `positive` disc with an 8 dp round-capped check in `bg`; headline `display` `text`; sub-line `body` `text-secondary`; counts `title` tabular in `text` with `text-secondary` separators; one full-width `filled` button. Confetti in one Skia `Canvas` between backdrop and content. Motion and the exception it rests on: §4.13. Layout, copy, timeline, physics, TalkBack and reduced motion: `design/pages/settings.md` §14.9. Not reusable for other successes.
 
 ---
 

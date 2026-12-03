@@ -160,6 +160,19 @@ export function spokenValue(type: MetricType, value: number, units: Units = 'met
   return `${formatValue(type, value, units)} ${unitSpoken(type, units)}`;
 }
 
+// Whole steps with a true minus sign: "+820", "−1,204", "0" (rounds first, so no minus zero).
+export function formatSignedSteps(n: number): string {
+  const r = Math.round(n);
+  if (r === 0) return '0';
+  return (r < 0 ? '−' : '+') + formatValue('steps', Math.abs(r));
+}
+
+export function spokenSignedSteps(n: number): string {
+  const r = Math.round(n);
+  if (r === 0) return spokenValue('steps', 0);
+  return `${r < 0 ? 'minus' : 'plus'} ${spokenValue('steps', Math.abs(r))}`;
+}
+
 export type ParsedWeight =
   | { kind: 'empty' }
   | { kind: 'nan' }

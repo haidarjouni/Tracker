@@ -3,6 +3,8 @@
 > **Two parts.** The **Phase 1 slice** right below is what ships in Phase 1: Log weight (brief: `docs/superpowers/specs/2026-12-01-log-weight-design.md`). Wherever it conflicts with the **full v1 spec** further down, the slice wins for this phase. The full v1 spec stays as the target for later phases; its motion tokens read through DESIGN.md §4.10.
 >
 > **Phase 2 (Settings, brief `docs/superpowers/specs/2026-12-02-settings-design.md`)** changes the slice in three places only, listed directly below and marked "(Phase 2)" inline: the navigation bar, unit-aware copy, and the snackbar position. Everything else in the slice is unchanged.
+>
+> **Steps slice (branch `feat/steps`)** adds the Steps today card, the Steps card (stats, range tabs, bars chart) and the daily steps target sheet. It is specified in its own section right after the Phase 2 changes. Where it differs from the full v1 spec (stats grid, Steps today layout, goal-hit label position), the Steps slice wins.
 
 ---
 
@@ -51,6 +53,325 @@ The weight shown and typed on the Dashboard, the log sheet and the goal sheet fo
 ### Q3. Snackbar position
 
 Snackbars sit 16 dp above the top of the navigation bar (DESIGN.md §5.13), no longer above the bottom system inset. They live in the overlay host. A snackbar with Undo ("Entry deleted", "Goal cleared") survives a switch to Settings and back, and its Undo still works.
+
+---
+
+## Steps slice
+
+User decisions (2026-12-03) are fixed and not repeated as open questions: two cards, evening logging for today, stats that skip unlogged days, the always-present Steps today card, the Steps card hidden until the first steps entry, one target sheet opened from Settings and from the Steps card, the chart as specified, manual entry only, `+` still opens on Weight, no Undo after a target change, no reset-to-default button, no haptics, and units never affect steps. The target sheet and the Settings row are in `design/pages/settings.md` §15.
+
+### SP1. Summary
+
+- **Job:** in the evening, log today's step total in three taps (Log steps → value → Save) and see it against the daily target; at any time, read how the last week went and how steps trend over months.
+- **Audience and scene:** the owner, once each evening on the sofa (one hand, often dim light), plus the morning weight visit, when the Steps today card shows yesterday's total.
+- **Mode:** Operate.
+- **Primary action:** none new. "Log weight" stays the screen's one amber button. "Log steps" is `tonal` (DESIGN.md §5.1, "Secondary actions").
+- **Design source:** `design/DESIGN.md` (§5.5 card, §5.6 stat, §5.7 range tabs, §5.15 progress bar, §5.19 odometer, §4 motion, §6 chart grammar), plus the full v1 spec below (§4 per-metric chart table, §8 colouring, §9 states, §10, §11). Route `src/app/(tabs)/index.tsx`.
+- **In:** Steps today card, Steps card (header with target meta, three stats, range tabs, bars chart), the target sheet entry, steps snackbars and announcements, motion.
+- **Out:** waist cards, the weight chart, History, Health Connect, haptics.
+
+### SP2. Layout
+
+Order on the Dashboard: log card, weight card, **Steps today**, **Steps**. A card that does not exist leaves no gap (first run: log card, then Steps today).
+
+```
+Steps today, A: not logged today (first run, or yesterday or older logged)
+│ ┌─────────────────────────────────────┐ │
+│ │ Steps today                         │ │  title row 48 (nothing trailing)
+│ │ —  of 10,000                        │ │  display "—" text-secondary + title "of 10,000"
+│ │ ────────────────────────────────    │ │  space-3, empty track 8
+│ │ Yesterday: 9,812                    │ │  space-3, sub-line body-sm
+│ │ [ Log steps ]                       │ │  space-4, tonal, hugs its label, left
+│ └─────────────────────────────────────┘ │  height 252
+
+Steps today, B: logged today, below target
+│ ┌─────────────────────────────────────┐ │
+│ │ Steps today                    [✎]  │ │  title row 48, edit icon
+│ │ 6,240  of 10,000                    │ │  odometer display + title
+│ │ ━━━━━━━━━━━━━━━━━━━━──────────────  │ │  space-3, fill data
+│ └─────────────────────────────────────┘ │  height 156
+
+Steps today, B: goal hit
+│ │ Steps today                    [✎]  │ │
+│ │ 12,480  of 10,000                   │ │
+│ │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  │ │  full fill, positive
+│ │ ✓ Goal hit                          │ │  space-3, check 16 + label, positive; height 188
+
+Steps card (exists once any steps entry exists)
+│ ┌─────────────────────────────────────┐ │
+│ │ Steps              Target: 10,000 › │ │  header row 48; meta is a text button
+│ │ 7-day average        Goal hit       │ │  space-2, stats row 1
+│ │ 8,105 steps          4 of 7         │ │  headline + unit / stat + unit
+│ │                      last 7 days    │ │
+│ │ vs last week                        │ │  space-3, stats row 2 (right cell empty)
+│ │ +820                                │ │
+│ │ steps a day                         │ │
+│ │ [1W][1M][3M][1Y][All]               │ │  space-5, range tabs 48
+│ │ Today · 6,240 steps · avg 8,105     │ │  space-3, readout 32 (chart owns it)
+│ │  ▮ ▮ ▯ ▮ ▯ ▮ ▯ ─ ─ ─ Target 10,000  │ │  plot 184, avg line on casing, now-dot
+│ │ 2 Nov   9 Nov   16 Nov   23 Nov     │ │  space-1, x labels 16
+│ └─────────────────────────────────────┘ │  height 544
+```
+
+Vertical rhythm (padding `space-5` on every card):
+- **Steps today A:** title row (48) → value row (48) → `space-3` → progress (8) → `space-3` → sub-line (20) → `space-4` → button (48). Height 252.
+- **Steps today B:** title row (48) → value row (48) → `space-3` → progress (8). Height 156.
+- **Steps today B, goal hit:** as B, then `space-3` → goal-hit row (20, one line of `label`). Height 188. The row exists only while steps ≥ target, at every font scale (user decision 2026-12-03); at large font it grows with the text and wraps, never truncates.
+- The title row, value row and progress bar sit at the **same y in A, B and goal hit**, so a state change only fades the block under the bar (sub-line + button, or the goal-hit row) and the trailing icon, and the card height changes (SP7).
+- **Steps card:** header row (48) → `space-2` → stats row 1 → `space-3` → stats row 2 → `space-5` → range tabs (48 touch) → `space-3` → chart block (readout 32 + plot 184 + `space-1` + x labels 16 = 236). Stat rows are 60 (label 16 + value 28 + sub-label 16; the lead's 36 line + no sub-label is 52). Height 544.
+- Value row: value (`display`, capped 1.3×) and " of 10,000" (`title` 600, `text-secondary`) share a baseline, gap `space-1`. When the pair does not fit, "of 10,000" wraps under the value; neither is truncated.
+- Edit icon: as the log card, its 48 target overlaps the card padding so the glyph's edge aligns with the content edge.
+
+**Stats grid: two equal columns, like the weight card** (user decision 2026-12-03). Row 1: `7-day average` (lead) + `Goal hit`. Row 2: `vs last week` + empty. The full v1 sketch's three-across row does not fit a 360 dp phone: a column is 88 dp and "12,480" at `headline` needs about 90. The two-column grid also lines the Steps card up with the weight card above it: average top-left, change bottom-left, the goal-related stat top-right.
+
+### SP3. Components
+
+| Element | Component (DESIGN.md) | Content / props |
+|---|---|---|
+| Steps today card (new composition) | Card §5.5 + Odometer §5.19 + Progress bar §5.15 + Button `tonal` §5.1 / Icon button §5.2 | Title "Steps today" (header). Value: A "—" (`text-secondary`, static), B today's steps as an odometer (`display`). Static " of 10,000" = current target. Progress bar. A: sub-line + "Log steps" (opens the log sheet, new, type Steps, Today). B: trailing `edit-2` (opens the log sheet, edit, type Steps, `editDate` today); goal hit adds the goal-hit row under the bar |
+| Goal-hit label | `check` `icon-xs` 16 + "Goal hit" (`label`), both `positive`, gap `space-1` | Static, not a control. Its own row under the progress bar, left-aligned, `space-3` above, at every font scale (user decision); adds 32 to the card (156 → 188). Hidden from TalkBack: the progress bar's name says "goal hit" |
+| Progress bar | Progress bar §5.15, **shared component `src/components/ProgressBar.tsx`** | Props: `value`, `max` (target), `animate`, `delay`, `accessibilityLabel`. It is a system component in DESIGN.md (like `RangeTabs`), owns its spring and its a11y role, and gets a single-component test (clamp at 1, colour at ≥ max, value text). Not a feature-private part |
+| Steps card (new composition) | Card §5.5 + Stat §5.6 (`StatView`) + Range tabs §5.7 + Chart §6 (`mode="bars"`) | Hidden until the first steps entry exists, then enters like the weight card (SP7 b). Header: title "Steps" + target meta |
+| Target meta | Text button, same as the weight card's goal meta (P3) | `caption` `text-secondary` "Target: 10,000" + `chevron-right` 16. Always shown (a target always exists). Opens the target sheet |
+| Stats | Stat §5.6 via `StatView`, all odometers | `7-day average`: `headline`, unit " steps", no sub-label. `Goal hit`: `stat`, value "4", unit "of 7", sub-label "last 7 days" (the odometer rolls only the count). `vs last week`: `stat`, "+820" / "−1,204" / "0", no unit, sub-label "steps a day" |
+| Range tabs | `RangeTabs` §5.7 | 1W 1M 3M 1Y All, default 1M, held in the Steps card's state (memory only, survives tab switches, resets on app restart) |
+| Chart | `Chart` (`src/chart/`, never edited by this page) | `mode="bars"`, `values` = daily steps, `line` = `trendSeries(values)` (7-day average), `goal` = target, `goalLabel` "Target 10,000", `formatTick` grouped ("10,000"), strings SP11, `land` SP7.6. **Keyed on `today`** so a date rollover remounts it instead of zooming (SP5) |
+| Target sheet (new composition) | Bottom sheet §5.11 + Numeric input §5.9 + Button `filled` | `design/pages/settings.md` §15.3. Rendered by the Dashboard into its overlay, like the goal sheet |
+| Log sheet | `design/pages/log-sheet.md` | Opened on Steps from this card; its steps rules are the core-metrics spec's |
+
+Stats rules (user decision 3), all over calendar days, using the **current** target:
+- `7-day average` = mean of logged days in today−6…today, rounded to whole steps. None logged: "—" + "Needs this week's data". `positive` when the rounded value ≥ target.
+- `vs last week` = rounded mean of logged days in today−6…today − rounded mean of logged days in today−13…today−7 (the difference of two whole numbers, so it never shows a fraction). Either window empty: "—" with sub-label "Needs last week's data" (this week empty: "—" and no sub-label, as the weight card). `positive` when > 0; 0 shows "0" in `text`.
+- `Goal hit` = days in today−6…today with steps ≥ target; an unlogged day counts as not hit; always "of 7". Never coloured.
+
+### SP4. Typography and colour
+
+As §5 and §6 below. Additions:
+
+| Element | Token | Colour |
+|---|---|---|
+| "—" (A) | `display` | `text-secondary` |
+| " of 10,000" | `title` 600, tabular | `text-secondary` |
+| Sub-line (A) | `body-sm` | `text-secondary` |
+| Goal-hit label | `label` + `check` 16 | `positive` (9.1 dark / 5.5 light on `surface`) |
+| Progress track / fill | `stroke-progress` 8 | `surface-sunken` / `data`, or `positive` at ≥ target |
+| Readout "Goal hit" | `body-sm` 600 | `positive` |
+| Readout "3,900 below target" | `body-sm` 600 tabular | `text-secondary` (no red, DESIGN.md §1.4) |
+
+Amber stays on "Log weight" and the now-dot only. Green appears only where the goal is hit: the fill, the label, the bars, the readout word, a 7-day average at or above target.
+
+### SP5. States
+
+| State | Steps today | Steps card |
+|---|---|---|
+| **First run** (no steps ever) | A: "—", empty track, sub-line "No steps logged yet.", "Log steps" | Not rendered |
+| **Not logged today**, yesterday logged | A, sub-line "Yesterday: 9,812" | Shown. Readout resting "Yesterday · 9,812 steps · avg 8,105" |
+| **Not logged today**, last entry older | A, sub-line "Last: 9,812, Sat 28 Nov" | Readout "Latest Sat 28 Nov · 9,812 steps · avg 8,105" |
+| **Logged today** | B, fill `data` | Readout "Today · 6,240 steps · avg 8,105"; today's bar coloured by rule |
+| **Goal hit today** | B, full fill `positive`, goal-hit row under the bar (188 tall) | Today's bar `positive`; `Goal hit` count includes today |
+| **Logged 0 today** | B, "0 of 10,000", empty track (no fill dot) | 2 dp dot on the baseline (§9) |
+| **1 entry** | per its date | `7-day average` = that value if in the window; `vs last week` "—" + "Needs last week's data"; `Goal hit` "0 of 7" or "1 of 7". Chart: one bar + now-dot, no line; readout "Log a few more days to see your average." |
+| **Fewer than 7 days** | — | Average from the logged days; `vs last week` "—" until the previous 7 days hold an entry; the average line runs from the available days |
+| **No entries in the selected range** (older exist) | — | Stats unchanged (they use the last 7 / 14 days). Plot: baseline + dashed target line + "No steps logged in the last week" (per range, SP11); range tabs stay active |
+| **Nothing in the last 7 days** | A, "Last: …" | `7-day average` "—" + "Needs this week's data"; `vs last week` "—"; `Goal hit` "0 of 7" |
+| **Target changed** | " of 12,000" and the fill follow at once (SP7.5 when done on the Dashboard; without motion when done in Settings, the Dashboard is not visible) | Meta, `Goal hit`, average colour, bar colours, target line follow |
+| **Loading** (read > 500 ms splash cap) | Skeleton: title bar 120 × 16 (`radius-full`), value block 160 × 48 (`radius-sm`), full-width track 8 (`radius-full`), all `surface-sunken`, static | No skeleton: whether the card exists is unknown, and a phantom card would jump away. It enters with the content (DESIGN.md §4.5: content replaces skeletons with the `dur-quick` fade) |
+| **Database error** | The existing error block replaces all content (§9); the navigation bar stays | |
+| **Midnight / resume** | "Today" is recomputed on return; B → A **without motion** (resume never animates); sub-line becomes "Yesterday: …" | Stats update without motion. The chart is keyed on `today`, so the one-day window shift remounts it instead of running the range zoom |
+| **Font scale ≥ 1.3** | Value capped 1.3×; "of 10,000" wraps under the value when needed; the goal-hit row grows with the text (it is already on its own line) | Stats become the vertical list (DESIGN.md §5.6); readout may wrap (§7); range tabs stay one row |
+
+Overflow at 360 dp, 1.0×: "100,000 of 100,000" fits one row (about 248 of 288 dp). "100,000 steps" (`headline` + unit) fits a 134 dp column with the unit wrapped under the value; "−100,000" (`stat`) fits. Sub-line "Last: 100,000, Mon 30 Nov" fits one line. Nothing truncates.
+
+### SP6. Interactive elements and press feedback
+
+| Element | Default | Pressed | Focus-visible | Disabled |
+|---|---|---|---|---|
+| Log steps (`tonal`, hugs) | `surface-sunken` / `text`, `radius-full` | ripple + morph to `radius-xs` + `press-scale` | ring, follows shape | n/a |
+| Edit icon (Steps today B) | `text-secondary` icon | ripple circle + icon `press-scale` | ring | n/a |
+| Target meta | caption + chevron | ripple (pill), no scale (text link, §4.4) | ring | n/a |
+| Range tabs | per §5.7 | ripple in segment | ring around segment | n/a |
+| Chart | — | scrub marker (engine) | ring around plot | n/a |
+
+Cards, the progress bar, the value and the goal-hit label are not tappable. Springs per DESIGN.md §4.4; reduced motion: ripple only.
+
+### SP7. Motion
+
+Gate (find-animation-opportunities): steps are logged once a day and the target changes a few times a year, so every row below is "occasional" or rarer, and each has a named purpose (state indication, feedback, spatial consistency). Nothing new is added to app open, resume or tab switches. The one moment that is the steps feature's own is the progress fill. Everything else reuses the weight choreography and runs on the UI thread.
+
+Timing plugs into `delays(cause, cardChanged)` (`src/motion/choreography.ts`) unchanged. For steps, its second argument means **"the Steps today card switches between A and B"** (for weight it was the log card; the implementer may rename it `cardChanged`, no behaviour change). So: `sheet` + A↔B → card 100, stats 160, snackbar 200; `sheet` without A↔B → card 100, stats 100, snackbar 200; `undo` → card 0, stats 60. t = 0 is the moment the write resolves (Undo: the restore write).
+
+#### SP7.1 Cold-start entrance
+
+E2/E3 of P7.1 extend down the column, each card one `stagger-entrance` after the card above it: log card 0, weight card 40, Steps today 80, Steps card 120 (a card that does not exist takes no slot, so on first run Steps today starts at 40). Same properties, `spring-effects-default` + `spring-spatial-default`, rise `entrance-rise`. Last card at rest ≈ 120 + 195 = 315 ms. The progress fill is drawn at its value: it does **not** grow from 0 on app open. Reduced motion: none.
+
+#### SP7.2 Save for today
+
+**a. First save today, Steps card exists (A → B):** `delays('sheet', true)`.
+
+| # | Element | Property | Token | Delay | Reduced motion |
+|---|---|---|---|---|---|
+| T1 | Sheet + scrim | close (§5.11) | `spring-spatial-default` | 0 | `dur-quick` fade |
+| T2 | Sub-line + "Log steps" | opacity → 0 | `spring-effects-fast` | 100 | instant |
+| T3 | Edit icon | opacity 0 → 1 | `spring-effects-default` | 100 | instant |
+| T4 | Value | "—" → "6,240" whole-value crossfade (odometer shape rule §5.19) | out `spring-effects-fast`, in `spring-effects-default` | 100 | instant swap |
+| T5 | Steps today height | 252 → 156, or 252 → 188 when steps ≥ target (layout transition); the Steps card moves up with it | `spring-spatial-default` | 100 | instant |
+| T6 | Progress fill | length 0 → min(steps ÷ target, 1) | `spring-spatial-slow` (≈ 300 ms) | 100 | instant |
+| T7 | Fill colour + goal-hit row (only when steps ≥ target) | fill colour `data` → `positive` **with** the fill, not after it; the goal-hit row takes the place of the outgoing sub-line block (inside T5's height change) and fades in, opacity 0 → 1 | `spring-effects-default` | 100 | instant |
+| T8 | Steps stats | changed digits roll; "—" ↔ number crossfades; `7-day average` colour | §5.19 springs, `spring-effects-default` | 160 | instant swap |
+| T9 | Chart landing | the average line's last segment grows to the new point; now-dot scale 0.4 → 1 + opacity 0 → 1 (engine, `land`) | `spring-spatial-default` / `spring-effects-default` | 160 | instant |
+
+Title, value row position and the track do not move: only what differs between A and B fades. At rest ≈ 100 + 300 = 400 ms (the fill is the last to settle). No snackbar. TalkBack "Steps saved: 6,240 steps for today." Focus: the edit icon.
+
+**b. First steps entry ever (dated today):** T1–T7 as a (the sub-line "No steps logged yet." fades with the button). The Steps card then **enters** at 160 (`delays('sheet', true).stats`) with the weight card's entrance (`Rise`: opacity `spring-effects-default` + rise `entrance-rise` → 0 `spring-spatial-default`); its stats and chart appear with it (no odometer, no landing: the chart mounts in its one-bar state). At rest ≈ 400 ms. Reduced motion: the card appears.
+
+**c. Today's value changed (edit, or Log steps → Today over an existing entry; stays B):** `delays('sheet', false)`.
+
+| # | Element | Property | Token | Delay | Reduced motion |
+|---|---|---|---|---|---|
+| T1 | Sheet + scrim | close | `spring-spatial-default` | 0 | `dur-quick` fade |
+| T10 | Today's value | odometer: changed digits roll, up for more steps, down for fewer | §5.19 | 100 | instant swap |
+| T6 | Progress fill | old length → new length | `spring-spatial-slow` | 100 | instant |
+| T7 | Fill colour | only when the value crosses the target: `data` ↔ `positive`, with the fill | `spring-effects-default` | 100 | instant |
+| T7a | Goal-hit row appears (crossing up) | card height 156 → 188 (layout transition; the Steps card moves down with it) and row opacity 0 → 1, started together | `spring-spatial-default`; `spring-effects-default` | 100 | instant |
+| T7b | Goal-hit row disappears (crossing down) | row opacity → 0 and card height 188 → 156, started together; the Steps card moves up | `spring-effects-fast`; `spring-spatial-default` | 100 | instant |
+| T8 | Stats | as a | as a | 100 | instant |
+| T9 | Landing | as a (today's point changed) | as a | 100 | instant |
+
+Same value saved again: nothing moves; TalkBack still "Steps updated: 6,240 steps for today." (log-sheet behaviour).
+
+#### SP7.3 Other dates
+
+| Event | Choreography | Reduced motion |
+|---|---|---|
+| **Backdated save** (Yesterday / Other date), `delays('sheet', false)` | T1. If Steps today is A and its sub-line text changes ("Yesterday: …" / "Last: …" / "No steps logged yet."), the sub-line crossfades at 100 (out `spring-effects-fast`, in `spring-effects-default`); its height does not change. Stats T8 at 100. Landing T9 at 100 **only if** the saved date is newer than the previous latest steps entry. Snackbar at 200. If this is the first steps entry ever, the Steps card enters at 100 instead of T8/T9 | instant; snackbar `dur-quick` |
+| **Move today's entry to another day** (edit, date changed), `delays('sheet', true)` | T1. B → A at 100, the reverse of a: edit icon and the goal-hit row (if shown) out `spring-effects-fast`; value crossfades to "—"; fill → 0 on `spring-spatial-slow`, colour back to `data`; sub-line + "Log steps" in `spring-effects-default`; height 156 (or 188) → 252 `spring-spatial-default`. Stats at 160. No landing. Snackbar at 200 "Steps updated: 6,240 for Mon 30 Nov" | instant |
+
+Bars change without motion in every case (SP7.7).
+
+#### SP7.4 Delete and Undo
+
+Delete today's steps (edit → Delete entry → confirm), `delays('sheet', true)`:
+
+| # | Element | Property | Token | Delay | Reduced motion |
+|---|---|---|---|---|---|
+| D1 | Dialog + scrim | opacity → 0 | `spring-effects-fast` | 0 | `dur-quick` |
+| D2 | Sheet + scrim | close | `spring-spatial-default` | 0 | `dur-quick` |
+| D3 | Steps today | B → A, as the move row in SP7.3 | as there | 100 | instant |
+| D4 | Steps stats | odometers, colours | §5.19 | 160 | instant swap |
+| D5 | Steps card, if no steps entries remain | opacity → 0, then removed (`Rise` exit; it is the last card, nothing reflows); Steps today's sub-line becomes "No steps logged yet." in D3 | `spring-effects-fast` | 100 | instant removal |
+| D6 | Snackbar "Entry deleted" + Undo | enter (§5.13), `snackbar-hold-action` | `spring-effects-default` + `spring-spatial-default` | 200 | `dur-quick` |
+
+No landing on delete (nothing arrives). Focus: "Log steps".
+
+**Undo** (`delays('undo', true)`; the exact row is re-inserted): snackbar exits on the tap (`spring-effects-fast`); Steps today A → B at 0 as SP7.2 a T2–T7; a removed Steps card re-enters at 60 (`Rise`); otherwise stats at 60; landing at 60 when the restored entry is the latest. At rest ≈ 300 ms (fill). TalkBack "Entry restored." Focus: if it was on Undo, it moves to the Steps today edit icon. Undo of a non-today steps entry (later from History) moves only the stats and the bars.
+
+#### SP7.5 Target change (target sheet Save, opened from the Steps card)
+
+`delays('sheet', true)`: the target is the cause and shows on two cards first; the stats it moves follow.
+
+| # | Element | Property | Token | Delay | Reduced motion |
+|---|---|---|---|---|---|
+| G1 | Sheet + scrim | close | `spring-spatial-default` | 0 | `dur-quick` |
+| G2 | Target meta | text crossfade "Target: 10,000" → "Target: 12,000" | out `spring-effects-fast`, in `spring-effects-default` | 100 | instant |
+| G3 | " of 10,000" (Steps today) | text crossfade, same as G2 (static text, not an odometer) | as G2 | 100 | instant |
+| G4 | Progress fill (B only) | old → new fraction; colour swaps with the fill when hit status changes, and the goal-hit row appears or disappears with its height change as T7a / T7b | `spring-spatial-slow`; `spring-effects-default`; T7a / T7b tokens | 100 | instant |
+| G5 | `Goal hit` count, `7-day average` colour | odometer roll on the count; colour | §5.19, `spring-effects-default` | 160 | instant |
+| G6 | Chart | target line, y domain and gridlines move with the engine's range zoom as soon as the new target renders (≈ 0, behind the closing sheet); the "Target …" label crossfades `dur-quick`; bar colours swap instantly | engine (`spring-spatial-default`) | engine | engine crossfade |
+
+At rest ≈ 400 ms. No snackbar, no Undo (decision 7). TalkBack "Daily steps target saved: 12,000 steps." Focus: the target meta. Same value saved: no write, nothing moves, no announcement. A target changed in Settings: no Dashboard motion; the new values are simply there on return (Q1).
+
+#### SP7.6 Chart landing (`land`)
+
+`land = { key, delay }`. The Dashboard keeps a steps landing counter and increments it **only** when a steps save or a steps Undo makes or changes the **latest** steps entry (today's first save, a changed value of the latest day, a backdated save newer than the latest, the Undo of a deleted latest entry). `delay` = that event's `stats` delay. Never on mount, resume, tab return, import, delete, move, a weight or goal event, or a target change. The engine skips the landing under reduced motion.
+
+#### SP7.7 Must not animate (gate rejections)
+
+- The progress fill on app open, resume or tab return (daily; it delays reading). It is drawn at its value.
+- Bars growing, shrinking or fading, and bar colour changes (data being read; the engine draws them instantly). The landing is the chart's only save motion.
+- The chart on a midnight rollover (keyed on `today`, remounts without the zoom).
+- Counting up through intermediate values on any stat or on today's value (DESIGN.md §4.9).
+- A success pulse, glow or confetti on goal hit. The green fill and the goal-hit row are the reward; the backup celebration stays the app's only celebration (§4.13).
+- A stagger inside the stats grid (they move together).
+- " of 10,000" or the target meta as odometers: they are labels, so they crossfade.
+- Any motion from a target change made in Settings, on the Dashboard.
+
+### SP8. Snackbars and announcements
+
+| Event | Visible on the Dashboard? | Snackbar | TalkBack (polite) |
+|---|---|---|---|
+| Steps saved for today (first / changed) | Yes | none | "Steps saved: 6,240 steps for today." / "Steps updated: 6,240 steps for today." |
+| Steps saved for yesterday / another day | No | Steps saved: 9,812 for yesterday · Steps saved: 9,812 for Mon 30 Nov | the snackbar |
+| Today's entry moved to another day | Partly | Steps updated: 6,240 for Mon 30 Nov | the snackbar |
+| Delete | Yes, destructive | Entry deleted · Undo (10 s) | the snackbar; after Undo "Entry restored." |
+| Undo fails | — | Couldn't undo. The entry is still deleted. (4 s) | the snackbar |
+| Target saved | Yes | none | "Daily steps target saved: 12,000 steps." |
+| Target unchanged | — | none | none |
+| Range changed | Yes | none | the new chart summary (SP11), polite |
+
+Save copy comes from `saveOutcome` (core-metrics spec) unchanged.
+
+### SP9. Accessibility
+
+- **Focus order:** … weight card → **Steps today**: title (header) → progress bar (its name carries the value, the target and "goal hit"; the goal-hit row under it is hidden, so it is not read twice) → sub-line (A) → "Log steps" (A) or edit icon (B) → **Steps card**: title (header) → target meta → `7-day average` → `Goal hit` → `vs last week` → range tabs → chart → navigation bar.
+- **Progress bar:** one element, role `progressbar`, `accessibilityValue` { min 0, max target, now min(steps, target), text }. The visible value, " of 10,000" and the goal-hit label are hidden from TalkBack (no double reading). Text: "Steps today, 6,240 of 10,000, 62 percent." (percent rounded **down**, so 99.6% never reads 100) · goal hit: "Steps today, 12,480 of 10,000, goal hit." · A: "Steps today, not logged yet. Target 10,000."
+- **Buttons:** "Log steps" label "Log today's steps". Edit: "Edit today's steps, 6,240 steps". Target meta: "Daily steps target: 10,000 steps. Edit target."
+- **Stats:** "7-day average, 8,105 steps, at or above your target." / "7-day average, 8,105 steps." · "Change versus last week, plus 820 steps a day." / "minus 1,204 steps a day" / "no change" · "Goal hit, 4 of the last 7 days." · empty: "7-day average, not enough data yet." / "Change versus last week, not enough data yet."
+- **Range tabs:** tablist "Steps chart range"; tabs "1 week" … "All time".
+- **Chart:** `a11yLabel` and `a11yValue` strings in SP11; swipe up/down steps bar by bar (engine). Range change announces the new summary (polite).
+- **Focus return:** log sheet from "Log steps": first save today → edit icon (the button is gone); dismissed → "Log steps". From the edit icon: saved → edit icon; delete or move → "Log steps". Target sheet → target meta (always exists). Undo → edit icon if focus was on Undo.
+- **Odometers** expose only the final value (§5.19). Decorative: the check icons, the chevron.
+- **Touch targets:** "Log steps" 48 tall, ≥ 48 wide; edit icon and target meta 48; range segments ≥ 60 × 48.
+- **Contrast:** goal-hit label and readout word `positive` on `surface` 9.1 / 5.5; fill `data` 11.9 / 4.1 and `positive` 9.1 / 5.5 against `surface`; the track is decoration (the numbers carry the value). Light-theme below-target bars stay intentionally faint (DESIGN.md §1.3).
+- **Reduced motion:** every SP7 row has its fallback; the landing and the zoom are the engine's.
+
+### SP10. Responsive behaviour
+
+Compact only (portrait phone). The column is 640 max on wider windows. At 360 dp: stat columns 134 dp, everything in SP5's overflow list fits. Large font per SP5. Safe areas and the navigation bar as Q1.
+
+### SP11. UX copy
+
+| Where | Copy |
+|---|---|
+| Steps today title | Steps today |
+| Value / target | — · 6,240 · of 10,000 |
+| Sub-line (A) | Yesterday: 9,812 · Last: 9,812, Sat 28 Nov · No steps logged yet. |
+| Button / labels | Log steps (a11y "Log today's steps") · Edit today's steps, 6,240 steps · Goal hit |
+| Progress bar (TalkBack) | Steps today, 6,240 of 10,000, 62 percent. · Steps today, 12,480 of 10,000, goal hit. · Steps today, not logged yet. Target 10,000. |
+| Steps card | Steps · Target: 10,000 (a11y "Daily steps target: 10,000 steps. Edit target.") |
+| Stats | 7-day average · Goal hit · vs last week · steps (unit) · of 7 (unit) |
+| Sub-labels | last 7 days · steps a day · Needs this week's data · Needs last week's data |
+| Readout, resting | Today · 6,240 steps · avg 8,105 · Yesterday · 9,812 steps · avg 8,105 · Latest Sat 28 Nov · 9,812 steps · avg 8,105 |
+| Readout, scrub (day bars, 1W–3M) | Tue 24 Nov · 11,204 steps · Goal hit · Tue 24 Nov · 6,100 steps · 3,900 below target |
+| Readout, scrub (week bars, 1Y) | Week of 23 Nov · 8,412 a day · 1,588 below target · … · Goal hit |
+| Readout, scrub (month bars, All) | Nov 2026 · 10,240 a day · Goal hit |
+| `onePointText` | Log a few more days to see your average. |
+| `emptyText` (not reachable while the card hides; required prop) | Log steps to see your daily bars. |
+| `emptyRangeText` | 1W No steps logged in the last week · 1M No steps logged in the last month · 3M No steps logged in the last 3 months · 1Y No steps logged in the last year · All No steps logged yet |
+| `goalLabel` | Target 10,000 |
+| `a11yLabel` (summary) | Steps, last month. Average 8,105 steps a day. Goal hit on 12 of 30 days. Target 10,000 steps. (range words: last week · last month · last 3 months · last year · all time; days = 7 · 30 · 91 · 365 · days since the first entry; average over logged days; unlogged days count as not hit) · empty range: Steps, last week. No steps logged in this range. Target 10,000 steps. |
+| `a11yValue` | resting: Today, 6,240 steps, average 8,105 (Yesterday / Saturday 28 November as the readout) · day: Tuesday 24 November, 11,204 steps, goal hit · Tuesday 24 November, 6,100 steps, 3,900 below target · week: Week of Monday 23 November, 8,412 steps a day, 1,588 below target · month: November 2026, 10,240 steps a day, goal hit |
+| Snackbars | Steps saved: 9,812 for yesterday · Steps saved: 9,812 for Mon 30 Nov · Steps updated: 6,240 for Mon 30 Nov · Entry deleted [Undo] · Couldn't undo. The entry is still deleted. |
+| Announcements | Steps saved: 6,240 steps for today. · Steps updated: 6,240 steps for today. · Entry restored. · Daily steps target saved: 12,000 steps. |
+
+Rules: "Goal hit" means steps ≥ target (equal counts). A week or month bar is the mean of its logged days, rounded; "a day" marks it as a mean. Week bars are ISO weeks (Monday start), labelled by their Monday. Below-target amounts are target − value, grouped. Dates follow the device locale (examples en-GB).
+
+### SP12. Assumptions and open decisions
+
+- Decided (user, 2026-12-03): the goal-hit check + label sits on its own row under the progress bar at every font scale (card 156 → 188 while steps ≥ target); not in the title row. DESIGN.md §5.15 updated.
+- Decided (user, 2026-12-03): the two-column stats grid with the empty bottom-right cell stays.
+- Design call: Steps today A keeps the title, value row and track at B's positions and stacks the sub-line and button below them (252 tall), so A ↔ B only fades what differs.
+- Design call: the fill turns green while it grows, not after it arrives (a spring has no clean "end" to wait for, and waiting would push the sequence past the ~450 ms budget).
+- ASSUMPTION: sub-line when yesterday is not logged: "Last: 9,812, Sat 28 Nov" (log-card pattern); never logged: "No steps logged yet."
+- ASSUMPTION: the `7-day average` stat shows the unit " steps" (DESIGN.md §2) and no sub-label; `vs last week` has no unit, only the decided sub-label.
+- ASSUMPTION: `vs last week` subtracts the two rounded whole-step means; the average's colour compares the rounded value with the target.
+- ASSUMPTION: the resting readout's "avg" is the 7-day line at the latest logged day, so it can differ from the `7-day average` stat while today is unlogged (the stat's window ends today).
+- ASSUMPTION: week and month readout wording ("Week of 23 Nov · 8,412 a day", "Nov 2026 · …").
+- ASSUMPTION: the Chart is keyed on `today`; otherwise the engine would zoom one day on a midnight resume.
+- ASSUMPTION: no Steps card skeleton while loading.
+- ASSUMPTION: the cold-start entrance now staggers up to four cards (DESIGN.md §4.7 wording updated).
+- Engine behaviour to accept, not change: a reload that changes the y domain (new max, new target) zooms at once, behind the closing sheet, not at the choreography delay.
+- First page to use `Chart` on a device: the frontend report's "Check by hand" list must include the bars chart in both themes, scrub, range zoom, the landing, light-theme `data-quiet` bars and the range-tab thumb border (DESIGN.md §5.7 open item).
+- Do not decide alone: extra stats, a streak, a weekly total, a reset-to-default, Undo on target, a celebration on goal hit, importing steps from Health Connect.
 
 ---
 

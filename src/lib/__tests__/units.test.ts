@@ -2,6 +2,7 @@ import { describe, expect, test } from '@jest/globals';
 import {
   formatDeltaKg,
   formatKg,
+  formatSignedSteps,
   formatValue,
   inputText,
   parseValue,
@@ -9,6 +10,7 @@ import {
   resolveEditedValue,
   round1,
   spokenDeltaKg,
+  spokenSignedSteps,
   resolveEditedKg,
   spokenKg,
   spokenValue,
@@ -314,5 +316,28 @@ describe('weight via generic helpers matches the weight helpers', () => {
     expect(inputText('weight', 82.44, 'metric')).toBe('82.4');
     expect(spokenValue('weight', 82.4, 'metric')).toBe('82.4 kilograms');
     expect(resolveEditedValue('weight', '176.4', 80, 'imperial')).toEqual({ kind: 'ok', value: 80 });
+  });
+});
+
+describe('signed steps', () => {
+  test('formatSignedSteps: plus, true minus, zero, thousands', () => {
+    expect(formatSignedSteps(820)).toBe('+820');
+    expect(formatSignedSteps(-1204)).toBe('−1,204');
+    expect(formatSignedSteps(0)).toBe('0');
+    expect(formatSignedSteps(12000)).toBe('+12,000');
+    expect(formatSignedSteps(-100000)).toBe('−100,000');
+  });
+
+  test('formatSignedSteps rounds first and never shows minus zero', () => {
+    expect(formatSignedSteps(-0.4)).toBe('0');
+    expect(formatSignedSteps(0.4)).toBe('0');
+    expect(formatSignedSteps(999.6)).toBe('+1,000');
+  });
+
+  test('spokenSignedSteps: plus, minus, zero', () => {
+    expect(spokenSignedSteps(820)).toBe('plus 820 steps');
+    expect(spokenSignedSteps(-1204)).toBe('minus 1,204 steps');
+    expect(spokenSignedSteps(0)).toBe('0 steps');
+    expect(spokenSignedSteps(-0.4)).toBe('0 steps');
   });
 });

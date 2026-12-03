@@ -24,13 +24,14 @@ import { BackupCelebration, type CelebrationKind } from '@/features/backup/Backu
 import { importDialogBody, importErrorBody } from '@/features/backup/backupText';
 import { FolderLostError, folderName, pickBackupText, pickFolder, writeBackup } from '@/features/backup/files';
 import { GoalSheet } from '@/features/goal/GoalSheet';
+import { TargetStepsSheet } from '@/features/steps/TargetStepsSheet';
 import { goalWords } from '@/features/goal/goalWords';
 import { usePreferences } from '@/hooks/usePreferences';
 import { useToday } from '@/hooks/useToday';
 import { useTrackerData } from '@/hooks/useTrackerData';
 import type { Goal } from '@/lib/goal';
-import { weightStats } from '@/lib/stats';
-import type { Units } from '@/lib/units';
+import { stepsStats, weightStats } from '@/lib/stats';
+import { formatValue, type Units } from '@/lib/units';
 import { delays } from '@/motion/choreography';
 import { motion } from '@/theme/tokens';
 import { announce, focusElement } from '@/ui/a11y';
@@ -63,7 +64,7 @@ export default function Settings() {
   const db = useSQLiteContext();
   const today = useToday();
   const { theme, units, setTheme, setUnits, reload: reloadPrefs } = usePreferences();
-  const { status, entries: { weight: entries }, goal, reload } = useTrackerData();
+  const { status, entries: { weight: entries, steps }, goal, targetSteps, reload } = useTrackerData();
   const { showSnack, hideSnack } = useSnackbar();
   const revealing = useRevealing();
   const scrolled = useSharedValue(false);
@@ -81,6 +82,22 @@ export default function Settings() {
     setSheet((s) => ({ open: true, n: s.n + 1 }));
   };
   const closeGoal = () => setSheet((s) => ({ ...s, open: false }));
+
+  // Daily steps target (settings.md §15).
+  const stepsRowRef = useRef<HostInstance>(null);
+  const [targetSheet, setTargetSheet] = useState({ open: false, n: 0 });
+  const openTarget = () => {
+    hideSnack();
+    setTargetSheet((t) => ({ open: true, n: t.n + 1 }));
+  };
+  const closeTarget = () => setTargetSheet((t) => ({ ...t, open: false }));
+  const onTargetSaved = (saved: number, changed: boolean) => {
+    closeTarget();
+    if (!changed) return;
+    setValueDelay(motion.delayFollow);
+    reload();
+    announce(`Daily steps target saved: ${formatValue('steps', saved)} steps.`);
+  };
 
   // Backup (settings.md §14). Only the folder URI is stored; the shown name is derived from it.
   const exportRef = useRef<HostInstance>(null);
@@ -277,10 +294,11 @@ export default function Settings() {
 
   const value = goal ? capital(goalWords(goal, units)) : 'Not set';
   const valueLabel = goal ? goalWords(goal, units, true) : 'not set';
+  const stepsValue = formatValue('steps', targetSteps);
 
   return (
     <View className="flex-1 bg-bg">
-      <View className="flex-1" importantForAccessibility={sheet.open || backupModal ? 'no-hide-descendants' : 'auto'}>
+      <View className="flex-1" importantForAccessibility={sheet.open || targetSheet.open || backupModal ? 'no-hide-descendants' : 'auto'}>
         <TopAppBar
           scrolled={scrolled}
           leading={
@@ -326,6 +344,27 @@ export default function Settings() {
               accessibilityHint={goal ? 'Edit goal' : 'Set a goal'}
               onPress={openGoal}
             />
+            <SettingsRow
+              ref={stepsRowRef}
+              label="Daily steps"
+              valueText={status === 'ready' ? stepsValue : ''}
+              value={
+                status === 'ready' && (
+                  <Animated.Text
+                    key={stepsValue}
+                    entering={valueDelay !== null ? fadeIn(valueDelay) : undefined}
+                    exiting={valueDelay !== null ? fadeOut(valueDelay) : undefined}
+                    className="font-sans text-body font-normal text-text-secondary"
+                    style={{ fontVariant: ['tabular-nums'] }}
+                  >
+                    {stepsValue}
+                  </Animated.Text>
+                )
+              }
+              accessibilityLabel={`Daily steps target, ${stepsValue} steps`}
+              accessibilityHint="Edit target"
+              onPress={openTarget}
+            />
             <SectionHeader label="Backup" />
             <SettingsRow
               ref={exportRef}
@@ -368,7 +407,7 @@ export default function Settings() {
           </Animated.ScrollView>
         )}
       </View>
-      <Overlay modal={sheet.open}>
+      <Overlay modal={sheet.open || targetSheet.open}>
         <GoalSheet
           key={sheet.n}
           open={sheet.open}
@@ -381,6 +420,16 @@ export default function Settings() {
           onClosed={() => focusElement(rowRef)}
           onSaved={onSaved}
           onCleared={onCleared}
+        />
+        <TargetStepsSheet
+          key={`target-${targetSheet.n}`}
+          open={targetSheet.open}
+          target={targetSteps}
+          avg7={stepsStats(steps, today, targetSteps).avg7}
+          db={db}
+          onDismiss={closeTarget}
+          onClosed={() => focusElement(stepsRowRef)}
+          onSaved={onTargetSaved}
         />
       </Overlay>
       <Overlay modal={backupModal}>

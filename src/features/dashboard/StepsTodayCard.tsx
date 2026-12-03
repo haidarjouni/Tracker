@@ -33,7 +33,7 @@ export function StepsTodayCard({ today, entries, target, onLog, onEdit, logButto
   const todayEntry = entries.find((e) => e.date === today);
   const last = entries.filter((e) => e.date < today).at(-1);
   const hit = !!todayEntry && todayEntry.value >= target;
-  const fade = (key: string) => ({ key, entering: animate ? fadeIn(delay) : undefined, exiting: animate ? fadeOut(delay) : undefined });
+  const fade = { entering: animate ? fadeIn(delay) : undefined, exiting: animate ? fadeOut(delay) : undefined };
 
   const subLine = !last
     ? 'No steps logged yet.'
@@ -54,7 +54,7 @@ export function StepsTodayCard({ today, entries, target, onLog, onEdit, logButto
           Steps today
         </Text>
         {todayEntry && (
-          <Animated.View {...fade('edit')}>
+          <Animated.View key="edit" {...fade}>
             <IconButton
               ref={editButtonRef}
               icon="edit-2"
@@ -77,7 +77,8 @@ export function StepsTodayCard({ today, entries, target, onLog, onEdit, logButto
           accessibilityLabel=""
         />
         <Animated.Text
-          {...fade(`of ${target}`)}
+          key={`of ${target}`}
+          {...fade}
           className="font-sans text-title font-semibold text-text-secondary"
           style={{ fontVariant: ['tabular-nums'] }}
         >
@@ -88,8 +89,8 @@ export function StepsTodayCard({ today, entries, target, onLog, onEdit, logButto
         <ProgressBar value={todayEntry?.value ?? 0} max={target} animate={animate} delay={delay} accessibilityLabel={progressText} />
       </View>
       {!todayEntry ? (
-        <Animated.View {...fade('A')}>
-          <Animated.Text {...fade(subLine)} className="mt-3 font-sans text-body-sm font-normal text-text-secondary">
+        <Animated.View key="A" {...fade}>
+          <Animated.Text key={subLine} {...fade} className="mt-3 font-sans text-body-sm font-normal text-text-secondary">
             {subLine}
           </Animated.Text>
           <View className="mt-4">
@@ -99,7 +100,8 @@ export function StepsTodayCard({ today, entries, target, onLog, onEdit, logButto
       ) : (
         hit && (
           <Animated.View
-            {...fade('hit')}
+            key="hit"
+            {...fade}
             importantForAccessibility="no-hide-descendants"
             className="mt-3 flex-row items-center gap-x-1"
           >

@@ -279,7 +279,7 @@ Budget: no choreographed sequence (cold start, save, delete) takes longer than ~
 
 ### 4.5 Entrance
 
-- **Only on cold start**, after the splash hides, and once for the weight card when it first appears after the first ever weight save. Never on resume from background, after a sheet closes, after a theme change, or on re-render.
+- **Only on cold start**, after the splash hides, and once for the weight card when it first appears after the first ever weight save (likewise the steps card after the first ever steps entry, and either card when Undo brings it back). Never on resume from background, after a sheet closes, after a theme change, or on re-render.
 - Each card: opacity 0 → 1 (`spring-effects-default`) and translateY `entrance-rise` → 0 (`spring-spatial-default`), started together. Cards enter top to bottom with `stagger-entrance` between them. The top app bar does not enter: it is the fixed anchor the cards arrive under.
 - Interaction is never blocked: a card is pressable from its first frame.
 - The entrance plays on real content. If the content is a skeleton (data slower than the splash), the skeleton enters, and the content replaces it with the `dur-quick` fade of §5.16 (no second entrance).
@@ -298,7 +298,7 @@ Rules for numbers that change in place (component in §5.19):
 ### 4.7 Choreography rules
 
 - One trigger, one sequence. Cause first, effect after: sheet closes → the card that changed → the stats it moves (`delay-follow`, then `delay-cascade`).
-- At most two groups in motion at once; never more than one third of the visible cards moving at the same time, except the two-card cold-start entrance.
+- At most two groups in motion at once; never more than one third of the visible cards moving at the same time, except the cold-start entrance (up to six cards: log, waist prompt, weight, steps today, steps, waist; last at rest 5 × 40 + 195 = 395 ms).
 - Exits use the faster spring of their family and never wait for anything; entrances may wait for the element they depend on.
 - Every sequence is interruptible: a new trigger retargets the running springs from where they are.
 
@@ -515,7 +515,7 @@ Behaviour:
 
 Label (`caption`, `text-secondary`) above value (`headline` for the lead stat, `stat` for the rest) and unit. Optional one-line sub-label (`caption`, `text-secondary`). Value colour: `text`, or `positive` when the stat is toward the goal / goal hit. No boxes, no icons, no background tints. Empty value: `—` in `text-secondary` with a sub-label explaining what is needed. Accessibility: one focusable element per stat, label reads "<label>, <value with unit spelled out>, <toward/away from goal>".
 
-Stats row: three stats in equal columns, gap `space-3`. At font scale ≥ 1.3 the row becomes a vertical list (label left, value right, 48 rows).
+Stats grid: two equal columns, gap `space-3`: weight 2 × 2; steps uses the same two columns (average + Goal hit, then vs last week), because three across overflows at 360 dp (a column is 88 dp). At font scale ≥ 1.3 the row becomes a vertical list (label left, value right, 48 rows).
 
 ### 5.7 Range tabs (new)
 
@@ -646,7 +646,7 @@ Min 56 (one line) / 72 (two line), padding 16 horizontal, ripple full-bleed. Div
 
 ### 5.15 Progress bar (steps, new)
 
-Track: `stroke-progress` line in `surface-sunken`, `radius-full`, full card width. Fill: same stroke in `data` from 0 to `min(steps/target, 1)`; when steps ≥ target the fill is `positive` and a `check` icon + "Goal hit" label appears beside the numbers. Fill change animates (`spring-spatial-slow`); reduced motion: instant. Accessibility: role `progressbar`, value "6,240 of 10,000 steps, 62 percent".
+Shared component (`src/components/ProgressBar.tsx`). Track: `stroke-progress` line in `surface-sunken`, `radius-full`, full card width. Fill: same stroke in `data` from 0 to `min(steps/target, 1)`, both ends round at every frame; any value above 0 draws at least an 8 dp dot, 0 draws no fill. When steps ≥ target the fill is `positive`, and the card shows a `check` 16 + "Goal hit" (`label`, `positive`) on its own row under the bar, `space-3` above, at every font scale (user decision 2026-12-03); the row appears and disappears with the card's height change (`spring-spatial-default`, opacity in `spring-effects-default`, out `spring-effects-fast`). Fill change animates (`spring-spatial-slow`); a colour change runs with it (`spring-effects-default`), not after it; reduced motion: instant. Never animates on mount (app open, resume). Accessibility: role `progressbar`, value text "Steps today, 6,240 of 10,000, 62 percent." (percent rounded down) / "…, goal hit." Spec: `design/pages/dashboard.md` Steps slice.
 
 ### 5.16 Skeleton
 

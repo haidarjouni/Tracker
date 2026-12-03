@@ -11,19 +11,23 @@ import { upsertMeasurement, type Measurement, type MetricType } from '@/db/measu
 import { saveGoal, saveWaistGoal } from '@/db/settings';
 import { LogCard } from '@/features/dashboard/LogCard';
 import { Rise } from '@/features/dashboard/Rise';
+import { StepsCard } from '@/features/dashboard/StepsCard';
+import { StepsTodayCard } from '@/features/dashboard/StepsTodayCard';
 import { WaistCard } from '@/features/dashboard/WaistCard';
 import { WaistPromptCard } from '@/features/dashboard/WaistPromptCard';
 import { WeightCard } from '@/features/dashboard/WeightCard';
 import { GoalSheet } from '@/features/goal/GoalSheet';
 import { goalWords } from '@/features/goal/goalWords';
 import { LogSheet } from '@/features/log/LogSheet';
+import { TargetStepsSheet } from '@/features/steps/TargetStepsSheet';
 import { useUnits } from '@/hooks/usePreferences';
 import { useToday } from '@/hooks/useToday';
 import { useTrackerData } from '@/hooks/useTrackerData';
 import type { Goal, WaistGoal } from '@/lib/goal';
 import type { SaveOutcome } from '@/lib/saveOutcome';
-import { weightStats } from '@/lib/stats';
-import type { Units } from '@/lib/units';
+import { eventMotion } from '@/lib/dashboardMotion';
+import { stepsStats, weightStats } from '@/lib/stats';
+import { formatValue, type Units } from '@/lib/units';
 import { waistPrompt } from '@/lib/waist';
 import { waistAfterSave, waistChangeEffect } from '@/lib/waistSave';
 import { delays, type Cause } from '@/motion/choreography';
@@ -42,10 +46,23 @@ const LOGO = { width: (335 / 72) * 24, height: 24 };
 let entrancePlayed = false;
 
 // A unit change re-renders values without motion (DESIGN.md §4.9), so motion belongs to the unit it was set in.
-// `aboveChanged`: the log card or the waist prompt changed, so stats wait for it (delays()).
+// `aboveChanged`: the log card, the Steps today card or the waist prompt changed, so stats wait for it (delays()).
 // `promptChanged`: the waist prompt appeared or left, so the cards below move with it.
-type Motion = { cause: Cause; aboveChanged: boolean; promptChanged: boolean; today: string; units: Units };
-type FocusTarget = 'add' | 'log' | 'edit' | 'goalMeta' | 'setGoal' | 'waistTitle' | 'waistLog' | 'waistMeta' | 'waistEdit';
+// `steps`: a steps row or the steps target caused it; only then may the Steps today card animate its layout.
+type Motion = { cause: Cause; aboveChanged: boolean; promptChanged: boolean; steps: boolean; today: string; units: Units };
+type FocusTarget =
+  | 'add'
+  | 'log'
+  | 'edit'
+  | 'goalMeta'
+  | 'setGoal'
+  | 'stepsLog'
+  | 'stepsEdit'
+  | 'targetMeta'
+  | 'waistTitle'
+  | 'waistLog'
+  | 'waistMeta'
+  | 'waistEdit';
 type LogState = { open: boolean; mode: 'new' | 'edit'; type: MetricType; editDate?: string; n: number };
 
 export default function Dashboard() {
@@ -53,7 +70,7 @@ export default function Dashboard() {
   const db = useSQLiteContext();
   const today = useToday();
   const units = useUnits();
-  const { status, entries: all, goal, waistGoal, reload } = useTrackerData();
+  const { status, entries: all, goal, waistGoal, targetSteps, reload } = useTrackerData();
   const entries = all.weight;
   const waist = all.waist;
   const { showSnack, hideSnack } = useSnackbar();
@@ -72,12 +89,19 @@ export default function Dashboard() {
   const [motion, setMotion] = useState<Motion | null>(null);
   const live = motion && motion.today === today && motion.units === units ? motion : null;
   const d = live ? delays(live.cause, live.aboveChanged) : null;
-  const move = (cause: Cause, aboveChanged: boolean, promptChanged = false) =>
-    setMotion({ cause, aboveChanged: aboveChanged || promptChanged, promptChanged, today, units });
+  // cardChanged: the log card or the Steps today card switches between A and B (dashboard.md P7, SP7).
+  const move = (cause: Cause, cardChanged: boolean, promptChanged = false, steps = false) =>
+    setMotion({ cause, aboveChanged: cardChanged || promptChanged, promptChanged, steps, today, units });
   // Returning to this tab plays nothing: changes made meanwhile are simply there (dashboard.md Q1).
   // useCallback for correctness, not speed: an unstable callback would clear the motion on every render.
   useFocusEffect(useCallback(() => () => setMotion(null), []));
   const hasToday = entries.some((e) => e.date === today);
+  const steps = all.steps;
+  const stepsHasToday = steps.some((e) => e.date === today);
+
+  // Steps chart landing (SP7.6): bumped only when a save or Undo makes or changes the latest steps entry.
+  const [land, setLand] = useState({ key: 0, delay: 0 });
+  const landAt = (delay: number) => setLand((l) => ({ key: l.key + 1, delay }));
 
   const prompt = waistPrompt(waist, today);
   const lastWaist = waist.at(-1);
@@ -101,11 +125,24 @@ export default function Dashboard() {
   const editRef = useRef<HostInstance>(null);
   const goalMetaRef = useRef<HostInstance>(null);
   const setGoalRef = useRef<HostInstance>(null);
+  const stepsLogRef = useRef<HostInstance>(null);
+  const stepsEditRef = useRef<HostInstance>(null);
+  const targetMetaRef = useRef<HostInstance>(null);
   const waistTitleRef = useRef<HostInstance>(null);
   const waistLogRef = useRef<HostInstance>(null);
   const waistMetaRef = useRef<HostInstance>(null);
   const waistEditRef = useRef<HostInstance>(null);
   const focusNext = useRef<FocusTarget>('add');
+  // Undo restored today's row: focus moves from Undo to that card's edit icon once it renders (P7.3, SP9).
+  // TalkBack can only activate Undo while focused on it, and without TalkBack the focus event does nothing,
+  // so this always runs after a restore of today's row.
+  const undoFocus = useRef<'edit' | 'stepsEdit' | null>(null);
+  useEffect(() => {
+    const ref = undoFocus.current === 'edit' ? editRef : undoFocus.current === 'stepsEdit' ? stepsEditRef : null;
+    if (!ref?.current) return;
+    undoFocus.current = null;
+    focusElement(ref);
+  }, [hasToday, stepsHasToday]);
   const returnFocus = () => {
     const targets = {
       add: addRef,
@@ -113,6 +150,9 @@ export default function Dashboard() {
       edit: editRef,
       goalMeta: goalMetaRef,
       setGoal: setGoalRef,
+      stepsLog: stepsLogRef,
+      stepsEdit: stepsEditRef,
+      targetMeta: targetMetaRef,
       waistTitle: waistTitleRef,
       waistLog: waistLogRef,
       waistMeta: waistMetaRef,
@@ -143,6 +183,23 @@ export default function Dashboard() {
     setGoalSheet((g) => ({ open: true, metric, n: g.n + 1 }));
   };
   const closeGoal = () => setGoalSheet((g) => ({ ...g, open: false }));
+
+  const [targetSheet, setTargetSheet] = useState({ open: false, n: 0 });
+  const openTarget = () => {
+    focusNext.current = 'targetMeta';
+    hideSnack();
+    setTargetSheet((t) => ({ open: true, n: t.n + 1 }));
+  };
+  const closeTarget = () => setTargetSheet((t) => ({ ...t, open: false }));
+
+  // SP7.5: the target shows on two cards first, the stats it moves follow.
+  const onTargetSaved = (saved: number, changed: boolean) => {
+    closeTarget();
+    if (!changed) return;
+    move('sheet', true, false, true);
+    reload();
+    announce(`Daily steps target saved: ${formatValue('steps', saved)} steps.`);
+  };
 
   const onGoalSaved = (saved: Goal, changed: boolean) => {
     closeGoal();
@@ -212,12 +269,16 @@ export default function Dashboard() {
   };
 
   const stats = weightStats(entries, today, goal, units);
+  const sStats = stepsStats(steps, today, targetSteps);
 
   const onSaved = (outcome: SaveOutcome, { type, date, value }: { type: MetricType; date: string; value: number }) => {
     closeLog();
-    // Only weight rows change the log card; only waist rows change the prompt.
-    const willHaveToday = type !== 'weight' ? hasToday : date === today || (outcome.op !== 'move' && hasToday);
-    if (willHaveToday !== hasToday) focusNext.current = willHaveToday ? 'edit' : 'log';
+    // Weight rows change the log card and steps rows the Steps today card; only waist rows change the prompt.
+    const { cardChanged, lands } = eventMotion(all[type], today, { kind: 'save', type, date, value, op: outcome.op });
+    if (cardChanged) {
+      const willHaveToday = type === 'weight' ? !hasToday : !stepsHasToday;
+      focusNext.current = type === 'weight' ? (willHaveToday ? 'edit' : 'log') : willHaveToday ? 'stepsEdit' : 'stepsLog';
+    }
     let promptChanged = false;
     if (type === 'waist') {
       const next = waistAfterSave(waist, { date, value }, outcome.op === 'move' ? log.editDate : undefined);
@@ -227,22 +288,26 @@ export default function Dashboard() {
       // The prompt's sheet: back to "Log waist" while the prompt stays, else to the card title (W9).
       if (focusNext.current === 'waistLog' && !waistPrompt(next, today)) focusNext.current = 'waistTitle';
     }
-    move('sheet', willHaveToday !== hasToday, promptChanged);
+    const above = cardChanged || promptChanged;
+    move('sheet', cardChanged, promptChanged, type === 'steps');
+    if (lands) landAt(delays('sheet', above).stats);
     reload();
-    if (outcome.snackbar)
-      showSnack(outcome.snackbar, undefined, delays('sheet', willHaveToday !== hasToday || promptChanged).snackbar);
+    if (outcome.snackbar) showSnack(outcome.snackbar, undefined, delays('sheet', above).snackbar);
     if (outcome.announcement) announce(outcome.announcement);
   };
 
   const onDeleted = (row: Measurement) => {
     closeLog();
-    const logCardChanged = row.type === 'weight' && row.date === today;
-    if (logCardChanged) focusNext.current = 'log';
+    // The list as shown before the delete; the undo reads it too.
+    const before = all[row.type];
+    const { cardChanged } = eventMotion(before, today, { kind: 'delete', type: row.type, date: row.date });
+    if (cardChanged) focusNext.current = row.type === 'weight' ? 'log' : 'stepsLog';
     const promptChanged =
       row.type === 'waist' && waistChangeEffect(waist, waist.filter((e) => e.date !== row.date), today).promptChanged;
     // Deleting the only waist entry removes the card; focus goes to the prompt that replaces it (W9).
     if (row.type === 'waist' && waist.length === 1) focusNext.current = 'waistLog';
-    move('sheet', logCardChanged, promptChanged);
+    const isSteps = row.type === 'steps';
+    move('sheet', cardChanged, promptChanged, isSteps);
     reload();
     showSnack(
       'Entry deleted',
@@ -252,7 +317,10 @@ export default function Dashboard() {
         onPress: () =>
           upsertMeasurement(db, row.type, row.date, row.value).then(
             () => {
-              move('undo', logCardChanged, promptChanged);
+              const undo = eventMotion(before, today, { kind: 'undo', type: row.type, date: row.date });
+              move('undo', undo.cardChanged, promptChanged, isSteps);
+              if (undo.lands) landAt(delays('undo', undo.cardChanged || promptChanged).stats);
+              if (undo.cardChanged) undoFocus.current = row.type === 'weight' ? 'edit' : 'stepsEdit';
               if (row.type === 'waist') refocusWaist.current = true;
               reload();
               announce('Entry restored.');
@@ -260,14 +328,17 @@ export default function Dashboard() {
             () => showSnack("Couldn't undo. The entry is still deleted."),
           ),
       },
-      delays('sheet', logCardChanged || promptChanged).snackbar,
+      delays('sheet', cardChanged || promptChanged).snackbar,
     );
   };
 
-  // Cold-start entrance slots: one stagger step per card above (W7 e).
+  const anySheet = log.open || goalSheet.open || targetSheet.open;
+  // Cold-start entrance slots: one stagger step per card above (SP7.1, W7 e).
   const slot = (n: number) => n * tokens.staggerEntrance;
   const weightSlot = prompt ? 2 : 1;
-  const waistSlot = weightSlot + (entries.length > 0 ? 1 : 0);
+  const stepsTodaySlot = weightSlot + (entries.length > 0 ? 1 : 0);
+  const stepsSlot = stepsTodaySlot + 1;
+  const waistSlot = stepsSlot + (steps.length > 0 ? 1 : 0);
   // Cards below the prompt move with it when it enters or leaves (W7 a, f).
   const below = live?.promptChanged && d ? d.card : null;
 
@@ -275,7 +346,7 @@ export default function Dashboard() {
     <View className="flex-1 bg-bg">
       <View
         className="flex-1"
-        importantForAccessibility={log.open || goalSheet.open ? 'no-hide-descendants' : 'auto'}
+        importantForAccessibility={anySheet ? 'no-hide-descendants' : 'auto'}
       >
         <TopAppBar
           scrolled={scrolled}
@@ -345,6 +416,42 @@ export default function Dashboard() {
                     />
                   </Rise>
                 )}
+                <Rise play={cold} delay={slot(stepsTodaySlot)} exitDelay={null} layoutDelay={below}>
+                  <StepsTodayCard
+                    today={today}
+                    entries={steps}
+                    target={targetSteps}
+                    onLog={() => openLog('new', 'stepsLog', 'steps')}
+                    onEdit={() => openLog('edit', 'stepsEdit', 'steps')}
+                    logButtonRef={stepsLogRef}
+                    editButtonRef={stepsEditRef}
+                    // Only steps events move it: a weight change above must not spring its position.
+                    animate={d !== null && live?.steps === true}
+                    delay={d?.card ?? 0}
+                  />
+                </Rise>
+                {steps.length > 0 && (
+                  // Enters on cold start or with the first steps entry; leaves with the last one (SP7.2 b, SP7.4 D5).
+                  <Rise
+                    play={cold || d !== null}
+                    delay={d ? d.stats : slot(stepsSlot)}
+                    exitDelay={d?.card ?? null}
+                    layoutDelay={below}
+                  >
+                    <StepsCard
+                      today={today}
+                      entries={steps}
+                      target={targetSteps}
+                      stats={sStats}
+                      onEditTarget={openTarget}
+                      targetMetaRef={targetMetaRef}
+                      animate={d !== null}
+                      delay={d?.stats ?? 0}
+                      metaDelay={d?.card ?? 0}
+                      land={land}
+                    />
+                  </Rise>
+                )}
                 {waist.length > 0 && (
                   <Rise play={cold || d !== null} delay={d ? d.stats : slot(waistSlot)} exitDelay={d?.card ?? null} layoutDelay={below}>
                     <WaistCard
@@ -369,7 +476,7 @@ export default function Dashboard() {
           </Animated.ScrollView>
         )}
       </View>
-      <Overlay modal={log.open || goalSheet.open}>
+      <Overlay modal={anySheet}>
         <LogSheet
           key={log.n}
           open={log.open}
@@ -414,6 +521,16 @@ export default function Dashboard() {
             onCleared={onGoalCleared}
           />
         )}
+        <TargetStepsSheet
+          key={`target-${targetSheet.n}`}
+          open={targetSheet.open}
+          target={targetSteps}
+          avg7={sStats.avg7}
+          db={db}
+          onDismiss={closeTarget}
+          onClosed={returnFocus}
+          onSaved={onTargetSaved}
+        />
       </Overlay>
     </View>
   );
@@ -434,6 +551,11 @@ function Skeleton() {
             <View key={i} className="h-7 w-16 rounded-sm bg-surface-sunken" />
           ))}
         </View>
+      </View>
+      <View className="rounded-card bg-surface p-5">
+        <View className="h-4 w-[120px] rounded-full bg-surface-sunken" />
+        <View className="mt-4 h-12 w-40 rounded-sm bg-surface-sunken" />
+        <View className="mt-3 h-2 rounded-full bg-surface-sunken" />
       </View>
     </View>
   );

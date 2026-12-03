@@ -1,6 +1,6 @@
 # Settings
 
-Phase 2 (brief: `docs/superpowers/specs/2026-12-02-settings-design.md`). This rewrite replaces the older v1 Settings spec in full. Waist, steps and the About footer are **not** part of this screen yet. Later features each add their own section using the parts in §4. They must not restructure the screen. The Backup section (export, import, the export celebration) is specified in §14 (brief: `docs/superpowers/specs/2026-12-03-backup-design.md`). The Goal section's second row, **Waist** (waist goal), is specified in §15 (brief: `docs/superpowers/specs/2026-12-03-waist-design.md`).
+Phase 2 (brief: `docs/superpowers/specs/2026-12-02-settings-design.md`). This rewrite replaces the older v1 Settings spec in full. Waist, steps and the About footer are **not** part of this screen yet. Later features each add their own section using the parts in §4. They must not restructure the screen. The Backup section (export, import, the export celebration) is specified in §14 (brief: `docs/superpowers/specs/2026-12-03-backup-design.md`). The Goal section's second row, **Waist** (waist goal), is specified in §15 (brief: `docs/superpowers/specs/2026-12-03-waist-design.md`). The steps feature adds a third Goal row, **Daily steps**, and the daily steps target sheet: §16.
 
 ## 1. Summary
 
@@ -677,3 +677,96 @@ Same as the Weight row (§8.1, §8.2 M5–M9), with the waist sheet and waist co
 | Row value | Lose to 88.0 cm · Maintain 88.0 cm · Not set (imperial: Lose to 34.6 in · Maintain 34.6 in) |
 | Snackbars | Waist goal cleared [Undo] · Couldn't undo. Your waist goal is still cleared. |
 | Announcements | Waist goal saved: lose to 88.0 centimetres. · Waist goal restored. |
+
+---
+
+## 16. Daily steps target (steps feature)
+
+User decisions (2026-12-03): one target sheet, opened from a Settings row in the Goal section and from the Steps card's target meta on the Dashboard (`design/pages/dashboard.md` Steps slice); default 10,000; whole 1–100,000; stored with `saveTargetSteps`; no Undo, no reset-to-default, no haptics; units never affect steps. Sections §1–§14 are unchanged apart from the row added below.
+
+### 16.1 Goal section, with the steps row
+
+```
+│ Goal                                    │  section header
+│ Weight             Lose to 172.0 lb  ›  │  list row 56 (unchanged)
+│ Waist               Lose to 34.6 in  ›  │  list row 56 (unchanged, §15)
+│ Daily steps                  10,000  ›  │  list row 56 (new)
+│                                         │  space-8
+│ Backup                                  │
+```
+
+- The row sits directly under the Waist row (§15), no gap, no divider. Settings grows by 56 dp at 1.0×.
+- Settings list row §5.14, one line. Label "Daily steps" (`body` `text`). Trailing value: the target with grouping, "10,000" (`body` tabular, `text-secondary`), then `chevron-right` 20. Always has a value (the default counts), so there is no "Not set".
+- Overflow: "Daily steps" + "100,000" fits one line at 360 dp; at large font the value moves to line 2 (§5.14 overflow rule).
+- Pressed: ripple + `press-scale-wide`, as the Goal row (M5). Opens the target sheet (§16.3) over Settings. Opening it dismisses a visible snackbar (DESIGN.md §5.13).
+- After Save, the row value crossfades at `delay-follow` (100) after the sheet starts closing (out `spring-effects-fast`, in `spring-effects-default`; the M7 pattern). Reduced motion: instant. A unit change does nothing to this row.
+- Accessibility: one element, role `button`, label "Daily steps target, 10,000 steps", hint "Edit target". The chevron is hidden. Focus order: Goal → Weight row → Waist row → Daily steps row → Backup.
+
+### 16.2 Why one sheet, not a choice group or a stepper
+
+The target is a free number in a wide range; presets would be a guess, and a +/− stepper would take dozens of taps for a real change. The goal sheet already sets a number the same way, so the target sheet is its twin with one field.
+
+### 16.3 Target sheet
+
+New composition: `TargetStepsForm` (tested directly, like `GoalForm`) inside a `TargetStepsSheet` wrapper (Bottom sheet §5.11). Rendered by whichever screen opens it, into that screen's overlay (Settings or Dashboard).
+
+```
+┌─────────────────────────────────────────┐
+│                 ────                    │  drag handle
+│ Daily steps target                 [✕]  │  title-lg + close, row 48
+│                                         │  space-6
+│             10000  steps                │  display-lg + unit (title 600, text-secondary)
+│           ──────────────                │  underline 160
+│   Your 7-day average is 8,105 steps.    │  space-2, helper (body-sm, centred)
+│                                         │  space-6
+│ [               Save                 ]  │  filled, full width
+├────────────── keyboard ─────────────────┤
+```
+
+- Rhythm and padding as the log sheet: handle → 16 → title row (48) → `space-6` → input block (64 + 8 + 2) → `space-2` → helper (20, up to 2 lines) → `space-6` → Save (48). No field label: the title names the one field, as in the log sheet.
+- **Input:** Numeric input §5.9, keyboard `number-pad`, max 6 digits, unit "steps". Prefilled with the current target as plain digits ("10000", the log sheet's `inputText` rule); placeholder when cleared: the current target. **Focused on open** with the caret at the end, so the keyboard rises with the sheet (the only thing to do here is type a number; the log sheet's edit pattern).
+- **Helper (context):** "Your 7-day average is 8,105 steps." (the Steps card's stat, so the user can pick a target against their real level); with no steps in the last 7 days: "How many steps a day you aim for." Static while typing (no live preview).
+- **Save:** `filled`, full width. Disabled while the field is empty. Spinner only if the write takes > 200 ms. Hardware Enter saves when enabled.
+- No Clear, no reset to 10,000, no Delete.
+
+Validation (on Save, then live after the first failed attempt, as the goal sheet):
+
+| Input | Result |
+|---|---|
+| Empty | Save disabled (hint "Enter a target.") |
+| `0` | Error "Enter steps between 1 and 100,000." |
+| More than 100,000 (only by paste: max 6 digits) | same error |
+| Not digits only (decimal, "10,000", letters: hardware keyboard or paste) | Error "Enter a whole number, like 10000." |
+| Leading zeros ("08000") | Accepted as 8,000 |
+| Same value as stored | Sheet closes; no write, no motion, no announcement |
+| Valid and different | `saveTargetSteps`, sheet closes, the opener's screen updates (Settings: row crossfade; Dashboard: SP7.5) |
+| Write fails | Sheet stays open, value kept, helper error "Couldn't save your target. Try again." |
+
+Errors: helper in `danger` with `alert-circle` 16, underline `danger`, focus stays in the input, Save stays enabled (goal sheet rules).
+
+Motion: the sheet's own (DESIGN.md §5.11; goal-sheet.md §8 rows 1–4 and 10–15, without the "Clear goal" parts). Nothing new. The keyboard rises with the open (row 2 applies, because the input is focused on open).
+
+Accessibility:
+- Modal; focus moves to the title on open, then the input holds keyboard focus. Focus order: title → Close → input (helper as hint) → Save.
+- Input label "Daily steps target"; errors announced assertively ("Error: enter steps between 1 and 100,000.").
+- After Save, polite announcement "Daily steps target saved: 12,000 steps." Unchanged: nothing.
+- Focus returns to the control that opened the sheet: the Settings Daily steps row, or the Dashboard target meta. Both always exist.
+
+### 16.4 Copy
+
+| Where | Copy |
+|---|---|
+| Settings row | Daily steps · 10,000 (a11y "Daily steps target, 10,000 steps", hint "Edit target") |
+| Sheet title | Daily steps target |
+| Unit | steps |
+| Helper | Your 7-day average is 8,105 steps. · How many steps a day you aim for. |
+| Errors | Enter steps between 1 and 100,000. · Enter a whole number, like 10000. · Couldn't save your target. Try again. |
+| Save, disabled hint | Save · Enter a target. |
+| Announcement | Daily steps target saved: 12,000 steps. |
+
+### 16.5 Assumptions
+
+- ASSUMPTION: the sheet title "Daily steps target" and the row label "Daily steps" (the Goal section header already says "Goal").
+- ASSUMPTION: the input is focused on open (unlike the goal sheet's edit mode), because the sheet has one field and a target always exists.
+- ASSUMPTION: the helper quotes the 7-day average instead of a live preview of the `Goal hit` count.
+- ASSUMPTION: an unchanged Save is silent (no announcement), as the goal sheet.

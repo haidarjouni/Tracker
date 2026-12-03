@@ -60,3 +60,25 @@ export function weightStats(entries: Entry[], today: string, goal: Goal | null, 
 
   return { avg7, avg7Toward, vsLastWeek, rate4w, toTarget };
 }
+
+export type StepsStats = { avg7: number | null; avg7Hit: boolean; vsLastWeek: number | null; goalHit: number };
+
+// Whole-step mean of logged days; null when none are logged.
+function wholeMean(entries: Entry[], start: string, end: string): number | null {
+  const mean = windowMean(entries, start, end);
+  return mean === null ? null : Math.round(mean);
+}
+
+// Unlogged days are skipped in the averages and count as not hit in goalHit.
+export function stepsStats(entries: Entry[], today: string, target: number): StepsStats {
+  const start = addDays(today, -6);
+  const avg7 = wholeMean(entries, start, today);
+  const lastWeek = wholeMean(entries, addDays(today, -13), addDays(today, -7));
+  const goalHit = entries.filter((e) => start <= e.date && e.date <= today && e.value >= target).length;
+  return {
+    avg7,
+    avg7Hit: avg7 !== null && avg7 >= target,
+    vsLastWeek: avg7 !== null && lastWeek !== null ? avg7 - lastWeek : null,
+    goalHit,
+  };
+}

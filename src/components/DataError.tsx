@@ -3,14 +3,14 @@ import { Text, View, useColorScheme } from 'react-native';
 import { Button } from '@/components/Button';
 import { colors } from '@/theme/tokens';
 
-// The database error block (dashboard.md §9), shared by every tab.
-export function DataError({ onRetry }: { onRetry: () => void }) {
+// The database error block (dashboard.md §9), shared by every tab. History names its own title (history.md §9).
+export function DataError({ onRetry, title = "Couldn't open your data" }: { onRetry: () => void; title?: string }) {
   const c = colors[useColorScheme() ?? 'dark'];
   return (
     <View className="flex-1 items-center justify-center gap-y-3 px-8">
       <Feather name="alert-circle" size={24} color={c.danger} />
       <Text role="heading" className="text-center font-sans text-title font-semibold text-text">
-        Couldn&apos;t open your data
+        {title}
       </Text>
       <Text className="text-center font-sans text-body-sm font-normal text-text-secondary">
         Tracker couldn&apos;t read its database on this device. Try again, or close and reopen the app.

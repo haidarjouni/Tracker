@@ -128,6 +128,13 @@ export const motion = {
   snackbarHold: 4000,
   snackbarHoldAction: 10000,
   revealOverscan: 24, // Phase 2, DESIGN.md §4.12
+  // Swipe-to-delete row, DESIGN.md §5.22 (History)
+  swipeActivate: 16,
+  swipeFailY: 10,
+  swipeArm: 0.4, // fraction of row width
+  swipeDisarm: 0.32, // fraction of row width
+  swipeFling: 1.0, // dp/ms leftward
+  swipeFlingMin: 0.2, // fraction of row width the fling must pass
   // Backup celebration, DESIGN.md §4.13 (ms from mount unless noted)
   celebrateDisc: 60,
   celebrateBurst: 140,

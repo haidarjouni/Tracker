@@ -1,5 +1,5 @@
 import { setStatusBarStyle } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { BackHandler, Keyboard, StyleSheet, Text, View, useColorScheme, type HostInstance } from 'react-native';
 import Animated, {
   useAnimatedReaction,
@@ -22,14 +22,28 @@ type Props = {
   title: string;
   body: string;
   confirmLabel: string;
-  cancelLabel: string;
+  // Without a cancel label: alert variant, one action and Back = that action (DESIGN.md §5.12).
+  cancelLabel?: string;
   onConfirm: () => void;
-  onCancel: () => void;
+  onCancel?: () => void;
   destructive?: boolean;
   busy?: boolean;
+  // After the exit motion, when the dialog is gone.
+  onClosed?: () => void;
 };
 
-export function Dialog({ open, title, body, confirmLabel, cancelLabel, onConfirm, onCancel, destructive, busy }: Props) {
+export function Dialog({
+  open,
+  title,
+  body,
+  confirmLabel,
+  cancelLabel,
+  onConfirm,
+  onCancel,
+  destructive,
+  busy,
+  onClosed,
+}: Props) {
   const scheme = useColorScheme() ?? 'dark';
   const c = colors[scheme];
   const reduced = useReducedMotion();
@@ -38,6 +52,7 @@ export function Dialog({ open, title, body, confirmLabel, cancelLabel, onConfirm
   const [mounted, setMounted] = useState(open);
   if (open && !mounted) setMounted(true);
 
+  const closed = useEffectEvent(() => onClosed?.());
   const opacity = useSharedValue(0);
   const scale = useSharedValue(0.95);
   useEffect(() => {
@@ -48,7 +63,9 @@ export function Dialog({ open, title, body, confirmLabel, cancelLabel, onConfirm
     } else {
       const done = (finished?: boolean) => {
         'worklet';
-        if (finished) scheduleOnRN(setMounted, false);
+        if (!finished) return;
+        scheduleOnRN(setMounted, false);
+        scheduleOnRN(closed);
       };
       opacity.set(reduced ? withTiming(0, quickFade, done) : withSpring(0, spring('effectsFast'), done));
     }
@@ -72,19 +89,23 @@ export function Dialog({ open, title, body, confirmLabel, cancelLabel, onConfirm
   // sheet's listener so it runs first.
   useEffect(() => {
     if (!open) return;
+    // While busy the running work cannot be cancelled, so Back does nothing (DESIGN.md §5.12).
+    const back = () => {
+      if (!busy) (onCancel ?? onConfirm)();
+    };
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      onCancel();
+      back();
       return true;
     });
     if (!PredictiveBack.isAvailable) return () => sub.remove();
     const release = PredictiveBack.hold();
-    const committed = PredictiveBack.addListener('onBackCommitted', onCancel);
+    const committed = PredictiveBack.addListener('onBackCommitted', back);
     return () => {
       sub.remove();
       committed?.remove();
       release();
     };
-  }, [open, onCancel]);
+  }, [open, busy, onCancel, onConfirm]);
 
   // Light theme: two scrim layers behind the status bar need light icons (DESIGN.md §5.11 table).
   const light = scheme === 'light';
@@ -113,7 +134,7 @@ export function Dialog({ open, title, body, confirmLabel, cancelLabel, onConfirm
         </Text>
         <Text className="mt-4 font-sans text-body-sm font-normal text-text-secondary">{body}</Text>
         <View className="mt-6 flex-row flex-wrap justify-end gap-2">
-          <Button variant="text" label={cancelLabel} onPress={onCancel} disabled={busy} />
+          {cancelLabel && onCancel && <Button variant="text" label={cancelLabel} onPress={onCancel} disabled={busy} />}
           <Button variant={destructive ? 'filled-danger' : 'text'} label={confirmLabel} onPress={onConfirm} busy={busy} />
         </View>
       </Animated.View>

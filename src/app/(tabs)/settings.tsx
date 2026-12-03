@@ -1,5 +1,5 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Text, View, type HostInstance } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { ChoiceGroup } from '@/components/ChoiceGroup';
@@ -7,7 +7,22 @@ import { DataError } from '@/components/DataError';
 import { SectionHeader } from '@/components/SectionHeader';
 import { SettingsRow } from '@/components/SettingsRow';
 import { TopAppBar } from '@/components/TopAppBar';
-import { saveGoal, type ThemePreference } from '@/db/settings';
+import { Dialog } from '@/components/Dialog';
+import {
+  BackupError,
+  applyBackup,
+  backupFileName,
+  buildBackup,
+  countByType,
+  parseBackup,
+  previewImport,
+  type Backup,
+  type BackupCounts,
+} from '@/db/backup';
+import { getBackupFolder, saveGoal, setBackupFolder, type ThemePreference } from '@/db/settings';
+import { BackupCelebration } from '@/features/backup/BackupCelebration';
+import { importDialogBody, importDoneText, importErrorBody } from '@/features/backup/backupText';
+import { FolderLostError, folderName, pickBackupText, pickFolder, writeBackup } from '@/features/backup/files';
 import { GoalSheet } from '@/features/goal/GoalSheet';
 import { goalWords } from '@/features/goal/goalWords';
 import { usePreferences } from '@/hooks/usePreferences';
@@ -34,13 +49,20 @@ const UNITS: { value: Units; label: string; a11yLabel: string }[] = [
 ];
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+// Time for the folder-lost snackbar to be seen before the system picker covers the app (settings.md §14.7).
+const REPICK_DELAY = 800;
 
-// Sections in fixed order: Appearance, Units, Goal. Later features append theirs below Goal
-// (a SectionHeader followed by SettingsRows or a ChoiceGroup).
+// One backup operation at a time (settings.md §14.6). 'wait': between the folder-lost snackbar and the
+// picker; every row is blocked, none spins.
+type Op = 'export' | 'import' | 'apply' | 'wait' | null;
+
+// Sections in fixed order: Appearance, Units, Goal, Backup. Later features insert theirs between Goal and
+// Backup (a SectionHeader followed by SettingsRows or a ChoiceGroup); Backup stays last.
 export default function Settings() {
   const db = useSQLiteContext();
   const today = useToday();
-  const { theme, units, setTheme, setUnits } = usePreferences();
+  const { theme, units, setTheme, setUnits, reload: reloadPrefs } = usePreferences();
   const { status, entries: { weight: entries }, goal, reload } = useTrackerData();
   const { showSnack, hideSnack } = useSnackbar();
   const revealing = useRevealing();
@@ -59,6 +81,145 @@ export default function Settings() {
     setSheet((s) => ({ open: true, n: s.n + 1 }));
   };
   const closeGoal = () => setSheet((s) => ({ ...s, open: false }));
+
+  // Backup (settings.md §14). Only the folder URI is stored; the shown name is derived from it.
+  const exportRef = useRef<HostInstance>(null);
+  const importRef = useRef<HostInstance>(null);
+  const [op, setOp] = useState<Op>(null);
+  // undefined while loading: the row value stays blank.
+  const [folder, setFolder] = useState<{ uri: string; name: string; picked?: boolean } | null>();
+  const [confirm, setConfirm] = useState<{ open: boolean; backup: Backup; body: string } | null>(null);
+  const [importError, setImportError] = useState<{ open: boolean; body: string } | null>(null);
+  const [celebration, setCelebration] = useState<{ open: boolean; counts: BackupCounts; n: number } | null>(null);
+  // After an import the Theme and Units indicators jump (the palette may flip on that frame, §14.8).
+  const [importJump, setImportJump] = useState(false);
+  // Outcome of the import, shown once the confirm dialog has exited.
+  const imported = useRef<{ counts: BackupCounts } | 'failed' | null>(null);
+
+  useEffect(() => {
+    getBackupFolder(db).then(
+      (uri) => setFolder(uri ? { uri, name: folderName(uri) } : null),
+      // An unreadable setting reads as "Not set"; the next export asks for a folder again.
+      () => setFolder(null),
+    );
+  }, [db]);
+
+  // Picker, then store. null = cancelled (every picker failure counts as cancel). Rows are blocked while the
+  // picker is open, so a second tap cannot open another one.
+  const chooseFolder = async () => {
+    setOp('wait');
+    try {
+      const picked = await pickFolder();
+      if (!picked) return null;
+      // shortcut: a failed store still uses the folder this time; the next export asks again (no copy in the spec).
+      await setBackupFolder(db, picked.uri).catch(() => {});
+      setFolder({ ...picked, picked: true });
+      return picked;
+    } finally {
+      setOp(null);
+    }
+  };
+
+  const onFolderRow = async () => {
+    if (op) return;
+    const picked = await chooseFolder();
+    if (picked) announce(`Backup folder: ${picked.name}.`);
+  };
+
+  const writeTo = async (uri: string, repick: boolean): Promise<void> => {
+    setOp('export');
+    try {
+      const backup = await buildBackup(db);
+      await writeBackup(uri, backupFileName(today), JSON.stringify(backup));
+      hideSnack(); // the celebration covers everything, like a sheet (§14.7)
+      setCelebration((c) => ({ open: true, counts: countByType(backup), n: (c?.n ?? 0) + 1 }));
+      setOp(null);
+    } catch (e) {
+      if (repick && e instanceof FolderLostError) {
+        showSnack("Can't find your backup folder. Pick it again.");
+        setOp('wait');
+        await wait(REPICK_DELAY);
+        setOp(null);
+        const next = await chooseFolder();
+        // A picked folder continues the export the user asked for.
+        if (next) await writeTo(next.uri, false);
+        return;
+      }
+      setOp(null);
+      showSnack("Couldn't save the backup. Try again, or pick another folder.");
+    }
+  };
+
+  const onExport = async () => {
+    if (op || folder === undefined) return;
+    const uri = folder?.uri ?? (await chooseFolder())?.uri;
+    if (uri) await writeTo(uri, true);
+  };
+
+  const onImport = async () => {
+    if (op) return;
+    const fail = (e: unknown, other: 'read' | 'invalid') =>
+      setImportError({
+        open: true,
+        body: importErrorBody(e instanceof BackupError ? e.reason : other, backupFileName(today)),
+      });
+    // 'wait' while the picker is open: a cancel must not flash the spinner.
+    setOp('wait');
+    try {
+      let text: string | null;
+      try {
+        text = await pickBackupText();
+      } catch (e) {
+        return fail(e, 'read'); // too big, or the file could not be opened
+      }
+      if (text === null) return;
+      setOp('import');
+      let backup: Backup;
+      try {
+        backup = parseBackup(text);
+      } catch (e) {
+        return fail(e, 'invalid');
+      }
+      try {
+        const preview = await previewImport(db, backup);
+        setConfirm({ open: true, backup, body: importDialogBody(preview, today) });
+      } catch {
+        showSnack("Couldn't import the backup. Nothing was changed.");
+      }
+    } finally {
+      setOp(null);
+    }
+  };
+
+  const onConfirmImport = async () => {
+    if (!confirm || op) return;
+    setOp('apply');
+    try {
+      await applyBackup(db, confirm.backup);
+      imported.current = { counts: countByType(confirm.backup) };
+    } catch {
+      imported.current = 'failed';
+    }
+    setConfirm((c) => c && { ...c, open: false });
+  };
+
+  // After the confirm dialog's exit (§14.8): theme and units apply at once, data reloads, result snackbar.
+  const onConfirmClosed = () => {
+    const result = imported.current;
+    imported.current = null;
+    setConfirm(null);
+    setOp(null);
+    focusElement(importRef);
+    if (result === 'failed') showSnack("Couldn't import the backup. Nothing was changed.");
+    else if (result) {
+      setValueDelay(0);
+      setImportJump(true);
+      // The import is committed; if this read fails the stored theme and units apply on the next launch.
+      reloadPrefs().catch(() => {});
+      reload();
+      showSnack(importDoneText(result.counts), undefined, 0, importDoneText(result.counts, true));
+    }
+  };
 
   const onSaved = (saved: Goal, changed: boolean) => {
     closeGoal();
@@ -93,6 +254,7 @@ export default function Settings() {
 
   const chooseTheme = (t: ThemePreference, origin: () => Promise<{ x: number; y: number }>) => {
     if (t === theme) return; // tapping the selected item does nothing
+    setImportJump(false);
     origin()
       .then((o) => setTheme(t, o))
       .catch(() => showSnack("Couldn't save the theme. Try again."));
@@ -100,16 +262,20 @@ export default function Settings() {
 
   const chooseUnits = (u: Units) => {
     if (u === units) return;
+    setImportJump(false);
     setValueDelay(null); // no motion on unit change (settings.md §8.2)
     setUnits(u).catch(() => showSnack("Couldn't save the units. Try again."));
   };
+
+  const backupModal = !!(confirm?.open || importError?.open || celebration?.open);
+  const folderValue = folder === undefined ? '' : (folder?.name ?? 'Not set');
 
   const value = goal ? capital(goalWords(goal, units)) : 'Not set';
   const valueLabel = goal ? goalWords(goal, units, true) : 'not set';
 
   return (
     <View className="flex-1 bg-bg">
-      <View className="flex-1" importantForAccessibility={sheet.open ? 'no-hide-descendants' : 'auto'}>
+      <View className="flex-1" importantForAccessibility={sheet.open || backupModal ? 'no-hide-descendants' : 'auto'}>
         <TopAppBar
           scrolled={scrolled}
           leading={
@@ -127,11 +293,11 @@ export default function Settings() {
           >
             <SectionHeader label="Appearance" first />
             <View className="mt-2">
-              <ChoiceGroup variant="fill" label="Theme" items={THEMES} value={theme} onChange={chooseTheme} jump={revealing} />
+              <ChoiceGroup variant="fill" label="Theme" items={THEMES} value={theme} onChange={chooseTheme} jump={revealing || importJump} />
             </View>
             <SectionHeader label="Units" />
             <View className="mt-2">
-              <ChoiceGroup variant="fill" label="Units" items={UNITS} value={units} onChange={chooseUnits} />
+              <ChoiceGroup variant="fill" label="Units" items={UNITS} value={units} onChange={chooseUnits} jump={importJump} />
             </View>
             <SectionHeader label="Goal" />
             <SettingsRow
@@ -155,6 +321,45 @@ export default function Settings() {
               accessibilityHint={goal ? 'Edit goal' : 'Set a goal'}
               onPress={openGoal}
             />
+            <SectionHeader label="Backup" />
+            <SettingsRow
+              ref={exportRef}
+              label="Export data"
+              description="Saves a copy to your folder"
+              chevron={false}
+              busy={op === 'export'}
+              disabled={!!op && op !== 'export'}
+              accessibilityLabel="Export data, saves a copy to your folder"
+              accessibilityHint={folder === null ? 'Opens the folder picker first' : undefined}
+              onPress={onExport}
+            />
+            <SettingsRow
+              ref={importRef}
+              label="Import data"
+              description="Restore from a backup file"
+              busy={op === 'import'}
+              disabled={!!op && op !== 'import'}
+              accessibilityLabel="Import data, restore from a backup file"
+              onPress={onImport}
+            />
+            <SettingsRow
+              label="Backup folder"
+              valueText={folderValue}
+              value={
+                <Animated.Text
+                  key={folderValue}
+                  entering={folder?.picked ? fadeIn() : undefined}
+                  exiting={folder?.picked ? fadeOut() : undefined}
+                  className="font-sans text-body font-normal text-text-secondary"
+                >
+                  {folderValue}
+                </Animated.Text>
+              }
+              disabled={!!op}
+              accessibilityLabel={`Backup folder, ${folder ? folder.name : 'not set'}`}
+              accessibilityHint={folder ? 'Change folder' : 'Choose a folder'}
+              onPress={onFolderRow}
+            />
           </Animated.ScrollView>
         )}
       </View>
@@ -172,6 +377,46 @@ export default function Settings() {
           onSaved={onSaved}
           onCleared={onCleared}
         />
+      </Overlay>
+      <Overlay modal={backupModal}>
+        {confirm && (
+          <Dialog
+            open={confirm.open}
+            title="Import backup?"
+            body={confirm.body}
+            confirmLabel="Import"
+            cancelLabel="Cancel"
+            busy={op === 'apply'}
+            onConfirm={onConfirmImport}
+            onCancel={() => setConfirm((c) => c && { ...c, open: false })}
+            onClosed={onConfirmClosed}
+          />
+        )}
+        {importError && (
+          <Dialog
+            open={importError.open}
+            title="Can't import this file"
+            body={importError.body}
+            confirmLabel="OK"
+            onConfirm={() => setImportError((e) => e && { ...e, open: false })}
+            onClosed={() => {
+              setImportError(null);
+              focusElement(importRef);
+            }}
+          />
+        )}
+        {celebration && (
+          <BackupCelebration
+            key={celebration.n}
+            open={celebration.open}
+            counts={celebration.counts}
+            onClose={() => setCelebration((c) => c && { ...c, open: false })}
+            onClosed={() => {
+              setCelebration((c) => (c?.open ? c : null));
+              focusElement(exportRef);
+            }}
+          />
+        )}
       </Overlay>
     </View>
   );

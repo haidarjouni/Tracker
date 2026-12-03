@@ -128,6 +128,46 @@ export const motion = {
   snackbarHold: 4000,
   snackbarHoldAction: 10000,
   revealOverscan: 24, // Phase 2, DESIGN.md §4.12
+  // Backup celebration, DESIGN.md §4.13 (ms from mount unless noted)
+  celebrateDisc: 60,
+  celebrateBurst: 140,
+  celebrateCheck: 180,
+  celebrateText: 240, // headline; sub-line, counts, button follow at staggerEntrance (40) steps
+  celebrateCount: 900, // count-up duration, easeStandard
+  confetti: {
+    count: 80,
+    strokes: 50,
+    dots: 30,
+    strokeLength: 12,
+    strokeWidth: 4,
+    dotSize: 7,
+    sizeJitter: [0.75, 1.25],
+    spawnRadius: 24, // dp around the disc centre
+    speed: [600, 1300], // dp/s, direction uniform 0-360°
+    lift: 300, // dp/s subtracted from vy
+    gravity: 1200, // dp/s²
+    drag: 3, // 1/s, linear
+    spin: [240, 720], // °/s, random sign
+    flutter: [8, 14], // rad/s, strokes only (scaleY = cos)
+    life: [2000, 2800], // ms
+    fadeOut: 500, // ms, last part of life
+  },
+};
+
+// Confetti colour weights per theme (DESIGN.md §4.11), token names read from `colors[scheme]`.
+export const confettiColors: Record<'dark' | 'light', [ColorToken, number][]> = {
+  dark: [
+    ['accent', 0.35],
+    ['data', 0.3],
+    ['positive', 0.2],
+    ['text', 0.15],
+  ],
+  light: [
+    ['now-dot', 0.3],
+    ['data', 0.3],
+    ['positive', 0.25],
+    ['accent', 0.15],
+  ],
 };
 
 // '#0D1113' -> '13 17 19' (RGB channels for `rgb(var(--x) / <alpha-value>)`). rgba tokens (scrim) are skipped.

@@ -9,6 +9,8 @@ import { colors, motion, radiusDp } from '@/theme/tokens';
 export type SnackbarMessage = {
   id: number;
   text: string;
+  // What TalkBack reads when it differs from the text ("52 waist measurements").
+  spoken?: string;
   action?: { label: 'Undo'; a11yLabel: string; onPress(): void };
 };
 
@@ -112,7 +114,7 @@ export function Snackbar({ message, onHidden, delay, bottom }: Props) {
         style={style}
       >
         <Text
-          accessibilityLabel={shown.action ? `${shown.text}, Undo available.` : shown.text}
+          accessibilityLabel={shown.action ? `${shown.text}, Undo available.` : (shown.spoken ?? shown.text)}
           className={`font-sans text-body-sm font-normal text-inverse-text ${shown.action && !stacked ? 'flex-1 py-3.5' : ''}`}
         >
           {shown.text}

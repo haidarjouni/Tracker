@@ -8,7 +8,8 @@ export type SettingKey =
   | 'goal_direction'
   | 'target_weight_kg'
   | 'target_waist_cm'
-  | 'target_steps';
+  | 'target_steps'
+  | 'backup_folder_uri';
 
 export async function getSetting(db: SQLiteDatabase, key: SettingKey): Promise<string | null> {
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', [
@@ -109,3 +110,26 @@ export async function saveTargetWaist(db: SQLiteDatabase, cm: number): Promise<v
 export async function clearTargetWaist(db: SQLiteDatabase): Promise<void> {
   await db.runAsync('DELETE FROM settings WHERE key = ?', ['target_waist_cm']);
 }
+
+// Same rules the getters and savers above use; backup export and import reuse them.
+// Number keys must also be canonical text (what String(n) writes), so " 78" or "1e2" never get stored.
+const isCanonical = (value: string) => String(Number(value)) === value;
+export function isValidSettingValue(key: Exclude<SettingKey, 'backup_folder_uri'>, value: string): boolean {
+  switch (key) {
+    case 'units':
+      return isUnits(value);
+    case 'theme':
+      return isTheme(value);
+    case 'goal_direction':
+      return isDirection(value);
+    case 'target_weight_kg':
+      return isCanonical(value) && isTargetKg(Number(value));
+    case 'target_waist_cm':
+      return isCanonical(value) && isTargetWaistCm(Number(value));
+    case 'target_steps':
+      return isCanonical(value) && isTargetSteps(Number(value));
+  }
+}
+
+export const getBackupFolder = (db: SQLiteDatabase) => getSetting(db, 'backup_folder_uri');
+export const setBackupFolder = (db: SQLiteDatabase, uri: string) => setSetting(db, 'backup_folder_uri', uri);

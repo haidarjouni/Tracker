@@ -22,22 +22,27 @@ function isValidDate(date: string): boolean {
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
 }
 
+export const isMetricType = (type: unknown): type is MetricType =>
+  type === 'weight' || type === 'waist' || type === 'steps';
+
+// The one rule set for a stored measurement; null means valid. Backup import reuses it.
+export function measurementError(type: MetricType, date: string, value: number): string | null {
+  if (!isMetricType(type)) return `Unknown metric type: ${type}`;
+  if (!isValidDate(date)) return `Invalid date: ${date}`;
+  const [min, max] = RANGES[type];
+  if (!Number.isFinite(value) || value < min || value > max) return `${type} must be between ${min} and ${max}`;
+  if (type === 'steps' && !Number.isInteger(value)) return 'steps must be a whole number';
+  return null;
+}
+
 export async function upsertMeasurement(
   db: SQLiteDatabase,
   type: MetricType,
   date: string,
   value: number
 ): Promise<void> {
-  const range = RANGES[type];
-  if (!range) throw new RangeError(`Unknown metric type: ${type}`);
-  if (!isValidDate(date)) throw new RangeError(`Invalid date: ${date}`);
-  const [min, max] = range;
-  if (!Number.isFinite(value) || value < min || value > max) {
-    throw new RangeError(`${type} must be between ${min} and ${max}`);
-  }
-  if (type === 'steps' && !Number.isInteger(value)) {
-    throw new RangeError('steps must be a whole number');
-  }
+  const error = measurementError(type, date, value);
+  if (error) throw new RangeError(error);
   await db.runAsync(
     `INSERT INTO measurements (type, date, value, created_at) VALUES (?, ?, ?, ?)
      ON CONFLICT(type, date) DO UPDATE SET value = excluded.value, created_at = excluded.created_at`,

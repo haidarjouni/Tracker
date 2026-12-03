@@ -11,6 +11,8 @@ type Value = Prefs & {
   // Both apply at once and reject (after restoring the old value) if the write fails.
   setTheme(theme: ThemePreference, origin: Point): Promise<void>;
   setUnits(units: Units): Promise<void>;
+  // Re-reads both from the database and applies them at once, no reveal (after a backup import).
+  reload(): Promise<void>;
 };
 
 const Ctx = createContext<Value | null>(null);
@@ -72,7 +74,13 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  return <Ctx value={{ ...prefs, setTheme, setUnits }}>{children}</Ctx>;
+  const reload = () =>
+    loadPreferences(db).then((p) => {
+      Appearance.setColorScheme(mode(p.theme));
+      setPrefs(p);
+    });
+
+  return <Ctx value={{ ...prefs, setTheme, setUnits, reload }}>{children}</Ctx>;
 }
 
 export function usePreferences(): Value {

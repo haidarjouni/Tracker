@@ -31,9 +31,9 @@ function createStore() {
       list = [...layers.entries()];
       emit();
     },
-    showSnack(text: string, action?: SnackbarMessage['action'], delay = 0) {
+    showSnack(text: string, action?: SnackbarMessage['action'], delay = 0, spoken?: string) {
       snackId += 1;
-      snack = { id: snackId, text, action, delay };
+      snack = { id: snackId, text, action, delay, spoken };
       emit();
     },
     // Without an id: dismiss whatever shows (opening a sheet ends the Undo window, §5.13).

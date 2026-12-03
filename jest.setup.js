@@ -18,7 +18,18 @@ jest.mock('@shopify/react-native-skia', () => ({
   Canvas: () => null,
   Group: () => null,
   Image: () => null,
-  Skia: { Path: { Circle: () => ({}) } },
+  Path: () => null,
+  Circle: () => null,
+  Picture: () => null,
+  // The backup confetti records a picture per frame; tests never draw it.
+  createPicture: () => ({}),
+  PaintStyle: { Fill: 0, Stroke: 1 },
+  StrokeCap: { Round: 1 },
+  Skia: {
+    Path: { Circle: () => ({}) },
+    Color: (c) => c,
+    Paint: () => ({ setAntiAlias() {}, setStrokeCap() {}, setColor() {} }),
+  },
   makeImageFromView: jest.fn(() => Promise.reject(new Error('no snapshot in tests'))),
 }));
 // The mocked View's measureInWindow never calls back; the theme reveal origin waits on it.

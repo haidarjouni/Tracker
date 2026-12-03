@@ -48,3 +48,6 @@ modules/*/android/.gradle/
 
 # graphify knowledge graph
 graphify-out/
+
+# git worktrees (one per feature branch)
+/.worktrees/

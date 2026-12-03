@@ -1,4 +1,13 @@
+const path = require('path');
 const { getDefaultConfig } = require('expo/metro-config');
 const { withNativeWind } = require('nativewind/metro');
 
-module.exports = withNativeWind(getDefaultConfig(__dirname), { input: './global.css' });
+const config = getDefaultConfig(__dirname);
+
+// Anchored to this checkout's root, so Metro started inside a worktree still sees its own files.
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const worktrees = new RegExp(`^${escape(path.join(__dirname, '.worktrees'))}[\\\\/]`);
+const prev = config.resolver.blockList;
+config.resolver.blockList = [...(Array.isArray(prev) ? prev : prev ? [prev] : []), worktrees];
+
+module.exports = withNativeWind(config, { input: './global.css' });

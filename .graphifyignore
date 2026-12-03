@@ -1,3 +1,4 @@
 .claude/skills/
 *.png
 *.svg
+.worktrees/

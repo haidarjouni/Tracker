@@ -67,6 +67,13 @@
       "./jest.setup.js"
     ],
     "resolver": "react-native-reanimated/jest/resolver",
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "<rootDir>/.worktrees/"
+    ],
+    "modulePathIgnorePatterns": [
+      "<rootDir>/.worktrees/"
+    ],
     "moduleNameMapper": {
       "^(d3-[a-z-]+|internmap)$": "<rootDir>/node_modules/$1/dist/$1.js"
     }

@@ -33,22 +33,40 @@ import { focusElement } from '@/ui/a11y';
 import { countParts, groupDigits, type CountPart } from './backupText';
 import { makePieces, pieceAt, type Piece, type PieceState } from './confetti';
 
+export type CelebrationKind = 'export' | 'import';
+
 type Props = {
   open: boolean;
+  kind: CelebrationKind;
   counts: BackupCounts;
   onClose: () => void;
-  // After the exit fade, when the layer is gone: focus goes back to the Export row.
+  // After the exit fade, when the layer is gone: focus goes back to the row that opened it.
   onClosed: () => void;
 };
 
 const DISC = 112;
-const CHECK = 'M35 57 L50 72 L77 44';
+const COPY = {
+  export: {
+    headline: 'Data backed up!',
+    line: 'Your progress is safe.',
+    settingsOnly: 'Your settings are saved.',
+    stroke: 'M35 57 L50 72 L77 44',
+  },
+  import: {
+    headline: 'Data restored!',
+    line: 'Your progress is back.',
+    settingsOnly: 'Your settings are restored.',
+    // Counter-clockwise arc (radius 25 round 56,56, gap at the lower-left), arrowhead at its end, drawn last.
+    stroke: 'M51.66 80.62 A25 25 0 1 0 33.34 66.57 L35.93 56.91 L33.34 66.57 L24.27 62.35',
+  },
+};
 const t0 = motion.celebrateText;
 const step = motion.staggerEntrance;
 const easeStandard = Easing.bezier(0.2, 0, 0, 1);
 
-// Export celebration (settings.md §14.9, DESIGN.md §4.13 / §5.21). Render inside <Overlay modal>.
-export function BackupCelebration({ open, counts, onClose, onClosed }: Props) {
+// Export and import celebration (settings.md §14.9, DESIGN.md §4.13 / §5.21). Render inside <Overlay modal>.
+export function BackupCelebration({ open, kind, counts, onClose, onClosed }: Props) {
+  const copy = COPY[kind];
   const scheme = useColorScheme() ?? 'dark';
   const c = colors[scheme];
   const reduced = useReducedMotion();
@@ -136,7 +154,8 @@ export function BackupCelebration({ open, counts, onClose, onClosed }: Props) {
       style={[StyleSheet.absoluteFill, layerStyle]}
     >
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }, backdropStyle]} />
-      {!reduced && <Confetti origin={origin} scheme={scheme} />}
+      {/* key: pieces are built once, so rebuild them if a 'system' theme reports the new scheme a frame late. */}
+      {!reduced && <Confetti key={scheme} origin={origin} scheme={scheme} />}
       <View className="flex-1 w-full max-w-[400px] self-center px-6" style={{ paddingTop: insets.top }}>
         <ScrollView
           className="mb-6"
@@ -153,7 +172,7 @@ export function BackupCelebration({ open, counts, onClose, onClosed }: Props) {
               <Canvas style={{ width: DISC, height: DISC }}>
                 <Circle cx={DISC / 2} cy={DISC / 2} r={DISC / 2} color={c.positive} />
                 <Path
-                  path={CHECK}
+                  path={copy.stroke}
                   style="stroke"
                   strokeWidth={8}
                   strokeCap="round"
@@ -171,18 +190,18 @@ export function BackupCelebration({ open, counts, onClose, onClosed }: Props) {
                 maxFontSizeMultiplier={1.3}
                 className="mt-8 text-center font-sans text-display font-semibold text-text"
               >
-                Data backed up!
+                {copy.headline}
               </Text>
             </Rise>
             <Rise delay={t0 + step} reduced={reduced}>
               <Text className="mt-2 text-center font-sans text-body font-normal text-text-secondary">
-                Your progress is safe.
+                {copy.line}
               </Text>
             </Rise>
             <Rise delay={t0 + 2 * step} reduced={reduced}>
               <View className="mt-6 w-full" onLayout={(e) => setColumn(e.nativeEvent.layout.width)}>
                 {parts.length === 0 ? (
-                  <Text className="text-center font-sans text-title font-semibold text-text">Your settings are saved.</Text>
+                  <Text className="text-center font-sans text-title font-semibold text-text">{copy.settingsOnly}</Text>
                 ) : (
                   <View
                     accessible

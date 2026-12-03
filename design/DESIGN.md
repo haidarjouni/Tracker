@@ -102,7 +102,7 @@ Never: amber text on light surfaces (1.8:1); `#FFB547` dot on white; mint (`#5EE
 
 - **Amber = "act here / you are here".** Primary button fills, current selection, the now-dot. Nothing decorative. A screen has at most one filled amber button.
 - **Mint = data.** Every measured series. Never a button, never a state.
-- **Green = goal reached / moving toward the goal.** Never decoration, never "success" toasts. One named exception: the backup export celebration (§4.13) uses `positive` for its check disc and confetti. Nothing else may cite it as precedent.
+- **Green = goal reached / moving toward the goal.** Never decoration, never "success" toasts. One named exception: the backup export and import celebration (§4.13) uses `positive` for its check disc and confetti. Nothing else may cite it as precedent.
 - **No red for bad progress.** Moving away from the goal is shown in `text` with the signed number and words; `danger` is reserved for errors and deletion.
 
 ---
@@ -420,17 +420,17 @@ Rules:
 
 ### 4.13 Backup celebration (the one success moment)
 
-A **named exception**, user decision 2026-12-03 (brief `docs/superpowers/specs/2026-12-03-backup-design.md`). After every successful export, a full-screen celebration plays: opaque `bg` backdrop, a solid `positive` check disc, a Skia confetti burst of the logo's shapes (round-capped strokes and dots) in brand colours, the headline "Data backed up!", counts that run up from 0, and a "Nice!" button. Full spec: `design/pages/settings.md` §14.9.
+A **named exception**, user decision 2026-12-03 (brief `docs/superpowers/specs/2026-12-03-backup-design.md`). After every successful export and import, a full-screen celebration plays: opaque `bg` backdrop, a solid `positive` check disc, a Skia confetti burst of the logo's shapes (round-capped strokes and dots) in brand colours, the headline "Data backed up!" (import: "Data restored!" with a counter-clockwise restore arrow instead of the check), counts that run up from 0, and a "Nice!" button. Full spec: `design/pages/settings.md` §14.9.
 
 What the exception allows, **only here**:
-- Green (`positive`) for a success state (§1.4), and a full-screen success moment (§5.13's "never a success toast" still holds for every snackbar, including the import result).
+- Green (`positive`) for a success state (§1.4), and a full-screen success moment (§5.13's "never a success toast" still holds for every snackbar, including the import failure).
 - Numbers counting through intermediate values (§4.9): 0 → final over `celebrate-count` (900 ms, `ease-standard`), all counts landing together.
 - Free-flying particles driven by physics (closed-form drag + gravity) instead of springs. Constants in §4.11 `confetti`.
 - More than two groups in motion at once (§4.7), for about one second.
 
 What still holds: no visible overshoot (the disc scales 0.4 → 1 on `spring-spatial-default`); interaction never blocked ("Nice!" and Back work from the first frame); exits fast (`spring-effects-fast` opacity, no slide); Reduced motion = no confetti, one `dur-quick` fade in and out.
 
-Gate: rare (every few weeks), purpose = delight + confirming that the copy exists, which nothing else on screen shows. Import, saves, goal changes and every other success get **no** celebration. A future celebration needs its own user decision and its own entry here.
+Gate: rare (every few weeks), purpose = delight + confirming that the copy exists, which nothing else on screen shows. Saves, goal changes and every other success get **no** celebration. A future celebration needs its own user decision and its own entry here.
 
 | Token | Value | Use |
 |---|---|---|
@@ -627,7 +627,7 @@ With action (Phase 1: **Undo** only, user decision 2026-12-01):
 - Undo failure (write error): a new snackbar without action, "Couldn't undo. The entry is still deleted." / "Couldn't undo. Your goal is still cleared."
 - Accessibility: the button has a full label ("Undo delete", "Undo clear goal"); the live-region text is the message plus "Undo available". Focus is never moved to the snackbar automatically. Touch target 48 × ≥ 48.
 
-When to show (Phase 1 rule): **only when the effect of a save is not visible on screen**: a backdated save, an edit that moves an entry to another day, a backup import (its result is not visible on Settings); plus the two destructive actions, which show it to offer Undo: a delete and Clear goal. A successful export shows the celebration (§4.13), never a snackbar. Never for a change the user can see happen (today's value changing, a goal being set or changed). Never as decoration or a "success" toast. When no snackbar shows, the page still announces the result to TalkBack (page specs give the text).
+When to show (Phase 1 rule): **only when the effect of a save is not visible on screen**: a backdated save, an edit that moves an entry to another day, plus the two destructive actions, which show it to offer Undo: a delete and Clear goal. A successful export or import shows the celebration (§4.13), never a snackbar. Never for a change the user can see happen (today's value changing, a goal being set or changed). Never as decoration or a "success" toast. When no snackbar shows, the page still announces the result to TalkBack (page specs give the text).
 
 Motion: enter opacity 0 → 1 (`spring-effects-default`) + translateY 8 → 0 (`spring-spatial-default`). Exit opacity → 0 (`spring-effects-fast`), including the exit on Undo. A new snackbar replaces a visible one at once (old exits, new enters, no queue). Opening a sheet dismisses a visible snackbar. Reduced motion: `dur-quick` fade both ways.
 
@@ -721,7 +721,7 @@ One line of `caption` in `text-secondary`, sentence case, on the 16 dp gutter, `
 
 ### 5.21 Backup celebration (backup feature, one-off)
 
-Full-window layer in the overlay host (§5.11, same level as a modal: above the navigation bar and snackbar, below the theme reveal). Opaque `bg` backdrop; 112 dp `positive` disc with an 8 dp round-capped check in `bg`; headline `display` `text`; sub-line `body` `text-secondary`; counts `title` tabular in `text` with `text-secondary` separators; one full-width `filled` button. Confetti in one Skia `Canvas` between backdrop and content. Motion and the exception it rests on: §4.13. Layout, copy, timeline, physics, TalkBack and reduced motion: `design/pages/settings.md` §14.9. Not reusable for other successes.
+Full-window layer in the overlay host (§5.11, same level as a modal: above the navigation bar and snackbar, below the theme reveal). Opaque `bg` backdrop; 112 dp `positive` disc with an 8 dp round-capped check in `bg` (import: a counter-clockwise restore arrow in the same stroke); headline `display` `text`; sub-line `body` `text-secondary`; counts `title` tabular in `text` with `text-secondary` separators; one full-width `filled` button. Confetti in one Skia `Canvas` between backdrop and content. Motion and the exception it rests on: §4.13. Layout, copy, timeline, physics, TalkBack and reduced motion: `design/pages/settings.md` §14.9. Not reusable for other successes.
 
 ---
 

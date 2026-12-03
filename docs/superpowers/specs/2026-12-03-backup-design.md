@@ -17,7 +17,6 @@ It covers all three cases: a new phone or reinstall (empty app, restore everythi
 - Share sheet export, cloud sync, accounts, automatic or scheduled backups, reminders, a "last backup" line.
 - Undo after import.
 - CSV or any other format.
-- A celebration after import.
 
 ## Anti-goals (failure even if it works)
 
@@ -81,7 +80,7 @@ It covers all three cases: a new phone or reinstall (empty app, restore everythi
 2. Read and validate the whole file. If the file is bad, show a message that says why, and change nothing.
 3. Show a confirm dialog. Title: "Import backup?". Body: the date the file was made, the count of entries per type, how many days already logged will be replaced by the file's values, and the line "Your theme, units and goal will be replaced too." Buttons: Cancel / Import. The dialog is `busy` while the import runs.
 4. Import in one transaction: upsert every measurement, and overwrite the whitelisted settings. "Overwrite" means a true restore: whitelisted keys missing from the file are deleted, so a file without a goal clears the goal.
-5. Afterwards: theme and units apply at once (no circular reveal), `usePreferences` reloads and `useTrackerData().reload()` runs, and TalkBack announces the result. No celebration.
+5. Afterwards: theme and units apply at once (no circular reveal), `usePreferences` reloads and `useTrackerData().reload()` runs, and TalkBack announces the result (the celebration headline takes focus). The same full-screen celebration then plays (user decision 2026-12-03, replacing the earlier no-celebration rule): "Data restored!", "Your progress is back.", counts from the file, "Nice!".
 
 ### Validation (the trust boundary)
 
@@ -114,7 +113,7 @@ The Backup folder row shows the folder's name, or "Not set". Tapping it opens th
 
 ### Celebration
 
-It appears after every successful export:
+It appears after every successful export and every successful import (import copy: design/pages/settings.md §14.9):
 
 - A full-screen overlay through `<Overlay modal>`.
 - A check circle springs in.

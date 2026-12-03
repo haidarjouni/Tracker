@@ -20,8 +20,8 @@ import {
   type BackupCounts,
 } from '@/db/backup';
 import { getBackupFolder, saveGoal, setBackupFolder, type ThemePreference } from '@/db/settings';
-import { BackupCelebration } from '@/features/backup/BackupCelebration';
-import { importDialogBody, importDoneText, importErrorBody } from '@/features/backup/backupText';
+import { BackupCelebration, type CelebrationKind } from '@/features/backup/BackupCelebration';
+import { importDialogBody, importErrorBody } from '@/features/backup/backupText';
 import { FolderLostError, folderName, pickBackupText, pickFolder, writeBackup } from '@/features/backup/files';
 import { GoalSheet } from '@/features/goal/GoalSheet';
 import { goalWords } from '@/features/goal/goalWords';
@@ -90,7 +90,7 @@ export default function Settings() {
   const [folder, setFolder] = useState<{ uri: string; name: string; picked?: boolean } | null>();
   const [confirm, setConfirm] = useState<{ open: boolean; backup: Backup; body: string } | null>(null);
   const [importError, setImportError] = useState<{ open: boolean; body: string } | null>(null);
-  const [celebration, setCelebration] = useState<{ open: boolean; counts: BackupCounts; n: number } | null>(null);
+  const [celebration, setCelebration] = useState<{ open: boolean; kind: CelebrationKind; counts: BackupCounts; n: number } | null>(null);
   // After an import the Theme and Units indicators jump (the palette may flip on that frame, §14.8).
   const [importJump, setImportJump] = useState(false);
   // Outcome of the import, shown once the confirm dialog has exited.
@@ -132,7 +132,7 @@ export default function Settings() {
       const backup = await buildBackup(db);
       await writeBackup(uri, backupFileName(today), JSON.stringify(backup));
       hideSnack(); // the celebration covers everything, like a sheet (§14.7)
-      setCelebration((c) => ({ open: true, counts: countByType(backup), n: (c?.n ?? 0) + 1 }));
+      setCelebration((c) => ({ open: true, kind: 'export', counts: countByType(backup), n: (c?.n ?? 0) + 1 }));
       setOp(null);
     } catch (e) {
       if (repick && e instanceof FolderLostError) {
@@ -203,22 +203,27 @@ export default function Settings() {
     setConfirm((c) => c && { ...c, open: false });
   };
 
-  // After the confirm dialog's exit (§14.8): theme and units apply at once, data reloads, result snackbar.
-  const onConfirmClosed = () => {
+  // After the confirm dialog's exit (§14.8): theme and units apply at once, data reloads, then the celebration.
+  const onConfirmClosed = async () => {
     const result = imported.current;
     imported.current = null;
     setConfirm(null);
-    setOp(null);
-    focusElement(importRef);
-    if (result === 'failed') showSnack("Couldn't import the backup. Nothing was changed.");
-    else if (result) {
+    // On success op stays 'apply' until the celebration is open, so nothing can start while the prefs reload.
+    if (!result || result === 'failed') setOp(null);
+    if (result === 'failed') {
+      focusElement(importRef);
+      showSnack("Couldn't import the backup. Nothing was changed.");
+    } else if (result) {
       setValueDelay(0);
       setImportJump(true);
-      // The import is committed; if this read fails the stored theme and units apply on the next launch.
-      reloadPrefs().catch(() => {});
+      // Theme and units apply before the celebration opens, so it plays in the restored theme. The import is
+      // committed; if this read fails the stored theme and units apply on the next launch.
+      await reloadPrefs().catch(() => {});
       reload();
-      showSnack(importDoneText(result.counts), undefined, 0, importDoneText(result.counts, true));
-    }
+      hideSnack();
+      setCelebration((c) => ({ open: true, kind: 'import', counts: result.counts, n: (c?.n ?? 0) + 1 }));
+      setOp(null);
+    } else focusElement(importRef);
   };
 
   const onSaved = (saved: Goal, changed: boolean) => {
@@ -253,7 +258,7 @@ export default function Settings() {
   };
 
   const chooseTheme = (t: ThemePreference, origin: () => Promise<{ x: number; y: number }>) => {
-    if (t === theme) return; // tapping the selected item does nothing
+    if (op || t === theme) return; // tapping the selected item does nothing
     setImportJump(false);
     origin()
       .then((o) => setTheme(t, o))
@@ -261,7 +266,7 @@ export default function Settings() {
   };
 
   const chooseUnits = (u: Units) => {
-    if (u === units) return;
+    if (op || u === units) return;
     setImportJump(false);
     setValueDelay(null); // no motion on unit change (settings.md §8.2)
     setUnits(u).catch(() => showSnack("Couldn't save the units. Try again."));
@@ -409,11 +414,12 @@ export default function Settings() {
           <BackupCelebration
             key={celebration.n}
             open={celebration.open}
+            kind={celebration.kind}
             counts={celebration.counts}
             onClose={() => setCelebration((c) => c && { ...c, open: false })}
             onClosed={() => {
               setCelebration((c) => (c?.open ? c : null));
-              focusElement(exportRef);
+              focusElement(celebration.kind === 'import' ? importRef : exportRef);
             }}
           />
         )}

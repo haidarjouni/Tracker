@@ -277,9 +277,9 @@ Dashboard ⇄ (navigation bar, instant) ⇄ Settings
 
 ---
 
-## 14. Backup (export, import, export celebration)
+## 14. Backup (export, import, celebration)
 
-Brief: `docs/superpowers/specs/2026-12-03-backup-design.md` (product decisions fixed there: remembered folder, merge import, one JSON file, celebration after every export, no celebration after import, no undo after import). This part only adds the Backup section, its flows and the celebration. Sections §1–§13 are unchanged.
+Brief: `docs/superpowers/specs/2026-12-03-backup-design.md` (product decisions fixed there: remembered folder, merge import, one JSON file, celebration after every export and every import (user decision 2026-12-03, replacing the earlier no-import-celebration non-goal), no undo after import). This part only adds the Backup section, its flows and the celebration. Sections §1–§13 are unchanged.
 
 ### 14.1 Summary
 
@@ -326,8 +326,8 @@ Appended below the Goal section (§3 sketch continues):
 | Folder row | Settings row §5.14, one line | Label "Backup folder"; value = folder name or "Not set"; chevron |
 | Import confirm | Dialog §5.12 (two actions) | §14.8 |
 | Import error | **Dialog §5.12, alert variant (new: one action)** | Title, body, one `text` button "OK" (§14.8) |
-| Snackbars | Snackbar §5.13 | Export errors, folder lost, import result, import write failure (§14.11) |
-| Celebration | **Backup celebration (new, DESIGN.md §4.13 / §5.21)** | §14.9 |
+| Snackbars | Snackbar §5.13 | Export errors, folder lost, import write failure (§14.11) |
+| Celebration | **Backup celebration (new, DESIGN.md §4.13 / §5.21)**, export and import variants | §14.9 |
 
 `SettingsRow` needs two additions (recorded in DESIGN.md §5.14): an optional `description` (the second line under the label) and a `busy` state. No leading icons: the Settings direction (§2) keeps the list icon-free, and the labels name the actions.
 
@@ -392,7 +392,7 @@ Tap Import data ─► file picker (application/json)
        └─ good ─► confirm dialog "Import backup?"
               ├─ Cancel / Back ─► dialog closes, nothing changed
               └─ Import ─► dialog busy ─► one transaction
-                     ├─ committed ─► dialog exits ─► theme + units apply, data reloads ─► snackbar result
+                     ├─ committed ─► dialog exits ─► theme + units apply, data reloads ─► celebration (§14.9)
                      └─ failed (rolled back) ─► dialog exits ─► snackbar "Couldn't import the backup. Nothing was changed."
 ```
 
@@ -441,12 +441,20 @@ Busy (after Import): the Import button shows its spinner (width locked, DESIGN.m
 **After a committed import** (in this order):
 1. The dialog exits (`spring-effects-fast`, ≈ 105 ms).
 2. On its exit frame: theme and units apply **instantly** (no theme reveal, brief), preferences and tracker data reload. The Theme and Units indicators jump (no slide: the whole palette may flip on the same frame). The Goal row value crossfades if it changed (M8 values, delay 0). Dashboard values change while off screen, so nothing rolls there.
-3. Snackbar (no action, `snackbar-hold`) with the result, since the effect is not visible on Settings (DESIGN.md §5.13 "when to show"): "Backup imported: 365 weigh-ins, 52 waist and 340 step days." Same count rules as the dialog; no entries: "Backup imported: settings only." Its live region is the TalkBack announcement; spoken text uses "waist measurements" (§14.10).
-4. Focus returns to the Import data row.
+3. The import celebration opens (§14.9), in the restored theme from its first frame. It replaces the old result snackbar; the counts come from the backup file, with the same count rules as the dialog. A visible snackbar is dismissed first.
+4. After the celebration closes, focus returns to the Import data row.
 
-### 14.9 The export celebration
+### 14.9 The backup celebration (export and import)
 
-Full-window overlay rendered through `<Overlay modal>` (DESIGN.md §5.11 host, above the navigation bar and the snackbar, below the theme reveal). Mounts on the frame the file write resolves.
+**Import variant** (same layout, confetti, count-up, timeline, reduced motion, Back and button as export; only these differ):
+- Copy: headline "Data restored!", sub-line "Your progress is back.", counts from the backup file, no entries: "Your settings are restored.", button "Nice!".
+- Icon: the same 112 dp `positive` disc and the same 8 dp round-capped, round-joined `bg` stroke, drawn by the same trim timing, but the stroke is a counter-clockwise "restore" arrow: an arc of radius 25 around the disc centre (56, 56) with a gap at the lower-left, and the arrowhead at the arc end (lower-left). The arc draws round first, the arrowhead last.
+- Theme, units and data apply before it opens, so it plays in the restored theme from its first frame (no theme reveal).
+- Focus returns to the Import data row on close (the Export data row after an export).
+
+The rest of this section describes the export celebration; the import variant reuses it.
+
+Full-window overlay rendered through `<Overlay modal>` (DESIGN.md §5.11 host, above the navigation bar and the snackbar, below the theme reveal). Mounts on the frame the file write resolves (import: after theme and data apply).
 
 **Layout** (412 × 915 dp reference; all dp):
 
@@ -528,13 +536,13 @@ With these values the fastest upward pieces peak about 370 dp above the origin a
 - Interaction is never blocked: "Nice!" and Back work from t = 0; a dismiss mid-entrance retargets every running motion to the exit.
 - **No auto-dismiss.** It stays until "Nice!" or Back (TalkBack users need it to wait; the moment is the reward). No scrim tap (there is no scrim); taps on the backdrop do nothing.
 
-**Exit** ("Nice!" or Back; Back commits straight to the exit, no predictive-back transform, like dialogs §5.12): the whole layer (backdrop, content, confetti) opacity → 0, `spring-effects-fast` (≈ 105 ms), no scale or slide; unmount at rest. Focus returns to the **Export data** row.
+**Exit** ("Nice!" or Back; Back commits straight to the exit, no predictive-back transform, like dialogs §5.12): the whole layer (backdrop, content, confetti) opacity → 0, `spring-effects-fast` (≈ 105 ms), no scale or slide; unmount at rest. Focus returns to the **Export data** row (import: the **Import data** row).
 
 **Reduced motion:** no confetti. Backdrop and all content (disc with the check already drawn, text, final counts, button) fade in together, `dur-quick` (120 ms, `ease-standard`). Exit: `dur-quick` fade.
 
 **System bars:** the backdrop is the screen's own `bg`, so status-bar and navigation-bar icon styles do not change (light icons in dark theme, dark in light). Content stays inside the safe areas; the backdrop extends behind both bars. The app's navigation bar is covered and hidden from TalkBack (modal layer).
 
-**TalkBack:** the layer is `accessibilityViewIsModal`; Settings content and the navigation bar are hidden. On open, focus moves to the headline (role header), which reads "Data backed up!"; that read is the announcement (no extra `announce()`, which would double the speech). Swipe order: headline → sub-line → counts (one element, final values spoken, e.g. "365 weigh-ins, 52 waist measurements, 340 step days"; never the ticking values) → "Nice!" (role button, hint "Closes this screen"). Disc, check and confetti are hidden.
+**TalkBack:** the layer is `accessibilityViewIsModal`; Settings content and the navigation bar are hidden. On open, focus moves to the headline (role header), which reads "Data backed up!" (import: "Data restored!"); that read is the announcement (no extra `announce()`, which would double the speech). Swipe order: headline → sub-line → counts (one element, final values spoken, e.g. "365 weigh-ins, 52 waist measurements, 340 step days"; never the ticking values) → "Nice!" (role button, hint "Closes this screen"). Disc, check and confetti are hidden.
 
 ### 14.10 Accessibility (Backup section and flows)
 
@@ -544,8 +552,8 @@ With these values the fastest upward pieces peak about 370 dp above the origin a
 - Folder row: role button, label "Backup folder, Download" / "Backup folder, not set". Hint "Change folder" / "Choose a folder". Chevrons hidden.
 - Busy: the running row has `accessibilityState.busy`; the other two `disabled` (§14.6).
 - Dialogs: focus to the title on open (§5.12). Confirm dialog Back = Cancel (ignored while busy). Error dialog Back = OK. Focus returns to the Import data row.
-- Spoken counts (snackbar live region, celebration counts): "weigh-ins", "waist measurements", "step days"; singular "1 weigh-in", "1 waist measurement", "1 step day".
-- Announcements: folder picked "Backup folder: Download."; import result = the snackbar live region, e.g. "Backup imported: 365 weigh-ins, 52 waist measurements and 340 step days."
+- Spoken counts (celebration counts): "weigh-ins", "waist measurements", "step days"; singular "1 weigh-in", "1 waist measurement", "1 step day".
+- Announcements: folder picked "Backup folder: Download."; import and export result = the focused celebration headline
 - Touch targets: rows ≥ 56 (two-line ≥ 72) full column width; "OK", "Cancel", "Import" 48; "Nice!" 48 × column width.
 - Contrast: row text as §10; check on disc 9.9 / 5.0; headline `text` on `bg` 17.3 both themes; button 10.8.
 - Reduced motion: §14.9; folder value swaps instantly.
@@ -561,22 +569,21 @@ With these values the fastest upward pieces peak about 370 dp above the origin a
 | Import error dialog | Title "Can't import this file", bodies in §14.8, button "OK" |
 | Confirm dialog | "Import backup?" · body per §14.8 · Cancel · Import |
 | Import write failed (snackbar, 4 s) | Couldn't import the backup. Nothing was changed. |
-| Import done (snackbar, 4 s) | Backup imported: 365 weigh-ins, 52 waist and 340 step days. · Backup imported: settings only. |
 | Celebration | Data backed up! · Your progress is safe. · 365 weigh-ins · 52 waist · 340 step days · Your settings are saved. (no entries) · Nice! |
+| Import celebration | Data restored! · Your progress is back. · counts as export · Your settings are restored. (no entries) · Nice! |
 | Announcements | Backup folder: Download. · (celebration: the focused headline) |
 
 ### 14.12 Motion (gate: find-animation-opportunities)
 
 | # | Element | Frequency / purpose | Motion | Reduced motion |
 |---|---|---|---|---|
-| B1 | Export celebration | Rare (every few weeks); delight + success confirmation, the named exception | §14.9 | fade only, no confetti |
+| B1 | Export and import celebration | Rare (every few weeks); delight + success confirmation, the named exception | §14.9 | fade only, no confetti |
 | B2 | Folder row value | Rare; prevents a jarring swap | crossfade, out `spring-effects-fast`, in `spring-effects-default` | instant |
 | B3 | Dialogs (confirm, error) | Occasional; existing §5.12 motion | as §5.12 | `dur-quick` |
 | B4 | Snackbars | existing §5.13 motion | as §5.13 | `dur-quick` |
 | B5 | Row press | existing (M5 values) | `press-scale-wide` | ripple only |
 
 Rejected:
-- A celebration, confetti or count-up after import (brief non-goal; import is a restore, not an achievement).
 - A theme reveal when an import changes the theme (brief: applies at once).
 - Fading or greying rows while busy (sub-second; flicker).
 - A second confetti burst, a pulsing ring, looping ambient motion, haptics.
@@ -586,7 +593,7 @@ Rejected:
 
 - Design call: import validation errors use a one-action **dialog** (new alert variant of §5.12), not a snackbar, so the reason and the recovery stay until read. Export errors stay snackbars (brief).
 - Design call: the "replaced" count is per entry (`type`, `date`), worded "entries", not "days".
-- Design call: zero-count types are hidden in the dialog, the import snackbar and the celebration; an empty backup reads "settings only" / "Your settings are saved."
+- Design call: zero-count types are hidden in the dialog and the celebration; an empty backup reads "settings only" / "Your settings are saved." (export) / "Your settings are restored." (import)
 - Design call: "52 waist" (user's example wording) on screen; TalkBack says "waist measurements".
 - Design call: the check disc is solid `positive` with a `bg`-coloured check (a `positive-container` disc is invisible on light `bg`, 1.08:1).
 - Design call: the celebration does not auto-dismiss and has no file name or folder line.
@@ -594,4 +601,4 @@ Rejected:
 - Design call: no leading icons on the Backup rows (DESIGN.md §3.5 lists `download` / `upload`; not used, to keep Settings icon-free).
 - ASSUMPTION: `Directory.name` returns something whose last `/` or `:` segment is the folder's display name (check on the phone).
 - ASSUMPTION: export and import each finish in well under a second for ten years of data, so the 200 ms spinner rarely shows.
-- Builder must not decide alone: adding a "last backup" line, a share option, an import undo, an import celebration, a different confetti palette, or auto-dismiss.
+- Builder must not decide alone: adding a "last backup" line, a share option, an import undo, a different confetti palette, or auto-dismiss.

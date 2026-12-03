@@ -2,7 +2,7 @@ import type { BackupCounts, BackupErrorReason } from '@/db/backup';
 import type { MetricType } from '@/db/measurements';
 import { relativeDay, toISODate } from '@/lib/dates';
 
-// Copy for the import dialog, the import snackbar and the celebration counts (settings.md §14.8, §14.9).
+// Copy for the import dialog, and the celebration counts (settings.md §14.8, §14.9).
 
 const TYPES: MetricType[] = ['weight', 'waist', 'steps'];
 // [singular, plural] on screen and spoken; "52 waist" on screen, "52 waist measurements" for TalkBack.
@@ -30,8 +30,8 @@ export function countParts(counts: BackupCounts): CountPart[] {
 }
 
 // "365 weigh-ins, 52 waist and 340 step days"; '' when there are no entries.
-export function countsText(counts: BackupCounts, spoken = false): string {
-  const parts = countParts(counts).map((p) => `${groupDigits(p.n)} ${spoken ? p.spoken : p.word}`);
+export function countsText(counts: BackupCounts): string {
+  const parts = countParts(counts).map((p) => `${groupDigits(p.n)} ${p.word}`);
   return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 }
 
@@ -58,10 +58,6 @@ export function importDialogBody(
       ]
     : [`${from}: settings only, no entries.`];
   return [...paragraphs, 'Your theme, units and goal will be replaced too.'].join('\n\n');
-}
-
-export function importDoneText(counts: BackupCounts, spoken = false): string {
-  return `Backup imported: ${countsText(counts, spoken) || 'settings only'}.`;
 }
 
 // 'read': the picked file could not be opened.

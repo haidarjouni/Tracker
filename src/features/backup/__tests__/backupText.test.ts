@@ -4,7 +4,6 @@ import {
   countsText,
   groupDigits,
   importDialogBody,
-  importDoneText,
   importErrorBody,
 } from '../backupText';
 
@@ -35,11 +34,6 @@ describe('countsText', () => {
   test('singulars and grouping', () => {
     expect(countsText(counts(1, 1, 1))).toBe('1 weigh-in, 1 waist and 1 step day');
     expect(countsText(counts(3650, 0, 0))).toBe('3,650 weigh-ins');
-  });
-
-  test('spoken variant says waist measurements', () => {
-    expect(countsText(counts(365, 52, 340), true)).toBe('365 weigh-ins, 52 waist measurements and 340 step days');
-    expect(countsText(counts(0, 1, 0), true)).toBe('1 waist measurement');
   });
 
   test('no entries gives an empty string', () => {
@@ -93,16 +87,6 @@ describe('importDialogBody', () => {
     expect(importDialogBody({ exportedAt: at('2026-12-03'), counts: counts(0, 0, 0), replaced: 0 }, today, L)).toBe(
       'Backup from today: settings only, no entries.\n\nYour theme, units and goal will be replaced too.',
     );
-  });
-});
-
-describe('importDoneText', () => {
-  test('counts, spoken variant and settings only', () => {
-    expect(importDoneText(counts(365, 52, 340))).toBe('Backup imported: 365 weigh-ins, 52 waist and 340 step days.');
-    expect(importDoneText(counts(365, 52, 340), true)).toBe(
-      'Backup imported: 365 weigh-ins, 52 waist measurements and 340 step days.',
-    );
-    expect(importDoneText(counts(0, 0, 0))).toBe('Backup imported: settings only.');
   });
 });
 

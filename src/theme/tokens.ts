@@ -117,6 +117,7 @@ export const motion = {
   springSpatialFast: { mass: 1, stiffness: 1400, damping: 67.3 },
   springSpatialDefault: { mass: 1, stiffness: 700, damping: 47.6 },
   springSpatialSlow: { mass: 1, stiffness: 300, damping: 31.2 },
+  springReveal: { mass: 1, stiffness: 75, damping: 15.6 }, // theme reveal radius only, DESIGN.md §4.12
   springEffectsFast: { mass: 1, stiffness: 3800, damping: 123.3 },
   springEffectsDefault: { mass: 1, stiffness: 1600, damping: 80 },
   springEffectsSlow: { mass: 1, stiffness: 800, damping: 56.6 },

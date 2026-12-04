@@ -231,7 +231,8 @@ All springs use mass 1. Reanimated 4 `withSpring` cannot combine `dampingRatio` 
 |---|---|---|---|---|---|---|---|
 | `spring-spatial-fast` | fastSpatial | 0.9 | 1400 | `{ mass: 1, stiffness: 1400, damping: 67.3 }` | ≈ 140 ms | 0.15% (invisible) | Press scale, choice indicator slide, small elements |
 | `spring-spatial-default` | defaultSpatial | 0.9 | 700 | `{ mass: 1, stiffness: 700, damping: 47.6 }` | ≈ 195 ms | 0.15% | Sheet close and drag-return, card height changes, entrance rise, odometer digits, dialog scale |
-| `spring-spatial-slow` | slowSpatial | 0.9 | 300 | `{ mass: 1, stiffness: 300, damping: 31.2 }` | ≈ 300 ms | 0.15% | Sheet open (paired with the IME, see §5.11), theme reveal radius (§4.12), progress fill (steps phase) |
+| `spring-spatial-slow` | slowSpatial | 0.9 | 300 | `{ mass: 1, stiffness: 300, damping: 31.2 }` | ≈ 300 ms | 0.15% | Sheet open (paired with the IME, see §5.11), progress fill (steps phase) |
+| `spring-reveal` | none (app token) | 0.9 | 75 | `{ mass: 1, stiffness: 75, damping: 15.6 }` | ≈ 600 ms | 0.15% | Theme reveal radius only (§4.12). 2× the settle of `spring-spatial-slow`, so the new theme spreads at a pace the eye can follow (user decision 2026-12-04). Never reuse it for anything else |
 | `spring-effects-fast` | fastEffects | 1.0 | 3800 | `{ mass: 1, stiffness: 3800, damping: 123.3 }` | ≈ 105 ms | 0 | Outgoing opacity, outline fade, exits of transient UI |
 | `spring-effects-default` | defaultEffects | 1.0 | 1600 | `{ mass: 1, stiffness: 1600, damping: 80 }` | ≈ 165 ms | 0 | Incoming opacity, colour changes, **shape morphs** (§4.4) |
 | `spring-effects-slow` | slowEffects | 1.0 | 800 | `{ mass: 1, stiffness: 800, damping: 56.6 }` | ≈ 235 ms | 0 | Reserved (no Phase 1 use) |
@@ -366,6 +367,7 @@ motion: {
   springSpatialFast:    { mass: 1, stiffness: 1400, damping: 67.3 },
   springSpatialDefault: { mass: 1, stiffness: 700,  damping: 47.6 },
   springSpatialSlow:    { mass: 1, stiffness: 300,  damping: 31.2 },
+  springReveal:         { mass: 1, stiffness: 75,   damping: 15.6 }, // theme reveal radius only, §4.12
   springEffectsFast:    { mass: 1, stiffness: 3800, damping: 123.3 },
   springEffectsDefault: { mass: 1, stiffness: 1600, damping: 80 },
   springEffectsSlow:    { mass: 1, stiffness: 800,  damping: 56.6 },
@@ -434,12 +436,12 @@ The one authored motion in Settings. When the user picks a theme that changes wh
 | 2. Capture | Snapshot of the root view: the full window, edge to edge, including the area under the transparent status bar and the navigation bar with its bottom inset. Target < 100 ms on `Medium_Phone_API_35`. Nothing changes on screen while it is taken (the pressed item may still show its ripple; that is captured and fine) |
 | 3. Cover | The snapshot is shown as an opaque full-window overlay, above every other layer (screens, navigation bar, snackbar, sheets, dialogs), pixel-aligned with what it replaces. Not even one frame may be offset under the status bar. The overlay blocks all touches |
 | 4. Switch | Only once the overlay is on screen: the theme switches underneath (colour variables, navigation theme, status- and navigation-bar icon style). Bar icons flip on this frame (system-drawn, instant). The theme item's indicator **jumps** to its new place under the overlay, so the reveal shows it already there |
-| 5. Reveal | A circular hole is cut in the snapshot. Centre = the layout centre of the newly selected item in window coordinates, whatever the input (touch, TalkBack, Switch Access, keyboard). Radius 0 → (distance from that centre to the farthest window corner) + `reveal-overscan` (24 dp), on `spring-spatial-slow` (ζ 0.9, stiffness 300; settles ≈ 300 ms). Edge: hard and anti-aliased, with no feather, stroke, shadow or scale on the snapshot. The new theme is live under the hole (no second snapshot) |
-| 6. Remove | The overlay is removed on the first frame the radius is ≥ the farthest-corner distance (≈ 250 ms, because the overscan lets it cross the corner before the spring's slow tail). The spring is not waited for. No stale frame may remain: the overlay and its image are released on that frame |
+| 5. Reveal | A circular hole is cut in the snapshot. Centre = the layout centre of the newly selected item in window coordinates, whatever the input (touch, TalkBack, Switch Access, keyboard). Radius 0 → (distance from that centre to the farthest window corner) + `reveal-overscan` (24 dp), on `spring-reveal` (ζ 0.9, stiffness 75; settles ≈ 600 ms). Edge: hard and anti-aliased, with no feather, stroke, shadow or scale on the snapshot. The new theme is live under the hole (no second snapshot) |
+| 6. Remove | The overlay is removed on the first frame the radius is ≥ the farthest-corner distance (≈ 510 ms, because the overscan lets it cross the corner before the spring's slow tail). The spring is not waited for. No stale frame may remain: the overlay and its image are released on that frame |
 
 Rules:
 - **No reveal, instant switch,** when: Reduced motion is on (§4.8: no fade either; the user chose instant); the effective theme does not change (System picked while the phone matches the current theme; Light or Dark picked when it is already showing); the snapshot fails or the overlay cannot be shown (switch instantly and tell the user nothing); the phone changes theme while System is selected.
-- **Interruptions:** touches are blocked for the reveal (≈ 250 ms). System Back during the reveal ends it on that frame (overlay removed, new theme stays), then Back acts normally. The app leaving the foreground mid-reveal ends it the same way. A second theme change cannot start while one runs.
+- **Interruptions:** touches are blocked for the reveal (≈ 510 ms). System Back during the reveal ends it on that frame (overlay removed, new theme stays), then Back acts normally. The app leaving the foreground mid-reveal ends it the same way. A second theme change cannot start while one runs.
 - **Layers above the snapshot:** none. A snackbar, sheet or dialog that is visible at the moment of capture is part of the snapshot and is revealed in its new colours like everything else.
 - **Accessibility:** focus stays on the selected item. The reveal is not announced; the radio's checked state is the announcement.
 - **Implementation latitude:** the mechanism (Skia snapshot + clip or mask, or the native fallback named in the brief) is the builder's, as long as steps 2–6 and the rules above hold.

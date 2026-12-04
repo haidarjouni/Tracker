@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { useScheme } from '@/hooks/useScheme';
+import { schemeValue } from '@/hooks/useScheme';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { spring } from '@/motion/springs';
 import { colors, stroke } from '@/theme/tokens';
@@ -19,7 +19,6 @@ const H = stroke.progress;
 
 // Progress bar (DESIGN.md §5.15): track + round-capped fill, positive at or above max.
 export function ProgressBar({ value, max, animate = false, delay = 0, accessibilityLabel }: Props) {
-  const c = colors[useScheme()];
   const frac = Math.min(Math.max(value / max, 0), 1);
   const hit = value >= max ? 1 : 0;
   const [width, setWidth] = useState(0);
@@ -34,14 +33,13 @@ export function ProgressBar({ value, max, animate = false, delay = 0, accessibil
     h.set(animate ? withDelay(delay, withSpring(hit, spring('effectsDefault'))) : hit);
   }, [hit, animate, delay, h]);
 
-  const data = c.data;
-  const positive = c.positive;
   const fill = useAnimatedStyle(() => {
+    const c = colors[schemeValue.get()];
     const v = f.get();
     // Any value above 0 shows at least a round dot; 0 shows no fill.
     return {
       width: v > 0 ? Math.max(H, v * width) : 0,
-      backgroundColor: interpolateColor(h.get(), [0, 1], [data, positive]),
+      backgroundColor: interpolateColor(h.get(), [0, 1], [c.data, c.positive]),
     };
   });
 

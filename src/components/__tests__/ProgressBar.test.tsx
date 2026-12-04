@@ -1,6 +1,7 @@
-import { describe, expect, test } from '@jest/globals';
-import { render, screen } from '@testing-library/react-native';
+import { afterEach, describe, expect, test } from '@jest/globals';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { getAnimatedStyle as getStyle } from 'react-native-reanimated';
+import { schemeValue } from '@/hooks/useScheme';
 import { ProgressBar } from '../ProgressBar';
 
 // TS resolves Reanimated's web typings, where this test helper is declared without arguments.
@@ -11,6 +12,8 @@ const bar = (value: number, max = 10000) => (
 );
 
 describe('ProgressBar', () => {
+  afterEach(() => schemeValue.set('light'));
+
   test('exposes role, value text and the clamped value', async () => {
     await render(bar(6240));
     const el = screen.getByRole('progressbar');
@@ -28,6 +31,16 @@ describe('ProgressBar', () => {
     expect(getAnimatedStyle(screen.getByTestId('progress-fill'))).toMatchObject({ backgroundColor: 'rgba(14, 140, 126, 1)' });
     await screen.rerender(bar(10000));
     expect(getAnimatedStyle(screen.getByTestId('progress-fill'))).toMatchObject({ backgroundColor: 'rgba(4, 120, 87, 1)' });
+  });
+
+  // Dark data #5EEAD4: the worklet reads the scheme itself, no re-render.
+  test('fill follows the scheme value', async () => {
+    await render(bar(9999));
+    await act(async () => schemeValue.set('dark'));
+    // The mapper runs on the next frame.
+    await waitFor(() =>
+      expect(getAnimatedStyle(screen.getByTestId('progress-fill'))).toMatchObject({ backgroundColor: 'rgba(94, 234, 212, 1)' }),
+    );
   });
 
   test('zero draws no fill', async () => {

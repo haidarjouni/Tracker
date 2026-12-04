@@ -100,9 +100,11 @@ export default function Dashboard() {
   const steps = all.steps;
   const stepsHasToday = steps.some((e) => e.date === today);
 
-  // Steps chart landing (SP7.6): bumped only when a save or Undo makes or changes the latest steps entry.
-  const [land, setLand] = useState({ key: 0, delay: 0 });
-  const landAt = (delay: number) => setLand((l) => ({ key: l.key + 1, delay }));
+  // Chart landings (SP7.6, WC7.4), one counter per chart: bumped only when a save or Undo makes or changes
+  // that type's latest entry.
+  const [land, setLand] = useState({ weight: { key: 0, delay: 0 }, steps: { key: 0, delay: 0 } });
+  const landAt = (type: 'weight' | 'steps', delay: number) =>
+    setLand((l) => ({ ...l, [type]: { key: l[type].key + 1, delay } }));
 
   const prompt = waistPrompt(waist, today);
   const lastWaist = waist.at(-1);
@@ -291,7 +293,7 @@ export default function Dashboard() {
     }
     const above = cardChanged || promptChanged;
     move('sheet', cardChanged, promptChanged, type === 'steps');
-    if (lands) landAt(delays('sheet', above).stats);
+    if (lands && (type === 'weight' || type === 'steps')) landAt(type, delays('sheet', above).stats);
     reload();
     if (outcome.snackbar) showSnack(outcome.snackbar, undefined, delays('sheet', above).snackbar);
     if (outcome.announcement) announce(outcome.announcement);
@@ -320,7 +322,7 @@ export default function Dashboard() {
             () => {
               const undo = eventMotion(before, today, { kind: 'undo', type: row.type, date: row.date });
               move('undo', undo.cardChanged, promptChanged, isSteps);
-              if (undo.lands) landAt(delays('undo', undo.cardChanged || promptChanged).stats);
+              if (undo.lands && (row.type === 'weight' || row.type === 'steps')) landAt(row.type, delays('undo', undo.cardChanged || promptChanged).stats);
               if (undo.cardChanged) undoFocus.current = row.type === 'weight' ? 'edit' : 'stepsEdit';
               if (row.type === 'waist') refocusWaist.current = true;
               reload();
@@ -405,6 +407,8 @@ export default function Dashboard() {
                   >
                     <WeightCard
                       stats={stats}
+                      entries={entries}
+                      today={today}
                       goal={goal}
                       units={units}
                       onEditGoal={() => openGoal('goalMeta')}
@@ -414,6 +418,7 @@ export default function Dashboard() {
                       animate={d !== null}
                       delay={d?.stats ?? 0}
                       metaDelay={d?.card ?? 0}
+                      land={land.weight}
                     />
                   </Rise>
                 )}
@@ -449,7 +454,7 @@ export default function Dashboard() {
                       animate={d !== null}
                       delay={d?.stats ?? 0}
                       metaDelay={d?.card ?? 0}
-                      land={land}
+                      land={land.steps}
                     />
                   </Rise>
                 )}
@@ -546,12 +551,24 @@ function Skeleton() {
         <View className="mt-4 h-12 rounded-sm bg-surface-sunken" />
       </View>
       <View className="rounded-card bg-surface p-5">
-        <View className="h-4 w-[120px] rounded-full bg-surface-sunken" />
-        <View className="mt-5 flex-row flex-wrap gap-3">
-          {[0, 1, 2, 3].map((i) => (
-            <View key={i} className="h-7 w-16 rounded-sm bg-surface-sunken" />
+        <View className="h-12 justify-center">
+          <View className="h-4 w-[120px] rounded-full bg-surface-sunken" />
+        </View>
+        <View className="mt-2 gap-y-3">
+          {[0, 1].map((row) => (
+            <View key={row} className="h-[60px] flex-row gap-x-3">
+              {[0, 1].map((col) => (
+                <View key={col} className="flex-1">
+                  <View className="h-7 w-16 rounded-sm bg-surface-sunken" />
+                </View>
+              ))}
+            </View>
           ))}
         </View>
+        <View className="mt-5 h-12 justify-center">
+          <View className="h-10 rounded-full bg-surface-sunken" />
+        </View>
+        <View className="mt-3 h-[236px] rounded-sm bg-surface-sunken" />
       </View>
       <View className="rounded-card bg-surface p-5">
         <View className="h-4 w-[120px] rounded-full bg-surface-sunken" />

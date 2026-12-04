@@ -6,6 +6,7 @@ import {
   formatSignedSteps,
   formatToGoValue,
   formatValue,
+  inUnit,
   inputText,
   parseValue,
   parseWeight,
@@ -371,5 +372,12 @@ describe('per-metric deltas and to-go', () => {
     expect(formatToGoValue('waist', 88.04, 91)).toBe('3.0');
     expect(formatToGoValue('waist', 91, 88, 'imperial')).toBe('1.2');
     expect(formatToGoValue('weight', 82.6, 78)).toBe('4.6');
+  });
+});
+
+describe('inUnit', () => {
+  test('converts weight without rounding', () => {
+    expect(inUnit('weight', 0.45359237, 'imperial')).toBeCloseTo(1, 10);
+    expect(inUnit('weight', 80, 'metric')).toBe(80);
   });
 });

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactElement, type Ref } from 'react'
 import { Text, View, type HostInstance } from 'react-native';
 import { schemeValue } from '@/hooks/useScheme';
 import Animated, {
-  FadeIn,
+  FadeOut,
   interpolateColor,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -128,13 +128,9 @@ export default function History() {
     return () => cancelAnimationFrame(f);
   }, [listReady]);
 
-  // The first list fades in after the skeleton (§5.16); later list mounts (filter switches) stay instant.
-  const [fadeList, setFadeList] = useState(true);
-  useEffect(() => {
-    if (!listReady) return;
-    const t = setTimeout(() => setFadeList(false), 600);
-    return () => clearTimeout(t);
-  }, [listReady]);
+  // FlashList mounts empty and draws its first rows a few hundred ms later: the skeleton stays on top until then
+  // and fades out (§5.16). Later filter switches never show it.
+  const [drawn, setDrawn] = useState(false);
 
   // The list is capped at 640 dp; the one-line fit is measured once from an off-screen sample (history.md §3).
   const [listWidth, setListWidth] = useState(0);
@@ -322,7 +318,6 @@ export default function History() {
             </Animated.View>
             ) : (
             <Animated.View
-              entering={fadeList ? FadeIn.duration(motion.durQuick) : undefined}
               // The last row of a filter fades out before the empty state fades in (history.md §8 rows 5 and 10).
               exiting={rowMotion === 'delete' ? fadeOut(motion.delayFollow) : undefined}
               className="flex-1"
@@ -338,6 +333,7 @@ export default function History() {
                   stickyHeaderIndices={stickyIndices}
                   CellRendererComponent={RowCell}
                   onScroll={onScroll}
+                  onLoad={() => setDrawn(true)}
                   // The navigation bar below absorbs the bottom inset.
                   contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 48 }}
                   renderItem={({ item }) =>
@@ -363,6 +359,11 @@ export default function History() {
                 </RowMotion>
               </View>
             </Animated.View>
+            )}
+            {status === 'ready' && rowCount > 0 && !drawn && (
+              <Animated.View exiting={FadeOut.duration(motion.durQuick)} pointerEvents="none" className="absolute inset-0 bg-bg">
+                <Skeleton />
+              </Animated.View>
             )}
           </Animated.View>
         )}
@@ -427,7 +428,7 @@ function MonthHeader({ label }: { label: string }) {
   );
 }
 
-// First open (one frame, before the list mounts) and while the data has not loaded (DESIGN.md §5.16: static blocks, no shimmer).
+// First open (until the list has drawn its first rows) and while the data has not loaded (DESIGN.md §5.16: static blocks, no shimmer).
 function Skeleton() {
   return (
     <View importantForAccessibility="no-hide-descendants" className="w-full max-w-[640px] self-center px-4">

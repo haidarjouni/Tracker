@@ -107,6 +107,37 @@ describe('Collapsible', () => {
     jest.useRealTimers();
   });
 
+  test('a restored entry in a recycled cell opens', async () => {
+    jest.useFakeTimers();
+    const tree = (resetKey: number, entering: boolean) => (
+      <Collapsible leaving={false} resetKey={resetKey} entering={entering}>
+        <Text>Row</Text>
+      </Collapsible>
+    );
+    const { rerender } = await render(tree(1, false));
+    await rerender(tree(2, true));
+    await act(() => jest.advanceTimersByTime(2000));
+    const styleOf = getAnimatedStyle as unknown as (c: unknown) => Record<string, unknown>;
+    expect(styleOf(screen.getByTestId('collapsible'))).toMatchObject({ opacity: 1 });
+    jest.useRealTimers();
+  });
+
+  test('another leaving entry in a recycled cell still collapses', async () => {
+    jest.useFakeTimers();
+    const tree = (resetKey: number) => (
+      <Collapsible leaving resetKey={resetKey}>
+        <Text>Row</Text>
+      </Collapsible>
+    );
+    const { rerender } = await render(tree(1));
+    await act(() => jest.advanceTimersByTime(2000));
+    await rerender(tree(2));
+    await act(() => jest.advanceTimersByTime(2000));
+    const styleOf = getAnimatedStyle as unknown as (c: unknown) => Record<string, unknown>;
+    expect(styleOf(screen.getByTestId('collapsible'))).toMatchObject({ opacity: 0 });
+    jest.useRealTimers();
+  });
+
   test('opens at once for a new resetKey after leaving', async () => {
     jest.useFakeTimers();
     const tree = (leaving: boolean, resetKey: number) => (

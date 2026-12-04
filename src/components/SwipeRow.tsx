@@ -65,7 +65,7 @@ export function Collapsible({
       open.set(withSpring(1, spring('spatialDefault')));
       fade.set(withSpring(1, spring('effectsDefault')));
     }
-  }, [leaving, reduced, open, fade]);
+  }, [leaving, entering, resetKey, reduced, open, fade]);
 
   // Natural height until measured; afterwards the measured height scaled by `open`.
   const style = useAnimatedStyle(() =>

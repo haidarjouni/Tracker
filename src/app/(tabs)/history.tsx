@@ -37,7 +37,6 @@ import { spring } from '@/motion/springs';
 import { colors, motion } from '@/theme/tokens';
 import { announce, focusElement } from '@/ui/a11y';
 import { Overlay, useSnackbar } from '@/ui/overlay';
-import { mark } from '@/debug/perf';
 
 const FILTERS: { value: HistoryFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -117,11 +116,7 @@ export default function History() {
   // First open: the skeleton shows for one frame, then the list mounts (the mount blocks JS for a few hundred ms).
   const [listReady, setListReady] = useState(false);
   useEffect(() => {
-    if (listReady) {
-      mark('history:list');
-      return;
-    }
-    mark('history:skeleton');
+    if (listReady) return;
     const f = requestAnimationFrame(() => setListReady(true));
     return () => cancelAnimationFrame(f);
   }, [listReady]);

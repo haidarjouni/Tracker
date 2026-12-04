@@ -4,7 +4,6 @@ import type { ComponentProps } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useScheme } from '@/hooks/useScheme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { mark } from '@/debug/perf';
 import { colors, radiusDp } from '@/theme/tokens';
 import { useOverlayModal, useSetBarHeight } from '@/ui/overlay';
 
@@ -30,7 +29,6 @@ export function NavigationBar({ state, emitter, navigateToTab, destinations }: B
         const route = state.routes.find((r) => r.name === d.name);
         const selected = d.name === current;
         const press = () => {
-          mark(`nav:${d.name}`);
           if (!route || selected) return; // tapping the selected destination does nothing this phase
           const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
           if (!event.defaultPrevented) navigateToTab(route.key);

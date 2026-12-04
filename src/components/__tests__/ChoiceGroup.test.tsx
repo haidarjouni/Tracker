@@ -75,6 +75,15 @@ describe('ChoiceGroup', () => {
     expect(screen.getByRole('radio', { name: 'Other date', checked: true })).toBeTruthy();
   });
 
+  test('re-tapping the selected item still reports it', async () => {
+    jest.useFakeTimers();
+    const onChange = jest.fn();
+    await render(group('today', onChange));
+    await fireEvent.press(screen.getByText('Today'));
+    await advance(20);
+    expect(onChange).toHaveBeenCalledWith('today', expect.any(Function));
+  });
+
   test('exposes radios', async () => {
     await render(<ChoiceGroup variant="hug" label="Date" items={items} value="today" onChange={() => {}} />);
     expect(screen.getAllByRole('radio')).toHaveLength(3);

@@ -75,6 +75,15 @@ describe('RangeTabs', () => {
     expect(screen.getByRole('tab', { name: '1 week', selected: true })).toBeTruthy();
   });
 
+  test('re-tapping the selected item still reports it', async () => {
+    jest.useFakeTimers();
+    const onChange = jest.fn();
+    await render(tabs('weight', onChange));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Weight' }));
+    await advance(20);
+    expect(onChange).toHaveBeenCalledWith('weight');
+  });
+
   test('exposes tabs with selected state', async () => {
     await render(tabs('waist', () => {}));
     expect(screen.getAllByRole('tab')).toHaveLength(3);

@@ -12,6 +12,7 @@ import Animated, {
 import { mark } from '@/debug/perf';
 import { spring } from '@/motion/springs';
 import { usePress } from '@/motion/usePress';
+import { usePicked } from './usePicked';
 import { colors, motion, radiusDp } from '@/theme/tokens';
 
 type Item<T extends string> = {
@@ -39,6 +40,7 @@ const widthChange = LinearTransition.springify().mass(mass).stiffness(stiffness)
 
 export function ChoiceGroup<T extends string>({ variant, label, items, value, onChange, jump }: Props<T>) {
   const c = colors[useScheme()];
+  const { picked, pick } = usePicked(value);
   const visual = variant === 'hug' ? 32 : 40;
   const [layouts, setLayouts] = useState<Partial<Record<T, LayoutRectangle>>>({});
   // `fill` stacks vertically when a label no longer fits its equal share on one line (measured, §5.18).
@@ -54,7 +56,7 @@ export function ChoiceGroup<T extends string>({ variant, label, items, value, on
   const w = useSharedValue(0);
   const shown = useSharedValue(0);
 
-  const target = value === null ? undefined : layouts[value];
+  const target = picked === null ? undefined : layouts[picked];
   useEffect(() => {
     if (!target) {
       shown.set(withSpring(0, spring('effectsFast')));
@@ -137,10 +139,10 @@ export function ChoiceGroup<T extends string>({ variant, label, items, value, on
           item={item}
           fill={variant === 'fill' && !stacked}
           visual={visual}
-          selected={item.value === value}
+          selected={item.value === picked}
           onPress={(origin) => {
             mark(`choice:${item.label}`);
-            onChange(item.value, origin);
+            pick(item.value, () => onChange(item.value, origin));
           }}
           onLayout={(l) => setLayouts((prev) => ({ ...prev, [item.value]: l }))}
         />

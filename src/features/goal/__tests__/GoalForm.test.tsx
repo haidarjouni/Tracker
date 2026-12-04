@@ -40,6 +40,7 @@ describe('GoalForm', () => {
     expect(save()).toBeDisabled();
     await fireEvent.changeText(input(), '');
     await fireEvent.press(lose());
+    await act(async () => jest.advanceTimersByTime(20));
     expect(save()).toBeDisabled();
     await fireEvent.changeText(input(), '78');
     expect(save()).toBeEnabled();

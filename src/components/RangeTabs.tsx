@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { mark } from '@/debug/perf';
 import { spring } from '@/motion/springs';
 import { colors } from '@/theme/tokens';
+import { usePicked } from './usePicked';
 
 type Item<T extends string> = { value: T; label: string; a11yLabel?: string };
 
@@ -24,7 +25,8 @@ export function RangeTabs<T extends string>({ items, value, onChange, accessibil
   const c = colors[scheme];
   const [trackWidth, setTrackWidth] = useState(0);
   const segment = trackWidth / items.length;
-  const index = Math.max(0, items.findIndex((i) => i.value === value));
+  const { picked, pick } = usePicked(value);
+  const index = Math.max(0, items.findIndex((i) => i.value === picked));
 
   const x = useSharedValue(0);
   const w = useSharedValue(0);
@@ -58,7 +60,7 @@ export function RangeTabs<T extends string>({ items, value, onChange, accessibil
         style={[{ height: VISUAL }, scheme === 'light' && { borderWidth: 1, borderColor: c['text-secondary'] }, thumb]}
       />
       {items.map((item) => {
-        const selected = item.value === value;
+        const selected = item.value === picked;
         return (
           <Pressable
             key={item.value}
@@ -67,7 +69,7 @@ export function RangeTabs<T extends string>({ items, value, onChange, accessibil
             accessibilityState={{ selected }}
             onPress={() => {
               mark(`tabs:${item.label}`);
-              onChange(item.value);
+              pick(item.value, () => onChange(item.value));
             }}
             android_ripple={{ color: `${c.text}1F`, borderless: false }}
             hitSlop={{ top: (TOUCH - VISUAL) / 2, bottom: (TOUCH - VISUAL) / 2 }}

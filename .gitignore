@@ -56,3 +56,6 @@ graphify-out/
 *.xls*
 *.ods
 **/__tests__/fixtures/*.csv
+
+# Python bytecode (design/logo/build_logo.py)
+__pycache__/

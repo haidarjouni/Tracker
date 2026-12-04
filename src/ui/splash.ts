@@ -1,27 +1,46 @@
 import * as SplashScreen from 'expo-splash-screen';
 
-let hidden = false;
+// Three moments (design/pages/launch.md §4.3). Without the launch intro they are one: app ready hides the native
+// splash and fires the listeners. With it: the intro's first frame hides the native splash, app ready only
+// marks ready, and the intro's exit fires the listeners.
+let ready = false;
+let fired = false;
+let intro = false;
 let capTimer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
+const readyListeners = new Set<() => void>();
 
-export function hideSplashOnce() {
-  if (hidden) return;
-  hidden = true;
-  clearTimeout(capTimer);
-  SplashScreen.hide();
+function run(set: Set<() => void>) {
   // One failing listener must not stop the others (or the entrance) from running.
-  listeners.forEach((cb) => {
+  set.forEach((cb) => {
     try {
       cb();
     } catch (e) {
       console.error(e);
     }
   });
-  listeners.clear();
+  set.clear();
 }
 
+function fire() {
+  if (fired) return;
+  fired = true;
+  SplashScreen.hide();
+  run(listeners);
+}
+
+// App ready: the first dashboard read settled, or the cap after migrations.
+export function hideSplashOnce() {
+  if (ready) return;
+  ready = true;
+  clearTimeout(capTimer);
+  if (intro) run(readyListeners);
+  else fire();
+}
+
+// Fires when the Dashboard entrance may start: app ready, or the intro's exit.
 export function onSplashHidden(cb: () => void) {
-  if (hidden) cb();
+  if (fired) cb();
   else listeners.add(cb);
   return () => {
     listeners.delete(cb);
@@ -29,6 +48,36 @@ export function onSplashHidden(cb: () => void) {
 }
 
 export function startSplashCap(ms = 500) {
-  if (hidden || capTimer) return;
+  if (ready || capTimer) return;
   capTimer = setTimeout(hideSplashOnce, ms);
+}
+
+// The launch intro takes over the hide. Called before app ready can happen (migrations are still running).
+export function beginIntro() {
+  if (!fired) intro = true;
+}
+
+// The intro's first frame is on screen: the native splash can go.
+export function introHandoff() {
+  SplashScreen.hide();
+}
+
+export function onAppReady(cb: () => void) {
+  if (ready) cb();
+  else readyListeners.add(cb);
+  return () => {
+    readyListeners.delete(cb);
+  };
+}
+
+// The overlay starts fading: the Dashboard entrance starts under it. A second call does nothing.
+export function introExit() {
+  if (intro) fire();
+}
+
+// The intro could not play: back to today's path.
+export function introFailed() {
+  intro = false;
+  readyListeners.clear();
+  if (ready) fire();
 }

@@ -129,6 +129,12 @@ export const motion = {
   snackbarHold: 4000,
   snackbarHoldAction: 10000,
   revealOverscan: 24, // Phase 2, DESIGN.md §4.12
+  // Launch intro, DESIGN.md §4.14 (ms from the intro's first frame unless noted)
+  launchHold: 50,
+  launchGlyphDelay: 160, // from motion start (= launchHold); glyph i adds i × staggerEntrance
+  launchExitNotBefore: 770,
+  launchMarkScale: 0.56, // final mark size / native splash mark size
+  launchSideMargin: 32, // dp, narrow-window clamp
   // Swipe-to-delete row, DESIGN.md §5.22 (History)
   swipeActivate: 16,
   swipeFailY: 10,

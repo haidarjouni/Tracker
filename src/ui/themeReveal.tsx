@@ -173,7 +173,9 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
       {cover && size && (
         // Blocks touches; hidden from TalkBack so focus stays on the selected item.
         <View style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants">
-          <Canvas style={StyleSheet.absoluteFill}>
+          {/* androidWarmup: draws the first frame before the GPU surface is ready, so the cover is never blank
+              while the new theme renders under it. */}
+          <Canvas style={StyleSheet.absoluteFill} androidWarmup>
             <Group clip={hole} invertClip>
               <Image image={cover.image} x={0} y={0} width={size.width} height={size.height} fit="fill" />
             </Group>

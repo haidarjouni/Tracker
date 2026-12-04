@@ -1,11 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, Text, View, useWindowDimensions } from 'react-native';
-import { useScheme } from '@/hooks/useScheme';
+import { AccessibilityInfo, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { spring } from '@/motion/springs';
-import { colors, motion, radiusDp } from '@/theme/tokens';
+import { RipplePressable } from '@/components/RipplePressable';
+import { motion, radiusDp } from '@/theme/tokens';
 
 export type SnackbarMessage = {
   id: number;
@@ -24,7 +24,6 @@ type Props = {
 };
 
 export function Snackbar({ message, onHidden, delay, bottom }: Props) {
-  const c = colors[useScheme()];
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
 
@@ -121,16 +120,16 @@ export function Snackbar({ message, onHidden, delay, bottom }: Props) {
           {shown.text}
         </Text>
         {shown.action && (
-          <Pressable
+          <RipplePressable
             role="button"
             accessibilityLabel={shown.action.a11yLabel}
             onPress={undo}
-            android_ripple={{ color: `${c['inverse-text']}1F` }}
+            ripple="inverse-text"
             style={{ borderRadius: radiusDp.xs, overflow: 'hidden' }}
             className={`h-12 justify-center px-3 ${stacked ? 'self-end' : ''}`}
           >
             <Text className="font-sans text-label font-semibold text-inverse-text">{shown.action.label}</Text>
-          </Pressable>
+          </RipplePressable>
         )}
       </Animated.View>
     </View>

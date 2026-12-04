@@ -60,13 +60,19 @@ type Op = 'export' | 'import' | 'apply' | 'wait' | null;
 
 // Sections in fixed order: Appearance, Units, Goal, Backup. Later features insert theirs between Goal and
 // Backup (a SectionHeader followed by SettingsRows or a ChoiceGroup); Backup stays last.
+// Its own component: the reveal starting re-renders only the picker, not the whole screen under the cover.
+function ThemePicker({ value, onChange, jump }: { value: ThemePreference; onChange: (t: ThemePreference, origin: () => Promise<{ x: number; y: number }>) => void; jump: boolean }) {
+  const revealing = useRevealing();
+  // instant={false}: the reveal snapshot must show the old chip.
+  return <ChoiceGroup variant="fill" label="Theme" items={THEMES} value={value} onChange={onChange} instant={false} jump={revealing || jump} />;
+}
+
 export default function Settings() {
   const db = useSQLiteContext();
   const today = useToday();
   const { theme, units, setTheme, setUnits, reload: reloadPrefs } = usePreferences();
   const { status, entries: { weight: entries, waist, steps }, goal, waistGoal, targetSteps, reload } = useTrackerData();
   const { showSnack, hideSnack } = useSnackbar();
-  const revealing = useRevealing();
   const scrolled = useSharedValue(false);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrolled.set(e.contentOffset.y > 0);
@@ -353,7 +359,7 @@ export default function Settings() {
           >
             <SectionHeader label="Appearance" first />
             <View className="mt-2">
-              <ChoiceGroup variant="fill" label="Theme" items={THEMES} value={theme} onChange={chooseTheme} instant={false} jump={revealing || importJump} />
+              <ThemePicker value={theme} onChange={chooseTheme} jump={importJump} />
             </View>
             <SectionHeader label="Units" />
             <View className="mt-2">

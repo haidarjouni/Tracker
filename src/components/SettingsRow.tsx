@@ -1,10 +1,10 @@
-import { Feather } from '@expo/vector-icons';
 import { useEffect, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { useScheme } from '@/hooks/useScheme';
+import { ActivityIndicator, type Pressable, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { usePress } from '@/motion/usePress';
-import { colors, radiusDp } from '@/theme/tokens';
+import { Icon } from '@/components/Icon';
+import { RipplePressable } from '@/components/RipplePressable';
+import { radiusDp } from '@/theme/tokens';
 
 type Props = {
   label: string;
@@ -41,7 +41,6 @@ export function SettingsRow({
   onPress,
   ref,
 }: Props) {
-  const c = colors[useScheme()];
   const idle = !busy && !disabled;
   const { onPressIn, onPressOut, animatedStyle } = usePress({ scale: 'wide', morph: false, disabled: !idle });
   const [row, setRow] = useState(0);
@@ -62,7 +61,7 @@ export function SettingsRow({
 
   return (
     <Animated.View style={[{ borderRadius: radiusDp.sm, overflow: 'hidden' }, animatedStyle]} className="-mx-2">
-      <Pressable
+      <RipplePressable
         ref={ref}
         role="button"
         accessibilityLabel={accessibilityLabel}
@@ -73,7 +72,7 @@ export function SettingsRow({
         onPress={() => !busy && onPress()}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
-        android_ripple={idle ? { color: `${c.text}1F` } : undefined}
+        ripple={idle ? 'text' : null}
         onLayout={(e) => setRow(e.nativeEvent.layout.width)}
         className={`flex-row items-center px-2 ${twoLine ? 'min-h-[72px] py-2' : 'min-h-[56px]'}`}
       >
@@ -84,12 +83,12 @@ export function SettingsRow({
         </View>
         <View className="ml-2 h-5 w-5 items-center justify-center" importantForAccessibility="no-hide-descendants">
           {spinner ? (
-            <ActivityIndicator testID="row-spinner" size={20} color={c['text-secondary']} />
+            <ActivityIndicator testID="row-spinner" size={20} className="text-text-secondary" />
           ) : (
-            chevron && <Feather name="chevron-right" size={20} color={c['text-secondary']} />
+            chevron && <Icon name="chevron-right" size={20} color="text-secondary" />
           )}
         </View>
-      </Pressable>
+      </RipplePressable>
       {/* Off-screen single-line measure of label + value, for the overflow rule. */}
       <View
         pointerEvents="none"

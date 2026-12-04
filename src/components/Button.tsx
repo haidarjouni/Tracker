@@ -1,6 +1,6 @@
 import { useEffect, type ComponentRef, type Ref } from 'react';
-import { ActivityIndicator, Pressable } from 'react-native';
-import { useScheme } from '@/hooks/useScheme';
+import { ActivityIndicator, type Pressable } from 'react-native';
+import { schemeValue } from '@/hooks/useScheme';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -10,7 +10,17 @@ import Animated, {
 } from 'react-native-reanimated';
 import { spring } from '@/motion/springs';
 import { buttonHeight, usePress } from '@/motion/usePress';
-import { colors, radiusDp } from '@/theme/tokens';
+import { RipplePressable } from '@/components/RipplePressable';
+import { colors, radiusDp, type ColorToken } from '@/theme/tokens';
+
+// Spinner colour per variant, the label's enabled colour (ActivityIndicator takes `color` from a class).
+const SPINNER = {
+  filled: 'text-accent-on',
+  'filled-danger': 'text-danger-on',
+  tonal: 'text-text',
+  text: 'text-text',
+  'text-danger': 'text-danger',
+};
 
 type Props = {
   variant: 'filled' | 'tonal' | 'text' | 'text-danger' | 'filled-danger';
@@ -35,7 +45,6 @@ export function Button({
   accessibilityHint,
   ref,
 }: Props) {
-  const c = colors[useScheme()];
   const filled = variant === 'filled' || variant === 'filled-danger' || variant === 'tonal';
   const idle = !disabled && !busy;
   const { onPressIn, onPressOut, animatedStyle } = usePress({
@@ -44,15 +53,16 @@ export function Button({
     disabled: !idle,
   });
 
-  const [fill, text] =
+  // Token names; the worklets pick the scheme's colours (null: transparent).
+  const [fill, text]: [ColorToken | null, ColorToken] =
     variant === 'filled'
-      ? [c.accent, c['on-accent']]
+      ? ['accent', 'on-accent']
       : variant === 'filled-danger'
-        ? [c.danger, c['on-danger']]
+        ? ['danger', 'on-danger']
         : variant === 'tonal'
-          ? [c['surface-sunken'], c.text]
-        : ['transparent', variant === 'text' ? c.text : c.danger];
-  const offFill = filled ? c['surface-sunken'] : 'transparent';
+          ? ['surface-sunken', 'text']
+        : [null, variant === 'text' ? 'text' : 'danger'];
+  const offFill: ColorToken | null = filled ? 'surface-sunken' : null;
 
   // 1 = enabled colours, 0 = disabled colours
   const on = useSharedValue(disabled ? 0 : 1);
@@ -66,14 +76,20 @@ export function Button({
       : withSpring(0, spring('effectsFast'));
   }, [busy, spin]);
 
-  const containerStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(on.value, [0, 1], [offFill, fill]),
-  }));
-  const labelStyle = useAnimatedStyle(() => ({
-    color: interpolateColor(on.value, [0, 1], [c['text-disabled'], text]),
-    // Out on effectsFast: the label leaves as soon as the spinner starts to come in
-    opacity: 1 - spin.value,
-  }));
+  const containerStyle = useAnimatedStyle(() => {
+    const c = colors[schemeValue.get()];
+    return {
+      backgroundColor: interpolateColor(on.value, [0, 1], [offFill ? c[offFill] : 'transparent', fill ? c[fill] : 'transparent']),
+    };
+  });
+  const labelStyle = useAnimatedStyle(() => {
+    const c = colors[schemeValue.get()];
+    return {
+      color: interpolateColor(on.value, [0, 1], [c['text-disabled'], c[text]]),
+      // Out on effectsFast: the label leaves as soon as the spinner starts to come in
+      opacity: 1 - spin.value,
+    };
+  });
   const spinnerStyle = useAnimatedStyle(() => ({ opacity: spin.value }));
 
   // Text variants have no container: the ripple is bounded to a radius-xs rect.
@@ -84,7 +100,7 @@ export function Button({
       className={wide ? 'self-stretch' : 'self-start'}
       style={[{ height: buttonHeight, overflow: 'hidden' }, radiusStyle, containerStyle, animatedStyle]}
     >
-      <Pressable
+      <RipplePressable
         ref={ref}
         role="button"
         accessibilityLabel={accessibilityLabel ?? label}
@@ -94,7 +110,7 @@ export function Button({
         onPress={onPress}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
-        android_ripple={idle ? { color: `${c.text}1F` } : undefined}
+        ripple={idle ? 'text' : null}
         className={`h-12 items-center justify-center ${filled ? (variant === 'filled' ? 'px-6' : 'px-5') : 'px-3'}`}
       >
         {/* Label stays in layout while busy, so the width is locked */}
@@ -102,9 +118,9 @@ export function Button({
           {label}
         </Animated.Text>
         <Animated.View className="absolute" style={spinnerStyle} pointerEvents="none">
-          <ActivityIndicator size={20} color={text} />
+          <ActivityIndicator size={20} className={SPINNER[variant]} />
         </Animated.View>
-      </Pressable>
+      </RipplePressable>
     </Animated.View>
   );
 }

@@ -1,13 +1,11 @@
-import { Feather } from '@expo/vector-icons';
 import type { ComponentRef, Ref } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useScheme } from '@/hooks/useScheme';
+import { Icon } from '@/components/Icon';
 import { SwipeRow } from '@/components/SwipeRow';
 import type { Measurement } from '@/db/measurements';
 import { historyDay } from '@/lib/dates';
 import { rowA11yLabel } from '@/lib/history';
 import { formatValue, unitOf, type Units } from '@/lib/units';
-import { colors } from '@/theme/tokens';
 
 const LABEL = { weight: 'Weight', waist: 'Waist', steps: 'Steps' } as const;
 
@@ -25,7 +23,6 @@ type Props = {
 
 // One History entry (history.md §4): value + unit, type, trailing date, on a swipe-to-delete row.
 export function HistoryRow({ entry, goalHit, units, today, stacked, onPress, onDelete, ref }: Props) {
-  const c = colors[useScheme()];
   const date = (
     <Text className="font-sans text-body-sm font-normal text-text-secondary" style={{ fontVariant: ['tabular-nums'] }}>
       {historyDay(entry.date, today)}
@@ -51,7 +48,7 @@ export function HistoryRow({ entry, goalHit, units, today, stacked, onPress, onD
             </Text>
             {goalHit && (
               <View testID="goal-hit" className="ml-1" importantForAccessibility="no-hide-descendants">
-                <Feather name="check" size={16} color={c.positive} />
+                <Icon name="check" size={16} color="positive" />
               </View>
             )}
           </View>

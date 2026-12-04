@@ -1,11 +1,11 @@
 import { Canvas, Group, Image, Skia, makeImageFromView, type SkImage } from '@shopify/react-native-skia';
 import { StatusBar } from 'expo-status-bar';
 import { vars } from 'nativewind';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { AppState, BackHandler, StyleSheet, View, type HostInstance, type LayoutRectangle } from 'react-native';
 import { cancelAnimation, useAnimatedReaction, useDerivedValue, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { useScheme } from '@/hooks/useScheme';
+import { schemeValue, useScheme } from '@/hooks/useScheme';
 import { spring } from '@/motion/springs';
 import { motion, themeVars } from '@/theme/tokens';
 
@@ -39,11 +39,20 @@ export function useRevealing(): boolean {
   );
 }
 
+// Built once per scheme: a new vars() object on each render makes NativeWind hand a new variable context to every
+// class-styled view below, so the whole app re-renders when only the cover changes.
+const VARS = { light: vars(themeVars('light')), dark: vars(themeVars('dark')) };
+
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 // The app's root view: theme colour variables, status bar style and the reveal overlay above everything.
 export function ThemeRoot({ children }: { children: ReactNode }) {
   const scheme = useScheme();
+  // Worklet colours follow the scheme on the commit that applies it, before the open effect below. The cold
+  // start value is seeded by PreferencesProvider before the first render.
+  useLayoutEffect(() => {
+    schemeValue.set(scheme);
+  }, [scheme]);
   const ref = useRef<HostInstance>(null);
   const [size, setSize] = useState<LayoutRectangle | null>(null);
   const [cover, setCover] = useState<Cover | null>(null);
@@ -89,7 +98,8 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
       opened.current = false;
       r.set(0);
       setCover({ ...origin, image, from, corner });
-      // Two frames: the overlay is on screen before anything changes under it.
+      // Two frames: the overlay is on screen before anything changes under it. One frame flashed the new theme
+      // before the cover (filmed on a Realme phone, 2026-12-04).
       await frame();
       await frame();
       try {
@@ -122,7 +132,7 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!cover || scheme === cover.from) return;
     opened.current = true;
-    r.set(withSpring(cover.corner + motion.revealOverscan, spring('spatialSlow')));
+    r.set(withSpring(cover.corner + motion.revealOverscan, spring('reveal')));
   }, [scheme, cover, r]);
 
   // Removed on the first frame the hole passes the farthest corner, not at the end of the spring.
@@ -160,7 +170,7 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
       collapsable={false}
       onLayout={(e) => setSize(e.nativeEvent.layout)}
       className="flex-1 bg-bg"
-      style={vars(themeVars(scheme))}
+      style={VARS[scheme]}
     >
       {children}
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />

@@ -3,7 +3,7 @@ import { createContext, use, useEffect, useRef, useState, type ReactNode } from 
 import { AppState, Appearance } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { loadPreferences, setTheme as writeTheme, setUnits as writeUnits, type ThemePreference } from '@/db/settings';
-import { SchemeCtx, type Scheme } from '@/hooks/useScheme';
+import { SchemeCtx, schemeValue, type Scheme } from '@/hooks/useScheme';
 import type { Units } from '@/lib/units';
 import { revealTheme, type Point } from '@/ui/themeReveal';
 
@@ -18,6 +18,8 @@ type Value = Prefs & {
 };
 
 const Ctx = createContext<Value | null>(null);
+// Units alone: the full value is a new object on every render (a theme change), which would re-render every screen.
+const UnitsCtx = createContext<Units | null>(null);
 const DEFAULTS: Prefs = { theme: 'system', units: 'metric' };
 const mode = (t: ThemePreference) => (t === 'system' ? 'auto' : t);
 const toScheme = (s: string | null | undefined): Scheme => (s === 'light' ? 'light' : 'dark');
@@ -70,6 +72,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       .catch(() => DEFAULTS)
       .then((p) => {
         applied.current = p.theme;
+        // Worklet colours are right before anything renders (ThemeRoot keeps them in step afterwards).
+        schemeValue.set(p.theme === 'system' ? toScheme(Appearance.getColorScheme()) : p.theme);
         applyNative(p.theme, setOs);
         setPrefs(p);
       });
@@ -125,7 +129,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
   return (
     <SchemeCtx value={scheme}>
-      <Ctx value={{ ...prefs, setTheme, setUnits, reload }}>{children}</Ctx>
+      <Ctx value={{ ...prefs, setTheme, setUnits, reload }}>
+        <UnitsCtx value={prefs.units}>{children}</UnitsCtx>
+      </Ctx>
     </SchemeCtx>
   );
 }
@@ -136,5 +142,9 @@ export function usePreferences(): Value {
   return v;
 }
 
-// Most screens only need the unit.
-export const useUnits = (): Units => usePreferences().units;
+// Most screens only need the unit; they do not re-render on a theme change.
+export function useUnits(): Units {
+  const v = use(UnitsCtx);
+  if (!v) throw new Error('useUnits outside PreferencesProvider');
+  return v;
+}

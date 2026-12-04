@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { useScheme } from '@/hooks/useScheme';
+import { schemeValue } from '@/hooks/useScheme';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -40,7 +40,6 @@ const tnum = { fontVariant: ['tabular-nums' as const] };
 type Shown = { text: string; value: number | null; prev: string; plan: OdometerPlan; n: number };
 
 export function Odometer({ text, value, token, tone, animate, delay, accessibilityLabel }: Props) {
-  const c = colors[useScheme()];
   const reduced = useReducedMotion();
   const { fontScale } = useWindowDimensions();
   const line = LINE[token] * Math.min(fontScale, CAP[token] ?? fontScale);
@@ -61,9 +60,12 @@ export function Odometer({ text, value, token, tone, animate, delay, accessibili
     t.set(0);
     t.set(animate ? withDelay(delay, withSpring(1, spring('effectsDefault'))) : 1);
   }, [tones, animate, delay, t]);
-  const from = c[TONE[tones.from]];
-  const to = c[TONE[tones.to]];
-  const colorStyle = useAnimatedStyle(() => ({ color: interpolateColor(t.get(), [0, 1], [from, to]) }));
+  const from = TONE[tones.from];
+  const to = TONE[tones.to];
+  const colorStyle = useAnimatedStyle(() => {
+    const c = colors[schemeValue.get()];
+    return { color: interpolateColor(t.get(), [0, 1], [c[from], c[to]]) };
+  });
 
   const textProps = { className: CLASS[token], maxFontSizeMultiplier: CAP[token], style: [tnum, colorStyle] };
   const { plan } = shown;

@@ -6,7 +6,10 @@ const config = getDefaultConfig(__dirname);
 
 // Anchored to this checkout's root, so Metro started inside a worktree still sees its own files.
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const worktrees = new RegExp(`^${escape(path.join(__dirname, '.worktrees'))}[\\\\/]`);
+// Either separator: the crawler tests Windows paths, the watcher tests them with `/`.
+const worktrees = new RegExp(
+  `^${path.join(__dirname, '.worktrees').split(/[\\/]/).map(escape).join('[\\\\/]')}[\\\\/]`,
+);
 const prev = config.resolver.blockList;
 config.resolver.blockList = [...(Array.isArray(prev) ? prev : prev ? [prev] : []), worktrees];
 

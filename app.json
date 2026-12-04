@@ -18,7 +18,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": true,
-      "package": "com.haidarjouni.tracker"
+      "package": "com.haidarjouni.tracker",
+      "versionCode": 1
     },
     "web": {
       "output": "server",
@@ -39,6 +40,7 @@
         }
       ],
       "expo-sqlite",
+      "./plugins/withReleaseSigning",
       [
         "expo-font",
         {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from '@jest/globals';
-import { GLYPHS, SYMBOL_DOT, SYMBOL_HW, SYMBOL_STROKES, WORDMARK_HW, arcSegments, inkBox, type Prim } from '../logoGeometry';
+import { GLYPHS, MAIN_STROKE, SYMBOL_DOT, SYMBOL_HW, SYMBOL_STROKES, WORDMARK_HW, arcSegments, inkBox, type Prim } from '../logoGeometry';
 
 describe('logo centrelines', () => {
   test('7 glyphs, 15 primitives', () => {
@@ -70,5 +70,30 @@ describe('arcs (launch.md §4.2)', () => {
   test('arcs up to 180 stay whole', () => {
     expect(arcSegments(arcs(GLYPHS[0])[0])).toEqual([{ from: 180, sweep: -135 }]);
     expect(arcSegments(arcs(GLYPHS[1])[0])).toEqual([{ from: 180, sweep: 100 }]);
+  });
+});
+
+describe('MAIN_STROKE (launch.md, main stroke)', () => {
+  const ends = (p: Prim) => {
+    if (p.k === 'line') return { a: { x: p.x1, y: p.y1 }, b: { x: p.x2, y: p.y2 }, len: Math.hypot(p.x2 - p.x1, p.y2 - p.y1) };
+    const pt = (deg: number) => ({ x: p.cx + p.r * Math.cos((deg * Math.PI) / 180), y: p.cy + p.r * Math.sin((deg * Math.PI) / 180) });
+    return { a: pt(p.from), b: pt(p.from + p.sweep), len: (p.r * Math.abs(p.sweep) * Math.PI) / 180 };
+  };
+  const [stem, bowl, tail] = MAIN_STROKE.map(ends);
+
+  test('is continuous: stem end = arc start, arc end = tail start', () => {
+    expect(stem.b.x).toBeCloseTo(bowl.a.x, 2);
+    expect(stem.b.y).toBeCloseTo(bowl.a.y, 2);
+    expect(bowl.b.x).toBeCloseTo(tail.a.x, 2);
+    expect(bowl.b.y).toBeCloseTo(tail.a.y, 2);
+  });
+
+  test('segment lengths and trim fractions', () => {
+    expect(stem.len).toBeCloseTo(134.81, 1);
+    expect(bowl.len).toBeCloseTo(144.39, 1);
+    expect(tail.len).toBeCloseTo(29.42, 1);
+    const total = stem.len + bowl.len + tail.len;
+    expect(stem.len / total).toBeCloseTo(0.4368, 3);
+    expect((stem.len + bowl.len) / total).toBeCloseTo(0.9047, 3);
   });
 });

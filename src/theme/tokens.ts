@@ -130,11 +130,21 @@ export const motion = {
   snackbarHold: 4000,
   snackbarHoldAction: 10000,
   revealOverscan: 24, // Phase 2, DESIGN.md §4.12
-  // Launch intro, DESIGN.md §4.14 (ms from the intro's first frame unless noted)
-  launchHold: 50,
-  launchGlyphDelay: 160, // from motion start (= launchHold); glyph i adds i × staggerEntrance
-  launchExitNotBefore: 770,
-  launchMarkScale: 0.56, // final mark size / native splash mark size
+  // Launch intro v2, DESIGN.md §4.14 (ms from the intro's first frame F0 unless noted)
+  launchHold: 50, // motion (mark move, guide, dot wait) starts here
+  launchBarAt: 110, // crossbar ink starts (spring-spatial-default)
+  launchStrokeAt: 200, // main stroke ink starts
+  launchStroke: 320, // main stroke duration, easeLaunch; the dot lands at launchStrokeAt + launchStroke = 520
+  easeLaunch: [0.4, 0.2, 0.8, 0.65],
+  launchRipple: 380, // ripple duration, easeStandard
+  launchRippleGrow: 18, // dp beyond the dot radius
+  launchRippleWidth: [4, 1], // dp, start -> end
+  launchRippleAlpha: 0.55, // start alpha of now-dot, -> 0
+  launchWordAt: 560, // wordmark colour + rise start
+  launchExitNotBefore: 900,
+  launchMarkScale: 0.8, // final mark size / native splash mark size (stacked lockup)
+  launchGhost: 0.2, // guide colour = mix(bg, text, launchGhost)
+  launchGhostDot: 0.6, // dot scale while it waits to land
   launchSideMargin: 32, // dp, narrow-window clamp
   // Swipe-to-delete row, DESIGN.md §5.22 (History)
   swipeActivate: 16,

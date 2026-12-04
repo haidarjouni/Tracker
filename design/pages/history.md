@@ -54,7 +54,7 @@ Swipe in progress (row dragged left, past the delete point):
 ```
 
 - **Header block:** top app bar (§5.3) and the filter chip row form one pinned block. Both are `bg` at rest; when the list is scrolled away from its top, both take `surface` together (the §5.3 colour change, same spring). The chip row is 48 tall (chips 32 visual), horizontal padding `space-4`, chip gap `space-2`, `space-2` below it before the list. Fits 360 dp without scrolling at 1.0 font scale.
-- **List:** virtualized (FlatList, up to about 11,000 rows: 10 years × 3 metrics). Fixed row heights per font scale (measured once per scale, so the list can compute offsets without measuring rows).
+- **List:** virtualized and recycled (FlashList, up to about 11,000 rows: 10 years × 3 metrics). Row and month-header heights are measured by the list; a recycled row returns to rest for its new entry (no swipe offset, collapse or focus ring carried over).
 - **Rows:** List row §5.14, inset variant (§5.14, the same shape Settings uses): the pressable sits 8 dp inside each screen edge with `radius-sm` corners, inner padding 8, so text sits on the 16 dp gutter. Two-line, min 72. Every row is a Swipe-to-delete row (§5.22).
 - **Month headers:** 40 tall, `caption` `text-secondary` on the 16 dp gutter, sticky, `bg` fill (opaque, so rows scroll under it). The first row of a month starts directly under its header (no extra gap; the 40 dp header already separates).
 - **Order:** newest date first; within a day, weight, waist, steps (fixed order, so a day reads the same every time).
@@ -175,7 +175,7 @@ Rejected:
 
 | State | What shows |
 |---|---|
-| Loading (> 200 ms) | Only when the data provider has not loaded yet (normally it has, from the Dashboard). 6 skeleton rows (value bar 96 × 20, type bar 56 × 14, date bar 72 × 14, `radius-full` bars in `surface-sunken`) under one header bar 120 × 12. Content replaces it with a `dur-quick` fade (§5.16). Chips are live |
+| Loading | The first time the tab opens, the skeleton shows at once for one frame before the list mounts (user, 2026-12-04); it also shows while the data provider has not loaded yet (normally it has, from the Dashboard) with no 200 ms delay on that path. 6 skeleton rows (value bar 96 × 20, type bar 56 × 14, date bar 72 × 14, `radius-full` bars in `surface-sunken`) under one header bar 120 × 12. Content replaces it with a `dur-quick` fade (§5.16). Chips are live |
 | Empty, first run (All, no entries at all) | Centered in the list area: the now-dot motif (10 dp `now-dot` resting at the right end of a 120 dp `line` stroke, the logo's tail and dot), title "No entries yet", body "Everything you log shows up here, newest first.", `filled` "Log entry" (opens the sheet, new, Weight, today; the only amber fill on screen) |
 | Empty filter | Same motif. Weight: "No weight entries yet" · "Log weight to see it here." · `tonal` "Log weight". Waist: "No waist entries yet" · "Measure once a week to see your waist trend." · `tonal` "Log waist". Steps: "No steps logged yet" · "Log steps to see them here." · `tonal` "Log steps". Each opens the sheet with that type, today |
 | 1 entry | Normal list with one header and one row |

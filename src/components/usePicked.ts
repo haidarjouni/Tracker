@@ -32,13 +32,13 @@ export function usePicked<T>(value: T) {
 
   const pick = (next: T, deliver: () => void) => {
     cancel();
-    // Re-tapping the selected item still reports it (date picker reopens, theme save retries), with no snap-back.
-    const same = next === picked;
-    if (!same) setPicked(next);
+    // Re-tapping the selected item still reports it (date picker reopens, theme save retries).
+    if (next !== picked) setPicked(next);
     frame.current = requestAnimationFrame(() => {
       frame.current = null;
       deliver();
-      if (same) return;
+      // The pick differs from what the parent holds (also after a second tap on a rejected item): snap back unless adopted.
+      if (next === value) return;
       // shortcut: fixed 1 s wait for async parents, upgrade if a parent needs longer
       snap.current = setTimeout(() => {
         snap.current = null;

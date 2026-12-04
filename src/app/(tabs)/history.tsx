@@ -87,8 +87,7 @@ export default function History() {
   const [fadeEmpty, setFadeEmpty] = useState(false);
   const restoredMonths = new Set([...restored].map((k) => `m:${k.split(':')[1].slice(0, 7)}`));
 
-  // First open: the skeleton paints first, the list mounts a frame later. A hide before the frame fires cancels it
-  // and the next run schedules it again; once ready it stays ready.
+  // First open: the skeleton shows for one frame, then the list mounts (the mount blocks JS for a few hundred ms).
   const [listReady, setListReady] = useState(false);
   useEffect(() => {
     if (listReady) {
@@ -162,7 +161,10 @@ export default function History() {
   };
 
   const chooseFilter = (f: HistoryFilter) => {
-    if (f === filter) return;
+    if (f === filter) {
+      pending.cancel(); // a press on another chip may have started the pending treatment
+      return;
+    }
     setFilter(f);
     setFadeEmpty(false); // only a delete fades the empty state in (§8 row 10)
     // Same frame, no animation: a scanning control (§8).
@@ -288,10 +290,7 @@ export default function History() {
             </Animated.View>
             ) : (
             <Animated.View entering={fadeList ? FadeIn.duration(motion.durQuick) : undefined} className="flex-1">
-              <View
-                className="w-full max-w-[640px] flex-1 self-center"
-                onLayout={(e) => setListWidth(e.nativeEvent.layout.width)}
-              >
+              <View className="w-full max-w-[640px] flex-1 self-center">
                 <AnimatedFlashList
                   ref={listRef}
                   data={items}
@@ -336,29 +335,34 @@ export default function History() {
           </Animated.View>
         )}
       </View>
-      {/* Off-screen sample for the one-line fit. */}
-      {listReady && (
-        <View
-          pointerEvents="none"
-          importantForAccessibility="no-hide-descendants"
-          className="absolute left-0 top-0 opacity-0"
-        >
+      {/* Off-screen measures, mounted with the skeleton so `stacked` is right on the first list commit: the list
+          width (capped at 640 dp) and the one-line fit sample. */}
+      <View
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+        className="absolute left-0 top-0 h-0 w-full max-w-[640px]"
+        onLayout={(e) => setListWidth(e.nativeEvent.layout.width)}
+      />
+      <View
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+        className="absolute left-0 top-0 opacity-0"
+      >
         <View className="absolute left-0 top-0 flex-row" style={{ width: 10000 }}>
-            <View className="flex-row items-center gap-x-4" onLayout={(e) => setLineNeed(e.nativeEvent.layout.width)}>
-              <View className="flex-row items-center">
-                <Text className="font-sans text-title font-semibold" style={{ fontVariant: ['tabular-nums'] }}>
-                  {WIDEST.value}
-                </Text>
-                <Text className="ml-0.5 font-sans text-body-sm font-semibold">{WIDEST.unit}</Text>
-                <View className="ml-1 h-4 w-4" />
-              </View>
-              <Text className="font-sans text-body-sm font-normal" style={{ fontVariant: ['tabular-nums'] }}>
-                {WIDEST.date}
+          <View className="flex-row items-center gap-x-4" onLayout={(e) => setLineNeed(e.nativeEvent.layout.width)}>
+            <View className="flex-row items-center">
+              <Text className="font-sans text-title font-semibold" style={{ fontVariant: ['tabular-nums'] }}>
+                {WIDEST.value}
               </Text>
+              <Text className="ml-0.5 font-sans text-body-sm font-semibold">{WIDEST.unit}</Text>
+              <View className="ml-1 h-4 w-4" />
             </View>
+            <Text className="font-sans text-body-sm font-normal" style={{ fontVariant: ['tabular-nums'] }}>
+              {WIDEST.date}
+            </Text>
           </View>
         </View>
-      )}
+      </View>
       <Overlay modal={log.open}>
         <LogSheet
           key={log.n}
@@ -391,7 +395,7 @@ function MonthHeader({ label }: { label: string }) {
   );
 }
 
-// Shown only if the first read takes over 200 ms (DESIGN.md §5.16: static blocks, no shimmer).
+// First open (one frame, before the list mounts) and while the data has not loaded (DESIGN.md §5.16: static blocks, no shimmer).
 function Skeleton() {
   return (
     <View importantForAccessibility="no-hide-descendants" className="w-full max-w-[640px] self-center px-4">

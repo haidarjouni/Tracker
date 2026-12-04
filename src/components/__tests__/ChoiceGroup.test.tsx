@@ -109,6 +109,26 @@ describe('ChoiceGroup', () => {
     expect(screen.getByRole('radio', { name: 'Yesterday', checked: false })).toBeTruthy();
   });
 
+  test('a second tap on a rejected item still snaps back', async () => {
+    jest.useFakeTimers();
+    await render(group('today', () => {}));
+    await fireEvent.press(screen.getByText('Yesterday'));
+    await advance(20);
+    await fireEvent.press(screen.getByText('Yesterday'));
+    await advance(1020);
+    expect(screen.getByRole('radio', { name: 'Today', checked: true })).toBeTruthy();
+  });
+
+  test('unmounting within the frame drops onChange', async () => {
+    jest.useFakeTimers();
+    const onChange = jest.fn();
+    const view = await render(group('today', onChange));
+    await fireEvent.press(screen.getByText('Yesterday'));
+    await view.unmount();
+    await advance(2000);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   test('exposes radios', async () => {
     await render(<ChoiceGroup variant="hug" label="Date" items={items} value="today" onChange={() => {}} />);
     expect(screen.getAllByRole('radio')).toHaveLength(3);

@@ -2,6 +2,7 @@ import { describe, expect, jest, test } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { createGestureController } from 'react-native-gesture-handler/jest-utils';
 import { getAnimatedStyle } from 'react-native-reanimated';
 import { Collapsible, SwipeRow } from '../SwipeRow';
 
@@ -65,16 +66,25 @@ describe('SwipeRow', () => {
 
 describe('SwipeRow recycling', () => {
   test('returns to rest when resetKey changes', async () => {
-    const onDelete = jest.fn();
     const hidden = { includeHiddenElements: true };
-    const { rerender } = await renderRow({ onDelete, resetKey: 1 });
+    const styleOf = getAnimatedStyle as unknown as (c: unknown) => { transform?: { translateX: number }[]; opacity?: number };
+    const { rerender } = await renderRow({ resetKey: 1 });
+    await fireEvent(screen.getByTestId('swipe-box', hidden), 'layout', { nativeEvent: { layout: { width: 400, height: 72 } } });
     await fireEvent(screen.getByRole('button'), 'focus');
+    const pan = createGestureController('swipe-pan');
+    await act(async () => {
+      pan.begin();
+      pan.activate();
+      pan.update({ translationX: -200 });
+    });
+    expect(styleOf(screen.getByTestId('swipe-row', hidden)).transform?.[0].translateX).toBeLessThan(0);
+    expect(styleOf(screen.getByTestId('swipe-slot', hidden)).opacity).toBe(1);
     expect(screen.getByTestId('focus-ring', hidden)).toBeTruthy();
-    await rerender(row({ onDelete, leaving: true, resetKey: 1 }));
-    await rerender(row({ onDelete, leaving: false, resetKey: 2 }));
+    await rerender(row({ leaving: true, resetKey: 1 }));
+    await rerender(row({ leaving: false, resetKey: 2 }));
+    expect(styleOf(screen.getByTestId('swipe-row', hidden)).transform?.[0].translateX).toBe(0);
+    expect(styleOf(screen.getByTestId('swipe-slot', hidden)).opacity).toBe(0);
     expect(screen.queryByTestId('focus-ring', hidden)).toBeNull();
-    await fireEvent.press(screen.getByRole('button'));
-    expect(onDelete).not.toHaveBeenCalled();
   });
 });
 

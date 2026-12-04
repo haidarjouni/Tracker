@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useScheme } from '@/hooks/useScheme';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -37,13 +37,15 @@ export function Collapsible({
   const fade = useSharedValue(entering ? 0 : 1);
   const height = useSharedValue(0);
 
+  // Before paint: a cell freed by a delete must not show (or be measured) collapsed for another entry.
   const keyed = useRef(resetKey);
+  useLayoutEffect(() => {
+    if (keyed.current === resetKey) return;
+    keyed.current = resetKey;
+    open.set(entering ? 0 : 1);
+    fade.set(entering ? 0 : 1);
+  }, [resetKey, entering, open, fade]);
   useEffect(() => {
-    if (keyed.current !== resetKey) {
-      keyed.current = resetKey;
-      open.set(entering ? 0 : 1);
-      fade.set(entering ? 0 : 1);
-    }
     if (leaving) {
       if (reduced) {
         // Fade out, then the gap closes on the frame the fade ends.
@@ -63,7 +65,7 @@ export function Collapsible({
       open.set(withSpring(1, spring('spatialDefault')));
       fade.set(withSpring(1, spring('effectsDefault')));
     }
-  }, [leaving, entering, resetKey, reduced, open, fade]);
+  }, [leaving, reduced, open, fade]);
 
   // Natural height until measured; afterwards the measured height scaled by `open`.
   const style = useAnimatedStyle(() =>
@@ -124,16 +126,22 @@ export function SwipeRow({
     setFocused(false);
   }
 
-  // A failed delete reopens the row at rest (no slide back); so does a recycled cell for another entry.
-  const keyed = useRef(resetKey);
+  // A failed delete reopens the row at rest (no slide back).
   useEffect(() => {
-    const fresh = keyed.current !== resetKey;
-    keyed.current = resetKey;
-    if (leaving && !fresh) return;
+    if (leaving) return;
     x.set(0);
     armed.set(false);
     slot.set(0);
-  }, [leaving, resetKey, x, armed, slot]);
+  }, [leaving, x, armed, slot]);
+  // A recycled cell for another entry starts at rest, before paint (even while the old entry was leaving).
+  const keyed = useRef(resetKey);
+  useLayoutEffect(() => {
+    if (keyed.current === resetKey) return;
+    keyed.current = resetKey;
+    x.set(0);
+    armed.set(false);
+    slot.set(0);
+  }, [resetKey, x, armed, slot]);
 
   const arm = (on: boolean) => {
     'worklet';
@@ -142,6 +150,7 @@ export function SwipeRow({
   };
 
   const pan = usePanGesture({
+    testID: 'swipe-pan',
     enabled: !leaving,
     maxPointers: 1,
     // Starts after 16 dp leftward; rightward or 10 dp vertical first fails it, so the list scrolls.
@@ -181,11 +190,13 @@ export function SwipeRow({
   return (
     <Collapsible leaving={leaving} entering={entering} resetKey={resetKey}>
       <View
+        testID="swipe-box"
         pointerEvents={leaving ? 'none' : 'auto'}
         onLayout={(e) => width.set(e.nativeEvent.layout.width)}
         style={{ borderRadius: radiusDp.sm, overflow: 'hidden' }}
       >
         <Animated.View
+          testID="swipe-slot"
           importantForAccessibility="no-hide-descendants"
           style={[StyleSheet.absoluteFill, { borderRadius: radiusDp.sm }, slotStyle]}
           className="justify-center"
@@ -200,7 +211,7 @@ export function SwipeRow({
           </View>
         </Animated.View>
         <GestureDetector gesture={pan}>
-          <Animated.View style={[{ borderRadius: radiusDp.sm, overflow: 'hidden' }, rowStyle]} className="bg-bg">
+          <Animated.View testID="swipe-row" style={[{ borderRadius: radiusDp.sm, overflow: 'hidden' }, rowStyle]} className="bg-bg">
             <Animated.View style={[{ borderRadius: radiusDp.sm, overflow: 'hidden' }, pressStyle]}>
               <Pressable
                 ref={ref}

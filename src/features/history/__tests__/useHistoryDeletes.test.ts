@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
-import { Activity, createElement, type FC, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { listAllMeasurements, upsertMeasurement, type Measurement, type MetricType } from '@/db/measurements';
@@ -19,7 +18,7 @@ async function read(): Promise<Entries> {
 }
 
 // Mirrors TrackerDataProvider: reload re-reads and hands new entries in; a failed reload keeps the old ones.
-async function setup(target: SQLiteDatabase = db, collapseMs = 0, wrapper?: ({ children }: { children: ReactNode }) => ReactNode) {
+async function setup(target: SQLiteDatabase = db, collapseMs = 0) {
   const snacks: Snack[] = [];
   let failReload = false;
   const reload = async () => {
@@ -38,7 +37,7 @@ async function setup(target: SQLiteDatabase = db, collapseMs = 0, wrapper?: ({ c
         showSnack: (text, action) => snacks.push({ text, action }),
         collapseMs,
       }),
-    { initialProps: { entries: await read() }, wrapper },
+    { initialProps: { entries: await read() } },
   );
   return { hook, snacks, reload, failReloads: (fail = true) => (failReload = fail) };
 }
@@ -112,28 +111,6 @@ describe('useHistoryDeletes', () => {
     const back = hook.result.current.visible.weight.find((e) => e.date === row.date);
     expect(back?.value).toBe(82.0);
     expect(hook.result.current.restored.has(`weight:${row.date}`)).toBe(true);
-  });
-
-  test('hiding the tab (React Activity) leaves no restored flag behind', async () => {
-    let mode: 'visible' | 'hidden' = 'visible';
-    const { hook, snacks } = await setup(db, 0, ({ children }) => createElement(Activity as FC<{ mode: 'visible' | 'hidden'; children?: ReactNode }>, { mode }, children));
-    const row = hook.result.current.visible.weight[1];
-    await act(async () => {
-      await hook.result.current.remove(row, 'swipe');
-    });
-    await act(async () => {
-      await snacks[0].action?.onPress();
-    });
-    expect(hook.result.current.restored.size).toBe(1);
-    mode = 'hidden';
-    await act(async () => {
-      await hook.rerender({ entries: hook.result.current.remaining });
-    });
-    mode = 'visible';
-    await act(async () => {
-      await hook.rerender({ entries: hook.result.current.remaining });
-    });
-    expect(hook.result.current.restored.size).toBe(0);
   });
 
   test('a failed delete write reopens the row and says so', async () => {

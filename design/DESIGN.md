@@ -668,7 +668,7 @@ Shared component (`src/components/ProgressBar.tsx`). Track: `stroke-progress` li
 
 ### 5.16 Skeleton
 
-Static blocks in `surface-sunken` (`radius-sm` blocks, `radius-full` text bars) at the exact size of what they replace. No shimmer. Shown only if data takes longer than 200 ms; content replaces it with a `dur-quick` fade.
+Static blocks in `surface-sunken` (`radius-sm` blocks, `radius-full` text bars) at the exact size of what they replace. No shimmer. Shown only if data takes longer than 200 ms; content replaces it with a `dur-quick` fade. Exception (user, 2026-12-04): the History tab shows it at once for one frame on its first open, before the list mounts.
 
 ### 5.17 Inline notice (new)
 

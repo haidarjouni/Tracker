@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useScheme } from '@/hooks/useScheme';
 import Animated, {
@@ -56,11 +56,8 @@ export function Odometer({ text, value, token, tone, animate, delay, accessibili
   const [tones, setTones] = useState({ from: tone, to: tone });
   if (tone !== tones.to) setTones({ from: tones.to, to: tone });
   const t = useSharedValue(1);
-  const toned = useRef(tones);
   useEffect(() => {
-    // Only a new tone plays; a hidden tab showing again re-runs this effect with the same one.
-    if (tones.from === tones.to || toned.current === tones) return;
-    toned.current = tones;
+    if (tones.from === tones.to) return;
     t.set(0);
     t.set(animate ? withDelay(delay, withSpring(1, spring('effectsDefault'))) : 1);
   }, [tones, animate, delay, t]);

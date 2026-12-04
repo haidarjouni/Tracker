@@ -1,7 +1,7 @@
-import { Feather } from '@expo/vector-icons';
+import type { Feather } from '@expo/vector-icons';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { Pressable, Text, View, type HostInstance, type LayoutRectangle } from 'react-native';
-import { useScheme } from '@/hooks/useScheme';
+import { Text, View, type HostInstance, type LayoutRectangle } from 'react-native';
+import { schemeValue } from '@/hooks/useScheme';
 import Animated, {
   LinearTransition,
   interpolateColor,
@@ -13,6 +13,8 @@ import { mark } from '@/debug/perf';
 import { spring } from '@/motion/springs';
 import { usePress } from '@/motion/usePress';
 import { usePicked } from './usePicked';
+import { Icon } from '@/components/Icon';
+import { RipplePressable } from '@/components/RipplePressable';
 import { colors, motion, radiusDp } from '@/theme/tokens';
 
 type Item<T extends string> = {
@@ -43,7 +45,6 @@ const { mass, stiffness, damping } = motion.springSpatialFast;
 const widthChange = LinearTransition.springify().mass(mass).stiffness(stiffness).damping(damping);
 
 export function ChoiceGroup<T extends string>({ variant, label, items, value, onChange, onPick, jump, instant = true }: Props<T>) {
-  const c = colors[useScheme()];
   const local = usePicked(value);
   const picked = instant ? local.picked : value;
   const visual = variant === 'hug' ? 32 : 40;
@@ -132,11 +133,8 @@ export function ChoiceGroup<T extends string>({ variant, label, items, value, on
       )}
       <Animated.View
         pointerEvents="none"
-        className="absolute left-0 top-0 border bg-accent-container"
-        style={[
-          { height: visual, borderRadius: radiusDp.xs, borderColor: c['on-accent-container'] },
-          indicatorStyle,
-        ]}
+        className="absolute left-0 top-0 border border-accent-on-container bg-accent-container"
+        style={[{ height: visual, borderRadius: radiusDp.xs }, indicatorStyle]}
       />
       {items.map((item) => (
         <ChoiceItem
@@ -179,7 +177,6 @@ function ChoiceItem<T extends string>({
       if (!ref.current) resolve({ x: 0, y: 0 });
       else ref.current.measureInWindow((x, y, w, h) => resolve({ x: x + w / 2, y: y + h / 2 }));
     });
-  const c = colors[useScheme()];
   const { onPressIn, onPressOut, animatedStyle } = usePress({
     scale: 'compact',
     morph: true,
@@ -192,12 +189,13 @@ function ChoiceItem<T extends string>({
     outline.set(withSpring(selected ? 0 : 1, spring(selected ? 'effectsFast' : 'effectsDefault')));
   }, [selected, sel, outline]);
 
-  const labelColor = useAnimatedStyle(() => ({
-    color: interpolateColor(sel.get(), [0, 1], [c['text-secondary'], c['on-accent-container']]),
-  }));
+  const labelColor = useAnimatedStyle(() => {
+    const c = colors[schemeValue.get()];
+    return { color: interpolateColor(sel.get(), [0, 1], [c['text-secondary'], c['on-accent-container']]) };
+  });
   // Own outline, hidden while the indicator sits under this item; it morphs with the item.
   const outlineStyle = useAnimatedStyle(() => ({
-    borderColor: interpolateColor(outline.get(), [0, 1], ['transparent', c.outline]),
+    borderColor: interpolateColor(outline.get(), [0, 1], ['transparent', colors[schemeValue.get()].outline]),
   }));
 
   return (
@@ -207,7 +205,7 @@ function ChoiceItem<T extends string>({
       className={fill ? 'h-12 flex-1 justify-center' : 'h-12 justify-center'}
     >
       <Animated.View style={[{ height: visual, overflow: 'hidden', borderWidth: 1 }, outlineStyle, animatedStyle]}>
-        <Pressable
+        <RipplePressable
           role="radio"
           accessibilityLabel={item.a11yLabel ?? item.label}
           accessibilityState={{ checked: selected }}
@@ -215,15 +213,14 @@ function ChoiceItem<T extends string>({
           onPress={() => onPress(origin)}
           onPressIn={onPressIn}
           onPressOut={onPressOut}
-          android_ripple={{ color: `${c.text}1F` }}
           hitSlop={{ top: (TOUCH - visual) / 2, bottom: (TOUCH - visual) / 2 }}
           className="h-full flex-row items-center justify-center gap-x-2 px-4"
         >
-          {item.icon && <Feather name={item.icon} size={16} color={c['text-secondary']} />}
+          {item.icon && <Icon name={item.icon} size={16} color="text-secondary" />}
           <Animated.Text className="font-sans text-label font-semibold" style={labelColor}>
             {item.label}
           </Animated.Text>
-        </Pressable>
+        </RipplePressable>
       </Animated.View>
     </Animated.View>
   );

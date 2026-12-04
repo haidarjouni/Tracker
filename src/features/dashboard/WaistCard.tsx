@@ -1,7 +1,5 @@
-import { Feather } from '@expo/vector-icons';
 import { useState, type ComponentRef, type Ref } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
-import { useScheme } from '@/hooks/useScheme';
 import Animated from 'react-native-reanimated';
 import { Chart } from '@/chart/Chart';
 import { dayIndex, toPoints } from '@/chart/days';
@@ -16,9 +14,10 @@ import type { Entry } from '@/lib/stats';
 import { formatDelta, formatToGoValue, formatValue, spokenDelta, spokenValue, unitOf, unitSpoken, type Units } from '@/lib/units';
 import { waistStats } from '@/lib/waist';
 import { fadeIn, fadeOut } from '@/motion/transitions';
-import { colors } from '@/theme/tokens';
 import { announce } from '@/ui/a11y';
 import { StatView, type StatProps } from './StatView';
+import { Icon } from '@/components/Icon';
+import { RipplePressable } from '@/components/RipplePressable';
 
 type Props = {
   entries: Entry[]; // waist, date ASC, at least one
@@ -52,7 +51,6 @@ function age(date: string, today: string) {
 }
 
 export function WaistCard({ entries, goal, units, today, onEdit, onEditGoal, titleRef, editRef, goalMetaRef, animate = false, delay = 0, metaDelay = 0, land }: Props) {
-  const c = colors[useScheme()];
   const list = useWindowDimensions().fontScale >= 1.3;
   const [range, setRange] = useState<Range>('3M');
   const { latest, vsPrevious, toTarget } = waistStats(entries, goal, units);
@@ -173,17 +171,16 @@ export function WaistCard({ entries, goal, units, today, onEdit, onEditGoal, tit
             exiting={animate ? fadeOut(metaDelay) : undefined}
             className="-mr-2 shrink"
           >
-            <Pressable
+            <RipplePressable
               ref={goalMetaRef}
               role="button"
               accessibilityLabel={`Goal: ${goalWords(goal, units, true)}. Edit waist goal.`}
               onPress={onEditGoal}
-              android_ripple={{ color: `${c.text}1F` }}
               className="min-h-12 flex-row items-center gap-x-1 rounded-full px-2"
             >
               <Text className="shrink font-sans text-caption font-medium text-text-secondary">{waistGoalMeta(goal, units)}</Text>
-              <Feather name="chevron-right" size={16} color={c['text-secondary']} />
-            </Pressable>
+              <Icon name="chevron-right" size={16} color="text-secondary" />
+            </RipplePressable>
           </Animated.View>
         )}
       </View>

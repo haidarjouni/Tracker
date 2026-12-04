@@ -1,10 +1,10 @@
-import { Feather } from '@expo/vector-icons';
+import type { Feather } from '@expo/vector-icons';
 import type { ComponentProps, ComponentRef, Ref } from 'react';
-import { Pressable } from 'react-native';
-import { useScheme } from '@/hooks/useScheme';
+import type { Pressable } from 'react-native';
 import Animated from 'react-native-reanimated';
+import { Icon } from '@/components/Icon';
+import { RipplePressable } from '@/components/RipplePressable';
 import { usePress } from '@/motion/usePress';
-import { colors } from '@/theme/tokens';
 
 type Props = {
   icon: ComponentProps<typeof Feather>['name'];
@@ -15,24 +15,24 @@ type Props = {
 };
 
 export function IconButton({ icon, label, onPress, tone = 'text', ref }: Props) {
-  const c = colors[useScheme()];
   // No container, so no morph; the scale applies to the icon only.
   const { onPressIn, onPressOut, animatedStyle } = usePress({ scale: 'compact', morph: false });
 
   return (
-    <Pressable
+    <RipplePressable
       ref={ref}
       role="button"
       accessibilityLabel={label}
       onPress={onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
-      android_ripple={{ color: `${c.text}1F`, borderless: true, radius: 20 }}
+      borderless
+      rippleRadius={20}
       className="h-12 w-12 items-center justify-center"
     >
       <Animated.View style={animatedStyle}>
-        <Feather name={icon} size={24} color={tone === 'text' ? c.text : c['text-secondary']} />
+        <Icon name={icon} size={24} color={tone === 'text' ? 'text' : 'text-secondary'} />
       </Animated.View>
-    </Pressable>
+    </RipplePressable>
   );
 }

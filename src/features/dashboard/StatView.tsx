@@ -1,9 +1,8 @@
-import { Feather } from '@expo/vector-icons';
 import type { ComponentRef, ReactNode, Ref } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useScheme } from '@/hooks/useScheme';
 import { Odometer } from '@/components/Odometer';
-import { colors } from '@/theme/tokens';
+import { Icon } from '@/components/Icon';
+import { RipplePressable } from '@/components/RipplePressable';
 
 export type StatProps = {
   label: string;
@@ -26,12 +25,11 @@ export type StatProps = {
 
 // Label above value + unit, optional sub-label or link (DESIGN.md §5.6). `list`: font scale >= 1.3 row.
 export function StatView({ label, text, value, unit, token, tone, subLabel, subLink, subLinkRef, icon, animate, delay, a11yLabel, list, action }: StatProps) {
-  const c = colors[useScheme()];
   const valueRow = (
     <View className="flex-row flex-wrap items-baseline gap-x-1">
       {icon && (
         <View importantForAccessibility="no-hide-descendants" className="self-center">
-          <Feather name="check" size={16} color={c.positive} />
+          <Icon name="check" size={16} color="positive" />
         </View>
       )}
       <Odometer text={text} value={value} token={token} tone={tone} animate={animate} delay={delay} accessibilityLabel={a11yLabel} />
@@ -43,16 +41,15 @@ export function StatView({ label, text, value, unit, token, tone, subLabel, subL
     </View>
   );
   const sub = subLink ? (
-    <Pressable
+    <RipplePressable
       ref={subLinkRef}
       role="link"
       accessibilityLabel={subLink.label}
       onPress={subLink.onPress}
-      android_ripple={{ color: `${c.text}1F` }}
       className="min-h-12 justify-center self-start rounded-full"
     >
       <Text className="font-sans text-caption font-medium text-text underline">{subLink.label}</Text>
-    </Pressable>
+    </RipplePressable>
   ) : subLabel ? (
     <Text importantForAccessibility="no" className="font-sans text-caption font-medium text-text-secondary">
       {subLabel}

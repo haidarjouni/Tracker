@@ -1,7 +1,7 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState, type ReactElement, type Ref } from 'react';
 import { Text, View, type HostInstance } from 'react-native';
-import { useScheme } from '@/hooks/useScheme';
+import { schemeValue } from '@/hooks/useScheme';
 import Animated, {
   FadeIn,
   interpolateColor,
@@ -65,7 +65,6 @@ const AnimatedFlashList = Animated.createAnimatedComponent(FlashList) as unknown
 type LogState = { open: boolean; mode: 'new' | 'edit'; type: MetricType; date?: string; from: number | null; n: number };
 
 export default function History() {
-  const c = colors[useScheme()];
   const db = useSQLiteContext();
   const today = useToday();
   const units = useUnits();
@@ -110,7 +109,10 @@ export default function History() {
   });
   // The chip row is part of the header block and changes fill with the app bar (§5.3).
   const fill = useDerivedValue(() => withSpring(scrolled.get() ? 1 : 0, spring('effectsDefault')));
-  const chipsStyle = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(fill.get(), [0, 1], [c.bg, c.surface]) }));
+  const chipsStyle = useAnimatedStyle(() => {
+    const c = colors[schemeValue.get()];
+    return { backgroundColor: interpolateColor(fill.get(), [0, 1], [c.bg, c.surface]) };
+  });
 
   const [fadeEmpty, setFadeEmpty] = useState(false);
 

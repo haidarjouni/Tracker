@@ -1,7 +1,5 @@
-import { Feather } from '@expo/vector-icons';
 import { useState, type ComponentRef, type Ref } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
-import { useScheme } from '@/hooks/useScheme';
 import Animated from 'react-native-reanimated';
 import { RangeTabs } from '@/components/RangeTabs';
 import type { Measurement } from '@/db/measurements';
@@ -15,8 +13,9 @@ import type { StepsStats } from '@/lib/stats';
 import { formatSignedSteps, formatValue, spokenSignedSteps } from '@/lib/units';
 import { fadeIn, fadeOut } from '@/motion/transitions';
 import { announce } from '@/ui/a11y';
-import { colors } from '@/theme/tokens';
 import { StatView, type StatProps } from './StatView';
+import { Icon } from '@/components/Icon';
+import { RipplePressable } from '@/components/RipplePressable';
 
 type Props = {
   today: string;
@@ -62,7 +61,6 @@ const fmt = (iso: string, options: Intl.DateTimeFormatOptions) =>
 
 // Steps card (dashboard.md SP2, SP3, SP11): header with target meta, three stats, range tabs, bars chart.
 export function StepsCard({ today, entries, target, stats, onEditTarget, targetMetaRef, animate = false, delay = 0, metaDelay = 0, land }: Props) {
-  const c = colors[useScheme()];
   const list = useWindowDimensions().fontScale >= 1.3;
   // Memory only: survives tab switches, resets on app restart.
   const [range, setRange] = useState<Range>('1M');
@@ -195,17 +193,16 @@ export function StepsCard({ today, entries, target, stats, onEditTarget, targetM
           exiting={animate ? fadeOut(metaDelay) : undefined}
           className="-mr-2 shrink"
         >
-          <Pressable
+          <RipplePressable
             ref={targetMetaRef}
             role="button"
             accessibilityLabel={`Daily steps target: ${n(target)} steps. Edit target.`}
             onPress={onEditTarget}
-            android_ripple={{ color: `${c.text}1F` }}
             className="h-12 flex-row items-center gap-x-1 rounded-full px-2"
           >
             <Text className="shrink font-sans text-caption font-medium text-text-secondary">Target: {n(target)}</Text>
-            <Feather name="chevron-right" size={16} color={c['text-secondary']} />
-          </Pressable>
+            <Icon name="chevron-right" size={16} color="text-secondary" />
+          </RipplePressable>
         </Animated.View>
       </View>
       {list ? (

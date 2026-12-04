@@ -1,7 +1,8 @@
-import { Feather } from '@expo/vector-icons';
 import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useScheme } from '@/hooks/useScheme';
+import { Icon } from '@/components/Icon';
+import { RipplePressable } from '@/components/RipplePressable';
+import { schemeValue } from '@/hooks/useScheme';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   interpolateColor,
@@ -41,7 +42,6 @@ export function SwipeRow({
   resetKey,
   ref,
 }: Props) {
-  const c = colors[useScheme()];
   const reduced = useReducedMotion();
   const { onPressIn, onPressOut, animatedStyle: pressStyle } = usePress({ scale: 'wide', morph: false });
   const x = useSharedValue(0);
@@ -101,10 +101,13 @@ export function SwipeRow({
   });
 
   // Nothing is drawn behind a row at rest.
-  const slotStyle = useAnimatedStyle(() => ({
-    opacity: x.get() < 0 ? 1 : 0,
-    backgroundColor: interpolateColor(slot.get(), [0, 1], [c['surface-sunken'], c.danger]),
-  }));
+  const slotStyle = useAnimatedStyle(() => {
+    const c = colors[schemeValue.get()];
+    return {
+      opacity: x.get() < 0 ? 1 : 0,
+      backgroundColor: interpolateColor(slot.get(), [0, 1], [c['surface-sunken'], c.danger]),
+    };
+  });
   const quietIcon = useAnimatedStyle(() => ({ opacity: 1 - slot.get() }));
   const armedIcon = useAnimatedStyle(() => ({ opacity: slot.get() }));
   const rowStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
@@ -123,17 +126,17 @@ export function SwipeRow({
         >
           <View className="absolute right-6 h-6 w-6">
             <Animated.View style={[StyleSheet.absoluteFill, quietIcon]}>
-              <Feather name="trash-2" size={24} color={c['text-secondary']} />
+              <Icon name="trash-2" size={24} color="text-secondary" />
             </Animated.View>
             <Animated.View style={[StyleSheet.absoluteFill, armedIcon]}>
-              <Feather name="trash-2" size={24} color={c['on-danger']} />
+              <Icon name="trash-2" size={24} color="on-danger" />
             </Animated.View>
           </View>
         </Animated.View>
         <GestureDetector gesture={pan}>
           <Animated.View testID="swipe-row" style={[{ borderRadius: radiusDp.sm, overflow: 'hidden' }, rowStyle]} className="bg-bg">
             <Animated.View style={[{ borderRadius: radiusDp.sm, overflow: 'hidden' }, pressStyle]}>
-              <Pressable
+              <RipplePressable
                 ref={ref}
                 role="button"
                 accessibilityLabel={accessibilityLabel}
@@ -147,16 +150,16 @@ export function SwipeRow({
                 onPressOut={onPressOut}
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}
-                android_ripple={{ color: `${c.text}1F` }}
                 className="px-2"
               >
                 {children}
-              </Pressable>
+              </RipplePressable>
               {focused && (
                 <View
                   testID="focus-ring"
                   pointerEvents="none"
-                  style={[StyleSheet.absoluteFill, { borderRadius: radiusDp.sm, borderWidth: 2, borderColor: c.focus }]}
+                  className="border-2 border-focus"
+                  style={[StyleSheet.absoluteFill, { borderRadius: radiusDp.sm }]}
                 />
               )}
             </Animated.View>

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type
 import { AppState, BackHandler, StyleSheet, View, type HostInstance, type LayoutRectangle } from 'react-native';
 import { cancelAnimation, useAnimatedReaction, useDerivedValue, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { useScheme } from '@/hooks/useScheme';
+import { schemeValue, useScheme } from '@/hooks/useScheme';
 import { spring } from '@/motion/springs';
 import { motion, themeVars } from '@/theme/tokens';
 import { mark } from '@/debug/perf';
@@ -50,6 +50,9 @@ const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => r
 export function ThemeRoot({ children }: { children: ReactNode }) {
   const scheme = useScheme();
   mark(`ThemeRoot render scheme=${scheme}`);
+  // Set during render, before any child renders: worklet colours are right on a cold start in Dark and after a
+  // hot reload, not only from the next commit. Idempotent.
+  if (schemeValue.get() !== scheme) schemeValue.set(scheme);
   const ref = useRef<HostInstance>(null);
   const [size, setSize] = useState<LayoutRectangle | null>(null);
   const [cover, setCover] = useState<Cover | null>(null);

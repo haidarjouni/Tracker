@@ -42,6 +42,10 @@ const lockup = {
 };
 // PNG is 335 x 72 (3x); shown 24 dp tall.
 const LOGO = { width: (335 / 72) * 24, height: 24 };
+// Reads the scheme alone, so a theme change does not re-render the whole Dashboard.
+function Logo() {
+  return <Image source={lockup[useScheme()]} style={LOGO} contentFit="contain" accessibilityElementsHidden />;
+}
 
 // The cold-start entrance plays once per process, not on a remount.
 let entrancePlayed = false;
@@ -67,7 +71,6 @@ type FocusTarget =
 type LogState = { open: boolean; mode: 'new' | 'edit'; type: MetricType; editDate?: string; n: number };
 
 export default function Dashboard() {
-  const scheme = useScheme();
   const db = useSQLiteContext();
   const today = useToday();
   const units = useUnits();
@@ -353,7 +356,7 @@ export default function Dashboard() {
           scrolled={scrolled}
           leading={
             <View accessible accessibilityRole="header" accessibilityLabel="Tracker, dashboard">
-              <Image source={lockup[scheme]} style={LOGO} contentFit="contain" accessibilityElementsHidden />
+              <Logo />
             </View>
           }
           trailing={<IconButton ref={addRef} icon="plus" label="Log entry" onPress={() => openLog('new', 'add')} />}

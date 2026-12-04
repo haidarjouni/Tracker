@@ -1,15 +1,14 @@
-import { Feather } from '@expo/vector-icons';
 import type { ComponentRef, Ref } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
-import { useScheme } from '@/hooks/useScheme';
 import Animated from 'react-native-reanimated';
 import { goalMeta, type Goal } from '@/lib/goal';
 import type { ChangeStat, WeightStats } from '@/lib/stats';
 import { formatDeltaKg, formatKg, formatToGo, spokenDeltaKg, spokenKg, weightUnit, weightUnitSpoken, type Units } from '@/lib/units';
 import { goalWords } from '@/features/goal/goalWords';
 import { fadeIn, fadeOut } from '@/motion/transitions';
-import { colors } from '@/theme/tokens';
 import { StatView, type StatProps } from './StatView';
+import { Icon } from '@/components/Icon';
+import { RipplePressable } from '@/components/RipplePressable';
 
 type Props = {
   stats: WeightStats;
@@ -32,7 +31,6 @@ function towardWords(stat: ChangeStat, goal: Goal | null) {
 }
 
 export function WeightCard({ stats, goal, units, onEditGoal, onSetGoal, goalMetaRef, setGoalRef, animate = false, delay = 0, metaDelay = 0 }: Props) {
-  const c = colors[useScheme()];
   const list = useWindowDimensions().fontScale >= 1.3;
   const { avg7, vsLastWeek, rate4w, toTarget } = stats;
   const common = { animate, delay, list };
@@ -106,17 +104,16 @@ export function WeightCard({ stats, goal, units, onEditGoal, onSetGoal, goalMeta
             exiting={animate ? fadeOut(metaDelay) : undefined}
             className="-mr-2 shrink"
           >
-            <Pressable
+            <RipplePressable
               ref={goalMetaRef}
               role="button"
               accessibilityLabel={`Goal: ${goalWords(goal, units, true)}. Edit goal.`}
               onPress={onEditGoal}
-              android_ripple={{ color: `${c.text}1F` }}
               className="h-12 flex-row items-center gap-x-1 rounded-full px-2"
             >
               <Text className="shrink font-sans text-caption font-medium text-text-secondary">{goalMeta(goal, units)}</Text>
-              <Feather name="chevron-right" size={16} color={c['text-secondary']} />
-            </Pressable>
+              <Icon name="chevron-right" size={16} color="text-secondary" />
+            </RipplePressable>
           </Animated.View>
         )}
       </View>

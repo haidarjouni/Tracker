@@ -36,6 +36,7 @@ import { spring } from '@/motion/springs';
 import { colors, motion } from '@/theme/tokens';
 import { announce, focusElement } from '@/ui/a11y';
 import { Overlay, useSnackbar } from '@/ui/overlay';
+import { mark } from '@/debug/perf';
 
 const FILTERS: { value: HistoryFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -83,13 +84,26 @@ export default function History() {
   const [fadeEmpty, setFadeEmpty] = useState(false);
   const restoredMonths = new Set([...restored].map((k) => `m:${k.split(':')[1].slice(0, 7)}`));
 
-  // Loading skeleton only after 200 ms (§9); content then fades in.
-  const [slow, setSlow] = useState(false);
+  // First open: the skeleton paints first, the list mounts a frame later. A hide before the frame fires cancels it
+  // and the next show schedules it again; once ready, Activity keeps it ready.
+  const [listReady, setListReady] = useState(false);
   useEffect(() => {
-    if (status !== 'loading') return;
-    const t = setTimeout(() => setSlow(true), 200);
+    if (listReady) {
+      mark('history:list');
+      return;
+    }
+    mark('history:skeleton');
+    const f = requestAnimationFrame(() => setListReady(true));
+    return () => cancelAnimationFrame(f);
+  }, [listReady]);
+
+  // The first list fades in after the skeleton (§5.16); later list mounts (filter switches) stay instant.
+  const [fadeList, setFadeList] = useState(true);
+  useEffect(() => {
+    if (!listReady) return;
+    const t = setTimeout(() => setFadeList(false), 600);
     return () => clearTimeout(t);
-  }, [status]);
+  }, [listReady]);
 
   // Fixed heights per font scale, measured once from off-screen samples (history.md §3).
   const [listWidth, setListWidth] = useState(0);
@@ -250,12 +264,14 @@ export default function History() {
             <Animated.View className="h-full rounded-full bg-accent-on-container" style={pending.segmentStyle} />
           </Animated.View>
         </Animated.View>
-        {status === 'error' ? (
+        {!listReady ? (
+          <Skeleton />
+        ) : status === 'error' ? (
           <DataError title="Couldn't load your entries" onRetry={reload} />
         ) : (
           <Animated.View className="flex-1" style={pending.contentStyle}>
             {status === 'loading' ? (
-              slow && <Skeleton />
+              <Skeleton />
             ) : rowCount === 0 ? (
             <Animated.View
               key={filter}
@@ -277,7 +293,7 @@ export default function History() {
               />
             </Animated.View>
             ) : (
-            <Animated.View entering={slow ? FadeIn.duration(motion.durQuick) : undefined} className="flex-1">
+            <Animated.View entering={fadeList ? FadeIn.duration(motion.durQuick) : undefined} className="flex-1">
               <Animated.FlatList
                 ref={listRef}
                 data={items}
@@ -333,42 +349,44 @@ export default function History() {
         )}
       </View>
       {/* Off-screen samples for the fixed row and header heights and the one-line fit. */}
-      <View
-        pointerEvents="none"
-        importantForAccessibility="no-hide-descendants"
-        className="absolute left-0 top-0 opacity-0"
-        style={{ width: Math.max(listWidth - 16, 1) }}
-      >
-        <View onLayout={(e) => setRowHeight(e.nativeEvent.layout.height)}>
-          <HistoryRow
-            entry={SAMPLE}
-            goalHit={false}
-            units={units}
-            today={today}
-            stacked={stacked}
-            leaving={false}
-            onPress={() => {}}
-            onDelete={() => {}}
-          />
-        </View>
-        <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
-          <MonthHeader label="December 2026" />
-        </View>
-        <View className="absolute left-0 top-0 flex-row" style={{ width: 10000 }}>
-          <View className="flex-row items-center gap-x-4" onLayout={(e) => setLineNeed(e.nativeEvent.layout.width)}>
-            <View className="flex-row items-center">
-              <Text className="font-sans text-title font-semibold" style={{ fontVariant: ['tabular-nums'] }}>
-                {WIDEST.value}
+      {listReady && (
+        <View
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          className="absolute left-0 top-0 opacity-0"
+          style={{ width: Math.max(listWidth - 16, 1) }}
+        >
+          <View onLayout={(e) => setRowHeight(e.nativeEvent.layout.height)}>
+            <HistoryRow
+              entry={SAMPLE}
+              goalHit={false}
+              units={units}
+              today={today}
+              stacked={stacked}
+              leaving={false}
+              onPress={() => {}}
+              onDelete={() => {}}
+            />
+          </View>
+          <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
+            <MonthHeader label="December 2026" />
+          </View>
+          <View className="absolute left-0 top-0 flex-row" style={{ width: 10000 }}>
+            <View className="flex-row items-center gap-x-4" onLayout={(e) => setLineNeed(e.nativeEvent.layout.width)}>
+              <View className="flex-row items-center">
+                <Text className="font-sans text-title font-semibold" style={{ fontVariant: ['tabular-nums'] }}>
+                  {WIDEST.value}
+                </Text>
+                <Text className="ml-0.5 font-sans text-body-sm font-semibold">{WIDEST.unit}</Text>
+                <View className="ml-1 h-4 w-4" />
+              </View>
+              <Text className="font-sans text-body-sm font-normal" style={{ fontVariant: ['tabular-nums'] }}>
+                {WIDEST.date}
               </Text>
-              <Text className="ml-0.5 font-sans text-body-sm font-semibold">{WIDEST.unit}</Text>
-              <View className="ml-1 h-4 w-4" />
             </View>
-            <Text className="font-sans text-body-sm font-normal" style={{ fontVariant: ['tabular-nums'] }}>
-              {WIDEST.date}
-            </Text>
           </View>
         </View>
-      </View>
+      )}
       <Overlay modal={log.open}>
         <LogSheet
           key={log.n}

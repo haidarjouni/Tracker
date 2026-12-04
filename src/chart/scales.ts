@@ -55,7 +55,8 @@ function extent(values: number[], fallback: number): [number, number] {
 export function yScale(values: number[], goalIn: number | null): YScale {
   const goal = finite(goalIn) ? goalIn : null;
   let [lo, hi] = extent(values, goal ?? 0);
-  if (lo === hi) {
+  // Not `===`: equal dots and a float trend can differ by a few ulps.
+  if (hi - lo < 1e-9) {
     lo -= 1;
     hi += 1;
   }

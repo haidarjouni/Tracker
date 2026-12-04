@@ -7,6 +7,8 @@
 > **Steps slice (branch `feat/steps`)** adds the Steps today card, the Steps card (stats, range tabs, bars chart) and the daily steps target sheet. It is specified in its own section right after the Phase 2 changes. Where it differs from the full v1 spec (stats grid, Steps today layout, goal-hit label position), the Steps slice wins.
 >
 > **Waist (brief `docs/superpowers/specs/2026-12-03-waist-design.md`)** adds the waist prompt card and the waist card with its chart. They are specified in full in "Waist" (W1–W13) below. Where W conflicts with the full v1 spec further down, W wins. The weight card and the log card do not change.
+>
+> **Weight chart (branch `feat/weight-chart`, user decisions 2026-12-04)** adds range tabs and the `line` chart to the weight card, and reviews the rest of the card. It is specified in "Weight chart" (WC1–WC13), placed right before the Phase 1 slice. For the weight card, WC wins over the Phase 1 slice (P1–P11, which had no chart) and over the full v1 spec (§4 weight row and chart table, §8 motion #5, §9, §10, §11). Changes to the existing card are marked **PROPOSAL** in WC and apply only once the user approves each one; until then the slice's card stays as built. The log card does not change.
 
 ---
 
@@ -322,7 +324,7 @@ Save copy comes from `saveOutcome` (core-metrics spec) unchanged.
 - **Chart:** `a11yLabel` and `a11yValue` strings in SP11; swipe up/down steps bar by bar (engine). Range change announces the new summary (polite).
 - **Focus return:** log sheet from "Log steps": first save today → edit icon (the button is gone); dismissed → "Log steps". From the edit icon: saved → edit icon; delete or move → "Log steps". Target sheet → target meta (always exists). Undo → edit icon if focus was on Undo.
 - **Odometers** expose only the final value (§5.19). Decorative: the check icons, the chevron.
-- **Touch targets:** "Log steps" 48 tall, ≥ 48 wide; edit icon and target meta 48; range segments ≥ 60 × 48.
+- **Touch targets:** "Log steps" 48 tall, ≥ 48 wide; edit icon and target meta 48; range segments ≥ 48 × 48 (five segments are 57.6 wide at 360 dp).
 - **Contrast:** goal-hit label and readout word `positive` on `surface` 9.1 / 5.5; fill `data` 11.9 / 4.1 and `positive` 9.1 / 5.5 against `surface`; the track is decoration (the numbers carry the value). Light-theme below-target bars stay intentionally faint (DESIGN.md §1.3).
 - **Reduced motion:** every SP7 row has its fallback; the landing and the zoom are the engine's.
 
@@ -656,6 +658,288 @@ The days count is whole calendar days between the entry and today. "1 day ago" n
 - DECIDED (user, 2026-12-03): the Settings row label is "Waist" (settings.md §15).
 - Design call: a delete or Undo never plays the landing; only saves do (W7 f).
 - Do not decide alone: adding waist stats, a band or direction colours on the chart, a link or nag for an unset waist goal, auto-scroll after save.
+
+---
+
+## Weight chart
+
+User decisions (2026-12-04) are fixed and not repeated as open questions: the chart only (no goal-date estimate, no projection line, no new stats); maintain draws one dashed goal line at the target, as lose and gain, with no ±1 kg band; the now-dot lands by the Steps rule (SP7.6); ranges `1W 1M 3M 1Y All`, default `1M`, memory only; years of daily data are the engine's job (downsampling). The engine (`src/chart/`, contract `docs/superpowers/specs/2026-12-03-chart-engine-design.md`) is used as it is; nothing here needs an engine change. Imperial (lb) everywhere through the existing weight formatters; every comparison stays in stored kg.
+
+Changes to the existing card are marked **PROPOSAL** with their reason. The user approves or rejects each one; a rejected proposal leaves the card as built.
+
+### WC1. Summary
+
+- **Job:** answer "which way am I really trending?" in one glance: a smooth trend line through the noisy daily dots, ending on today's amber dot, with the goal line for scale. The four stats above it stay the numeric answer.
+- **Audience and scene:** the owner, every morning beside the scale, often in dim light, one hand, 10–30 s. Most visits read the card at rest; scrub and range changes are occasional (a few times a week).
+- **Mode:** Operate. The card gains no button: "Log weight" stays the screen's one amber control, and the chart's only amber is its now-dot.
+- **Design source:** `design/DESIGN.md` (§5.5 card, §5.6 stat, §5.7 range tabs, §5.16 skeleton, §4 motion, §6 chart grammar), the engine contract, and the house pattern of the Steps card (SP2–SP11) and the waist card (W2–W11).
+- **In:** range tabs, the `line` chart (trend, raw dots, goal line or pinned label, now-dot), readout and scrub strings, states, the landing wiring, accessibility, copy, the loading skeleton, and a review of the existing card (two PROPOSALs, WC13).
+- **Out:** goal-date estimate, projection line, new or changed stats, a maintain band, a persisted range, any engine change, haptics, History.
+
+### WC2. Layout and rhythm
+
+Card order is unchanged: log card → waist prompt (when due) → **weight card** → Steps today → Steps → waist card. The weight card stays hidden until the first weight entry exists (first run shows only the log card's first-run state; design call, WC13).
+
+```
+360 dp phone: card inner width 288, stat columns 138, range segments 57.6
+│ ┌─────────────────────────────────────┐ │
+│ │ Weight        Goal: lose to 78.0 kg›│ │  header row 48 (PROPOSAL A: min 48, grows)
+│ │ 7-day average        To target      │ │  space-2, stats row 1 (60)
+│ │ 82.6 kg              4.6 kg         │ │  headline / stat
+│ │                      to go          │ │
+│ │ vs last week         4-week rate    │ │  space-3, stats row 2 (60)
+│ │ −0.4 kg              −0.3 kg/wk     │ │
+│ │                                     │ │  space-5
+│ │ [ 1W ][▮ 1M ▮][ 3M ][ 1Y ][ All ]   │ │  range tabs, 40 visual in a 48 row
+│ │ Today · 82.4 kg · trend 82.6        │ │  space-3, readout row 32 (chart-owned)
+│ │                                  84 │ │
+│ │  ·  ·`~-._ ·   ·  ───────────────── │ │  3 gridlines, y labels right, no unit
+│ │ ───────────`~--.__ ·──────────── 83 │ │  plot 184
+│ │        ·      ·   `~--.._  •        │ │  trend line → 4 dp gap → amber now-dot
+│ │ - - - - - - - - - - - - Goal 78.0 kg│ │  dashed goal line (or pinned label)
+│ │ 9 Nov    16 Nov    23 Nov    30 Nov │ │  space-1, x labels 16
+│ └─────────────────────────────────────┘ │  height 544 at 1.0×
+```
+
+Vertical rhythm (padding `space-5`): header row (48) → `space-2` → stats row 1 → `space-3` → stats row 2 → `space-5` → range tabs (48 touch) → `space-3` → chart block (readout 32 + plot 184 + `space-1` + x labels 16 = 236). Stat rows are 60 (label 16 + value 28 + sub-label 16; the lead's 36 line with no sub-label is 52, so `To target` sets the row). Row 1 grows to 68 only while the lead shows "Needs this week's data". Height 20 + 48 + 8 + 60 + 12 + 60 + 20 + 48 + 12 + 236 + 20 = **544**, the same as the Steps card, so the two chart cards read as one family and their tabs and plots line up when scrolled past each other.
+
+- The stats grid, its content, colouring and sub-labels are unchanged (slice P3, §8 "Goal-direction colouring").
+- Range tabs span the full card width. At 360 dp each segment is 57.6 × 48 (meets the 48 dp minimum).
+- **Font scale ≥ 1.3:** the stats become the vertical list (label left, value right, 48 rows) in the order 7-day average, To target ("Set a goal" link under its value when no goal), vs last week, 4-week rate (DESIGN.md §5.6, unchanged). The goal meta wraps (PROPOSAL A). Range tabs stay one row (2–3 character labels). The readout may wrap to two lines (engine `min-h-8` grows). Skia axis and goal labels do not scale (engine limitation, CLAUDE.md). `headline` caps at 1.3×.
+
+### WC3. Components and props
+
+| Element | Component (DESIGN.md) | Content / props |
+|---|---|---|
+| Weight card | Card §5.5 + Stat §5.6 + Odometer §5.19 + Range tabs §5.7 + Chart §6 (`mode="line"`) | Existing card; adds range tabs and the chart under the stats. Hidden until the first weight entry (unchanged) |
+| Header, goal meta, stats, "Set a goal" | unchanged (slice P3) | Header row: PROPOSAL A |
+| Range tabs | `RangeTabs` §5.7 | `items`: `1W` "1 week" · `1M` "1 month" · `3M` "3 months" · `1Y` "1 year" · `All` "All time" (label · a11y label). `accessibilityLabel` "Weight chart range" (tablist name). `value` = the card's range state, default `1M`, in memory (survives tab switches, resets on app restart and when the card unmounts after the last entry is deleted). `onChange` sets the range and announces the new summary (WC9) |
+| Chart | `Chart` (`src/chart/`, never edited by this page) | Props in WC4. **Keyed on `today` and `units`** (design call): a midnight rollover or a unit switch remounts it instead of running the range zoom (DESIGN.md §4.9: unit changes never animate) |
+| Readout | the Steps card's `Readout` part (caption date part, body-sm 600 tabular values) | Same part, not a copy (implementer note WC12). No visual change |
+| Skeleton | Skeleton §5.16 | WC6 |
+
+No new components. No change to `Chart`, `RangeTabs`, `StatView` or `Button`.
+
+### WC4. Chart content
+
+| Prop | Value |
+|---|---|
+| `mode` | `'line'`: `data` trend line (`stroke-trend` 3), `data-raw` raw dots (4 dp; 6 dp on `1W`), amber now-dot with the 4 dp gap, dashed goal line |
+| `range` / `today` | card state / `useToday()` |
+| `values` | every weight entry (`toPoints(entries.weight)`), each converted to the display unit and **rounded as shown** (1 decimal), so a dot sits exactly at the number the readout prints |
+| `line` | `trendSeries` over the stored **kg** points, then each value converted to the display unit **without rounding** (design call): the line stays smooth, and its window math is the stat's, so with today logged the readout's "trend 82.6" equals the `7-day average` 82.6. Text rounds the trend to 1 decimal wherever it is printed or spoken |
+| `goal` | the goal target in the display unit, rounded as shown (so the line sits where its label says), or `null` |
+| `goalLabel` | "Goal 78.0 kg" / imperial "Goal 172.0 lb"; `undefined` when no goal |
+| `formatTick` | number only, no unit. Decimals are decided **per tick set** from the tick step (design call): step ≥ 1 → whole ("83"); 0.1 ≤ step < 1 → 1 decimal ("82.5"); step < 0.1 → 2 decimals ("82.45", only on near-flat `1W` data). One precision per axis, never "83 / 82.5 / 82" |
+| `renderReadout`, `a11yLabel`, `a11yValue` | WC5, WC9 |
+| `emptyText` | "Your trend line starts with your first entry." (required prop; not reachable while the card hides) |
+| `onePointText` | "Log a few more days to see your trend." |
+| `emptyRangeText` | per range (WC11) |
+| `land` | WC7.4 |
+
+- **Tick step:** the page gets it without touching the engine: `chartYScale('line', valuesInWindow, trendInWindow, goal, true)` (exported, pure, the same call the engine makes) → `ticks[1] − ticks[0]`. The window comes from `rangeWindow`, which the page already uses for the summary. In lb the step is almost always ≥ 1, so lb labels read whole.
+- **Goal line:** one dashed `chart-goal` line with its label right-aligned above it (DESIGN.md §6.2), the same for lose, gain and maintain (user decision). It joins the y domain only within one data span of the data; otherwise the engine pins "Goal 70.0 kg" to the plot's bottom edge (target below the data: usually lose) or top edge (above: usually gain), with no line. **Maintain** pins to whichever side its target is on. The y axis keeps the data's own scale.
+- **Now-dot:** on the trend line's last point, which is the day of the latest weight entry, at the **trend** value of that day (not the raw weight). When today is not logged, the dot sits left of the plot's right edge (the window always ends today); the empty strip to its right is the unlogged days, shown honestly, never extrapolated.
+- **Trend gaps:** the line breaks after 7 or more days without an entry; raw dots continue (engine).
+- **No direction colouring on the chart** (as W5): line and dots stay `data` / `data-raw` whether the trend moves toward or away from the goal. Toward / away lives in the stats, in words.
+- **Amber:** only the now-dot. The scrub marker is `chart-scrub`.
+
+### WC5. Readout, resting and scrub
+
+Format (engine row, page content): date part `caption` 500 `text-secondary` · " · " `text-secondary` · values `body-sm` 600 tabular `text`. The unit follows the raw value only; "trend" is a word inside the value run, as "avg" is on the Steps card.
+
+| Moment | Metric | Imperial |
+|---|---|---|
+| Resting, latest entry today | Today · 82.4 kg · trend 82.6 | Today · 181.7 lb · trend 182.1 |
+| Resting, latest entry yesterday (design call, the Steps pattern) | Yesterday · 82.4 kg · trend 82.6 | Yesterday · 181.7 lb · trend 182.1 |
+| Resting, latest older | Latest Sat 28 Nov · 82.4 kg · trend 82.6 | Latest Sat 28 Nov · 181.7 lb · trend 182.1 |
+| Scrub (a day with an entry) | Mon 23 Nov · 83.0 kg · trend 82.9 | Mon 23 Nov · 183.0 lb · trend 182.8 |
+| Scrub, trend null for that day | Mon 23 Nov · 83.0 kg | Mon 23 Nov · 183.0 lb |
+| One entry in total, resting | Log a few more days to see your trend. (engine `onePointText`) | same |
+| One entry in total, the dot scrubbed | Mon 30 Nov · 82.4 kg (no trend part: one entry is not a trend) | Mon 30 Nov · 181.7 lb |
+
+- The engine's trend has a value on every day that has an entry (its window holds that entry), so "trend null" should not occur; the rule is there so the readout never prints "trend —" or "trend NaN".
+- Values: raw = the rounded dot value with 1 decimal; trend = the unrounded trend rounded to 1 decimal.
+- The resting trend is the trend at the latest entry; the `7-day average` stat's window ends today. They match while today is logged and can differ when it is not. Keeping two words ("trend" in the chart, "7-day average" in the stat) is deliberate, so two different numbers never share one name (design call).
+- Scrub snaps to days with an entry; on `1Y` and `All` to the drawn (downsampled) dots. The marker sits on the trend line (engine). The readout returns to resting 1.5 s after release.
+- Overflow: the longest resting string at 1.0× and 360 dp, "Latest Wed 30 Sep · 881.8 lb · trend 881.8", is estimated at about 270 of 288 dp: one line. Above 1.0× it may wrap (WC2).
+
+### WC6. States
+
+| State | Weight card | Chart |
+|---|---|---|
+| **First run** (no weight entries) | Not rendered, no gap (unchanged; design call) | — |
+| **One entry** | Stats per slice P5 | Single amber now-dot only (no line, no raw dot); readout "Log a few more days to see your trend."; goal line or pinned label when a goal is set (flat data gets ±1 unit, so a far goal pins) |
+| **Fewer than 7 days** (2–6 entries) | `vs last week` / `4-week rate` "—" per P5 | Trend from the entries that exist (mean of 1–6 days); raw dots; normal readout |
+| **No entries in the selected range** (older entries exist; possible on `1W` `1M` `3M` `1Y`, never on `All`) | Stats unchanged (they read the last 7 / 14 / 28 days, not the range) | Baseline + centred "No weight entries in the last week" (per range, WC11); no gridlines, goal line or now-dot (engine); x labels stay; tabs stay active |
+| **Goal not set** | No meta; `To target` "—" + "Set a goal"; nothing coloured (unchanged) | No goal line, no label |
+| **Goal far outside the data** | unchanged | Pinned "Goal 70.0 kg" at the bottom edge (lose), top edge (gain), or the target's side (maintain); no line; y axis keeps the data scale |
+| **Goal reached** | `To target` "Reached" + check, lead `positive` (unchanged) | Nothing extra: the trend sits at or past the dashed line |
+| **Today not logged** | Log card A above | Readout "Yesterday · …" or "Latest Sat 28 Nov · …"; now-dot on the latest entry, left of the right edge |
+| **Gap of 7+ days** | per stats rules | Trend breaks; dots continue |
+| **Years of data** | — | Engine downsampling on `1Y` / `All`; scrub snaps to drawn dots |
+| **Loading** (read slower than the 500 ms splash cap) | Skeleton in the card's real shape (design call; stat-block layout is PROPOSAL B): title bar 120 × 16 (`radius-full`) → stat blocks → `space-5` → tabs track full width × 40 (`radius-full`) → `space-3` → chart block full width × 236 (`radius-sm`); all `surface-sunken`, static, no shimmer; total 544 | Content replaces it with the `dur-quick` fade (§5.16); the cards below do not move because the heights match |
+| **Midnight / resume** | Stats update without motion | Chart remounts (keyed on `today`): no zoom; "Today" becomes "Yesterday" without motion |
+| **Unit change** (made in Settings) | Values in the new unit on return, no motion (Q2) | Chart remounts (keyed on `units`): no zoom, ever, even if the screen was not frozen while hidden |
+| **Database error** | The dashboard error block replaces everything (§9) | |
+
+Overflow at 360 dp: stats as slice P5 ("881.8 lb", "−27.3 lb/wk" wrap the unit, never truncate). Goal label longest "Goal 881.8 lb" (Skia caption, about 80 dp).
+
+### WC7. Motion
+
+Gate (find-animation-opportunities): the card is read every morning, so nothing on it moves on app open, resume, tab return or unit change except the existing cold-start entrance. Weight is logged about once a day, so the landing is "occasional" with a named purpose (state indication: it shows where today's number moved the trend). Range changes and scrub are occasional and engine-owned. **No new motion is added:** the weight chart reuses the engine's zoom, crossfade and landing, `Rise`, and `delays()`. t = 0 is the moment the write resolves (Undo: the restore write).
+
+#### WC7.1 Events (plugs into `delays(cause, aboveChanged)`)
+
+| Event | `delays()` | Log card | Stats | Landing | Snackbar |
+|---|---|---|---|---|---|
+| "Log weight" (log card), first save today (A → B) | `sheet`, true | A → B at 100 (P7.2 a) | 160 | **at 160** | none |
+| `+` → Today, today not logged | `sheet`, true | A → B at 100 | 160 | **at 160** | none |
+| `+` → Today or edit icon, today's value changed (stays B) | `sheet`, false | odometer at 100 (S7) | 100 | **at 100** | none |
+| Backdate newer than the latest entry (today not logged, e.g. Yesterday when the last log is 3 days old) | `sheet`, false | sub-line crossfades at 100 (P7.2 d) | 100 | **at 100** | 200 |
+| Save over the latest entry's own day (not today) with a new value | `sheet`, false | sub-line crossfades if its text changed | 100 | **at 100** | 200 |
+| Backdate older than the latest entry | `sheet`, false | unchanged | 100 | none: the new dot and the trend change appear at once | 200 |
+| Edit that moves today's entry to another day | `sheet`, true | B → A at 100 (P7.2 e) | 160 | none (moves never land; design call, SP7.6) | 200 |
+| Same value saved again | — | nothing moves | — | none | none |
+| Undo of a deleted entry that was the latest | `undo` | A → B at 0 if it was today's (U2) | 60 | **at 60** | — |
+| Undo of a deleted older entry | `undo` | — | 60 | none | — |
+| Goal saved / cleared / undone from the goal meta | as P7.4 | — | G3/G4 at 160 (Undo 60) | none; the engine moves the goal line and y domain on the reload render (≈ 0) and crossfades the labels, as W-G5 | Clear: 200 |
+
+Budget: the longest sequence (first save today) is at rest at about 160 + 195 = 355 ms, inside the ~450 ms budget.
+
+#### WC7.2 The card appears or leaves
+
+- **First weight save ever:** the log card switches at 100 (P7.2 b) and the weight card **enters** at 160 (`Rise`: opacity `spring-effects-default` + rise `entrance-rise` → 0 `spring-spatial-default`). The chart mounts inside it already in its one-point state: one amber dot, no landing (the engine never lands on mount). At rest ≈ 355 ms. Reduced motion: the card appears.
+- **Undo that restores the only entry:** the card re-enters at 60 (U3), chart in the one-point state, no landing.
+- **Deleting the last entry:** the card exits at 100 (D5: opacity → 0, `spring-effects-fast`, then removed; Steps today and the cards below move up with the existing layout transition). The chart leaves with the card; it does not empty out first.
+- **Deleting the latest entry, others remain:** stats at 100, or 160 when today's entry was deleted (log card B → A). The trend now ends on the previous entry and the now-dot jumps there instantly: **no landing**, nothing arrived. If the y domain changes, the engine zooms it at once, behind the closing sheet.
+- **Cold start:** the card enters at its stagger slot (SP7.1 / W7 e), chart fully drawn inside it. No draw-on.
+
+#### WC7.3 Range change (engine)
+
+| Element | Property | Token | Reduced motion |
+|---|---|---|---|
+| Range tabs thumb | translateX + width | `spring-spatial-fast` | instant |
+| Plot (line, dots, gridlines, now-dot) | matrix zoom to the new window and y domain; stroke stays 3 dp | `spring-spatial-default` | `dur-quick` crossfade of the new state |
+| Y, x and goal labels | crossfade old → new | `dur-quick`, `ease-standard` | same crossfade |
+| Readout | resting text of the new range, instant; a running scrub is cleared | — | — |
+
+TalkBack announces the new summary (polite, WC9).
+
+#### WC7.4 Landing (`land`)
+
+`land = { key, delay }`, the weight chart's **own** counter (a steps or waist event never lands the weight chart). The Dashboard bumps it **only** when a weight save or a weight Undo makes or changes the **latest** weight entry: today's first save; a changed value on the latest entry's day; a backdated save newer than the latest; the Undo of a deleted latest entry. `delay` = that event's `stats` delay (WC7.1). Never on mount, resume, tab return, import, delete, move, an older backdate, the same value, a goal change, a target change or a unit change. The engine draws the landing: the trend's last segment grows from the previous trend point to the new one (`spring-spatial-default`), the now-dot scales 0.4 → 1 (`spring-spatial-default`) and fades 0 → 1 (`spring-effects-default`). Reduced motion: the engine skips it; the dot is simply there.
+
+#### WC7.5 Reduced motion
+
+Every row above has its fallback: card entrance and exit instant, stats instant swap, landing skipped, range zoom → `dur-quick` crossfade, thumb instant, snackbar `dur-quick` fade. Scrub marker: opacity only (engine).
+
+#### WC7.6 Must not animate (gate rejections)
+
+- Line draw-on at app open, tab return or after a range change (read daily; it delays reading).
+- Raw dots fading, growing or staggering in, on any event. Data the user reads is drawn at once; the landing is the chart's only save motion.
+- A "new dot" pop or highlight for an older backdate (the latest point did not change).
+- Any pulse, glow or breathing on the now-dot (decoration on a working chart).
+- A celebration when the trend crosses the goal line (the "Reached" check and green are the signal; §4.13 stays the only celebration).
+- The chart on a midnight rollover or a unit change (remounts, DESIGN.md §4.9).
+- An odometer or count in the readout while scrubbing (text swaps instantly; scrub tracks the finger 1:1).
+- Auto-scroll to the chart after a save (moves the page under the user's eyes).
+- A stagger between the stats and the chart, or inside the stats grid.
+
+### WC8. Snackbars and announcements
+
+Unchanged from slice P8. One addition: a range change announces the new chart summary (polite). No new snackbar.
+
+### WC9. Accessibility
+
+- **Focus order:** … log card → waist prompt (if shown) → **weight card**: title "Weight" (header) → goal meta, if set → `7-day average` → `To target` (then "Set a goal" when no goal) → `vs last week` → `4-week rate` → range tabs ("1 week" … "All time", selected state) → chart → Steps today → …
+- **Range tabs:** role `tablist`, name "Weight chart range"; tabs "1 week", "1 month", "3 months", "1 year", "All time".
+- **Chart:** one element, role `adjustable`; swipe up / down steps entry by entry (the drawn dots on `1Y` / `All`); tap and adjustable actions are the non-drag alternative (WCAG 2.5.7).
+- **Chart label (summary):**
+  - Two or more entries in the range: "Weight, last month. Trend from 83.4 to 82.6 kilograms, down 0.8. Goal 78.0 kilograms." Imperial: "Weight, last month. Trend from 183.9 to 182.1 pounds, down 1.8. Goal 172.0 pounds." "From" is the first trend point in the range, "to" the last, both 1 decimal; the change is the difference of those two spoken numbers ("down 0.8" / "up 0.3" / "no change"), so the sentence always adds up. Range words: last week · last month · last 3 months · last year · all time. The goal sentence only when a goal is set (lose, gain and maintain alike, matching the visible label).
+  - One entry in the range: "Weight, last week. One entry, 82.4 kilograms. Goal 78.0 kilograms." (imperial "… One entry, 181.7 pounds. Goal 172.0 pounds.")
+  - Empty range: "Weight, last week. No entries in this range." No goal sentence, because nothing is drawn (design call, as W9).
+- **Chart value:**
+  - Resting: "Today, 82.4 kilograms, trend 82.6" · "Yesterday, 82.4 kilograms, trend 82.6" · "Latest, Saturday 28 November, 82.4 kilograms, trend 82.6". Imperial: "Today, 181.7 pounds, trend 182.1".
+  - Selected: "Monday 23 November, 83.0 kilograms, trend 82.9" · imperial "Monday 23 November, 183.0 pounds, trend 182.8".
+  - One entry in total, or a null trend: no trend part ("Monday 30 November, 82.4 kilograms").
+- **Range change:** announce the new range's summary (polite), as Steps and Waist.
+- **Stats, goal meta, "Set a goal", focus return after sheets:** unchanged (slice P9).
+- **Touch targets:** range segments 57.6 × 48 at 360 dp (≥ 60 wide from 372 dp up); goal meta 48; the whole plot is the scrub area.
+- **Contrast** (tokens only, DESIGN.md §1.3): trend `data` 11.9 / 4.1, now-dot 10.0 / 3.2, goal line and label `chart-goal` 7.6 / 6.5 on `surface`. Light-theme raw dots stay intentionally faint (2.4): the trend line carries the reading, and every day's number is in the readout and the chart value.
+- **Colour is never alone:** the goal is a dashed line with a text label; direction is in the stats' signs and words.
+- **Reduced motion:** WC7.5.
+
+### WC10. Responsive, font scale, themes
+
+- **Compact (360–599 dp):** as sketched. At ≥ 600 dp the column is 640 wide and the card is unchanged, with wider segments and a wider plot.
+- **Font scale:** WC2.
+- **Light and dark:** semantic tokens only. Dark (the morning-in-dim-light reference): mint trend on `surface`, deep-teal raw dots, amber now-dot. Light: deep-teal `data` line, faint `data-raw` dots, deep-amber now-dot, `chart-goal` grey dashes. No new colour. The light range-tab thumb border is still the open DESIGN.md §5.7 item (WC13).
+
+### WC11. UX copy
+
+| Where | Metric | Imperial |
+|---|---|---|
+| Range tabs (visible · TalkBack) | 1W 1M 3M 1Y All · 1 week, 1 month, 3 months, 1 year, All time · tablist "Weight chart range" | same |
+| Readout, resting | Today · 82.4 kg · trend 82.6 · Yesterday · 82.4 kg · trend 82.6 · Latest Sat 28 Nov · 82.4 kg · trend 82.6 | Today · 181.7 lb · trend 182.1 · Yesterday · 181.7 lb · trend 182.1 · Latest Sat 28 Nov · 181.7 lb · trend 182.1 |
+| Readout, scrub | Mon 23 Nov · 83.0 kg · trend 82.9 · (no trend) Mon 23 Nov · 83.0 kg | Mon 23 Nov · 183.0 lb · trend 182.8 · Mon 23 Nov · 183.0 lb |
+| Goal label | Goal 78.0 kg | Goal 172.0 lb |
+| Y ticks | 83 · 82.5 · 82.45 (precision per tick set, no unit) | 184 · 182 · 180 |
+| `onePointText` | Log a few more days to see your trend. | same |
+| `emptyText` (not reachable) | Your trend line starts with your first entry. | same |
+| `emptyRangeText` | 1W No weight entries in the last week · 1M No weight entries in the last month · 3M No weight entries in the last 3 months · 1Y No weight entries in the last year · All (never shown) No weight entries yet | same |
+| Chart label | Weight, last month. Trend from 83.4 to 82.6 kilograms, down 0.8. Goal 78.0 kilograms. · Weight, last week. One entry, 82.4 kilograms. Goal 78.0 kilograms. · Weight, last week. No entries in this range. | Weight, last month. Trend from 183.9 to 182.1 pounds, down 1.8. Goal 172.0 pounds. · Weight, last week. One entry, 181.7 pounds. Goal 172.0 pounds. · Weight, last week. No entries in this range. |
+| Chart value | Today, 82.4 kilograms, trend 82.6 · Latest, Saturday 28 November, 82.4 kilograms, trend 82.6 · Monday 23 November, 83.0 kilograms, trend 82.9 | Today, 181.7 pounds, trend 182.1 · Latest, Saturday 28 November, 181.7 pounds, trend 182.1 · Monday 23 November, 183.0 pounds, trend 182.8 |
+| Card, stats, snackbars, announcements | unchanged (slice P10, Q2) | unchanged (settings.md §11.2) |
+
+Dates follow the device locale (examples en-GB). Imperial examples use 82.4 kg = 181.7 lb, 82.6 = 182.1, 83.0 = 183.0, 82.9 = 182.8, 83.4 = 183.9, 78.0 = 172.0.
+
+### WC12. Implementer notes
+
+- `WeightCard` gets `today`, `entries` (weight, date ASC) and `land`; it holds `range` (`useState<Range>('1M')`) like `StepsCard`. Range tabs and chart sit under the stats, `mt-5` then `mt-3`, as the Steps card.
+- Chart key: today + "|" + units (one string), so either change remounts it.
+- Move the Steps card's private `Readout` to `src/features/dashboard/Readout.tsx` and use it in both cards (no visual change).
+- `eventMotion()` (`src/lib/dashboardMotion.ts`): `lands` becomes true for weight by the same rule as steps (save: not a move, value changed, date ≥ the previous latest; undo: the restored row was the latest). Extend its tests. `index.tsx` keeps a second counter for weight, bumped with `landAt`-style code at the event's `stats` delay.
+- Tick precision via the exported `chartYScale` + `rangeWindow` (WC4); trend from kg via `trendSeries`, converted without rounding.
+- Skeleton (`Skeleton()` in `index.tsx`): the weight block gets the tabs track and chart block (WC6), and PROPOSAL B if approved.
+- No change to `src/chart/`.
+- **Check by hand** (first use of `line` mode on a device): both themes; trend + dots + now-dot gap; goal line, pinned label for lose (bottom), gain (top) and a far maintain target; y-tick precision on `1W` with near-flat data; scrub readout in kg and lb; range zoom across all five ranges, including `All` with years of data; landing after "Log weight", after an edit of today and after Undo; no landing after an older backdate, a delete or a move; no zoom after a unit change or past midnight; one-point and empty-range states; font scale 1.3 and 2.0; the goal label not colliding with a y label (engine; report only).
+
+### WC13. Proposals, design calls and open decisions
+
+**User review (2026-12-04):** PROPOSAL A and PROPOSAL B accepted; every design call below accepted (call 5, "Yesterday", confirmed on its own); the range-segment wording is corrected to the 48 dp minimum.
+
+**PROPOSALs (accepted):**
+
+- **PROPOSAL A: header row grows instead of a fixed 48.** The weight header is `h-12`; the waist card's is `min-h-12`. At large font scales a long goal meta ("Goal: maintain 881.8 lb" at 2.0×) wraps to two lines and a fixed 48 row clips it. With `min-h-12` (row and meta pressable) the row stays 48 at 1.0× and grows when the text wraps. No change at normal sizes.
+- **PROPOSAL B: skeleton stat blocks in the 2 × 2 grid.** Today's weight skeleton draws four 64 × 28 blocks in one wrapping row, which wraps 3 + 1 at 360 dp and matches no real stat position. Placing them at the four value positions (two per row, row height 60, `space-3` between) lets the loaded stats fade in exactly where their blocks were.
+
+**Design calls:**
+
+1. The weight card stays hidden on first run; the log card's first-run state is the call to action (no empty chart under it saying the same thing; matches Steps and Waist).
+2. Raw values and the goal are rounded as shown; the trend is computed from stored kg and converted without rounding, and rounded only in text (WC4).
+3. Y-tick precision is one per tick set: whole numbers, 1 decimal when the step is under 1, 2 decimals when it is under 0.1 (WC4).
+4. The chart is keyed on `today` and `units`, so neither a midnight rollover nor a unit switch can zoom it.
+5. The readout says "Yesterday · …" when the latest entry is yesterday (the Steps card's daily-cadence pattern), "Latest Sat 28 Nov · …" when older.
+6. The readout and chart value keep the word "trend" (not "avg"): the resting trend is at the latest entry, while the `7-day average` stat ends today, so the two numbers can differ and must not share a name.
+7. With one entry in total, the scrubbed readout and the chart value drop the trend part.
+8. A move never lands, as SP7.6 (the brief's rule did not list moves either way).
+9. Landing delays follow `delays()`: 160 when the log card switches, 100 otherwise, 60 on Undo (WC7.1).
+10. The weight chart has its own landing counter.
+11. The empty-range chart label has no goal sentence (nothing is drawn).
+12. The resting chart value uses "Latest, Saturday 28 November, …" (the waist form).
+13. The summary's change is the difference of the two spoken trend values.
+14. Maintain's pinned goal label goes to the side the target is on.
+15. No direction colouring on the chart.
+16. The loading skeleton grows to the card's real 544 height (tabs track + chart block), so the cards below do not jump when content replaces it.
+
+**Open items for the user (not blocking):**
+
+- Range-segment rule: corrected (user, 2026-12-04) in §10 and SP9 to ≥ 48 × 48; five segments are 57.6 × 48 at 360 dp.
+- DESIGN.md §3.1 lists `space-6` as the "space above a card's chart block", but all three chart cards use `space-5` above the tabs and `space-3` above the chart (§6 rhythm). A documentation mismatch only; nothing in this spec uses `space-6`.
+- Engine behaviour to accept, not change (as for Steps): a data change that moves the y domain (a new low, a goal set) zooms at once on the reload render, not at the choreography delay; a wrapped readout at large font can change height between resting and scrubbing; Skia labels do not scale.
+- The light-theme range-tab thumb border (2.6:1, DESIGN.md §5.7 open item) is still open.
+- Do not decide alone: a goal-date estimate, a projection line, a maintain band, new or removed stats, a persisted range.
 
 ---
 
@@ -1159,7 +1443,7 @@ Overflow and ranges:
   - Progress bar: role `progressbar`, "Steps today, 6,240 of 10,000, 62 percent." Goal hit: "Steps today, 12,480 of 10,000, goal hit."
   - Decorative: logo graphic inside the header label, check icons beside "Reached"/"Goal hit" hidden from TalkBack.
 - **Announcements:** after a save, the snackbar text is a polite live region ("Weight saved: 82.4 kilograms for today"). Range change announces the new chart summary (polite).
-- **Touch targets:** all 48 × 48 dp minimum; range tab segments ≥ 60 × 48; chart scrub area is the whole plot.
+- **Touch targets:** all 48 × 48 dp minimum; range tab segments ≥ 48 × 48 (five segments are 57.6 wide at 360 dp); chart scrub area is the whole plot.
 - **Non-drag alternative:** tap-to-place marker and TalkBack adjustable actions (WCAG 2.5.7).
 - **Reduced motion:** every motion row above has its fallback.
 - **Font scale:** to 200% for body; display sizes capped at 1.3×; layouts reflow as in §7.

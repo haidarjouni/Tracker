@@ -1,56 +1,85 @@
-# Welcome to your Expo app 👋
+# Tracker
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A simple Android app that tracks your body weight, waist and daily steps, and shows you which way you are really trending.
 
-## Get started
+- **Weight**, logged daily: a 7-day trend line over your daily weigh-ins, the 7-day average, the change vs last week, a 4-week rate and the distance to your goal.
+- **Waist**, logged weekly: latest vs previous, progress to a target, and a reminder when a week has passed.
+- **Steps**, logged daily: today against your daily target, daily bars, the 7-day average and the days you hit your goal.
+- **Goals**: lose, gain or maintain a weight; lose or maintain a waist size; a daily step target.
+- **Charts** for every metric, with ranges from one week to all time. Touch a chart to read any day.
+- **History** of every entry: edit, backdate, or swipe to delete (with Undo).
+- kg / lb and cm / in, light and dark theme.
 
-1. Install dependencies
+## Private and offline
 
-   ```bash
-   npm install
-   ```
+Tracker has no account, no server, no ads and no tracking. It works with no internet connection. Your data is stored only on your phone. To keep it safe or move it to a new phone, use **Settings › Backup**: export writes one JSON file to a folder you choose, and import reads it back.
 
-2. Start the app
+## Install (Android)
 
-   ```bash
-   npx expo start
-   ```
+1. On your phone, open the [latest release](https://github.com/haidarjouni/Tracker/releases/latest) and download `tracker-<version>.apk`.
+2. Open the file. Android asks you to allow installs from your browser or file manager the first time: allow it.
+3. Tap **Install**, then open Tracker.
 
-In the output, you'll find options to open the app in a
+It needs Android 7.0 or newer and works on any Android phone that meets that.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+**Updates**: download the new APK and install it over the old one. Your data stays. Every official release is signed with the same key, so updates install cleanly. To get notified of new versions, add this repository's URL to [Obtainium](https://github.com/ImranR98/Obtainium).
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+**iOS**: not tested. The code is cross-platform, but nobody has built or run it on an iPhone yet, so expect rough edges if you try.
 
-## Get a fresh project
+## What's next
 
-When you're ready, run:
+Tracker is growing. A strength-training log (workouts, sets, reps) is planned for the same app, and more updates will follow. Watch the repository to hear about them.
+
+## Build it yourself
+
+You need [Node.js](https://nodejs.org) 22.13 or newer, JDK 17 and the Android SDK (easiest through [Android Studio](https://developer.android.com/studio)), with `ANDROID_HOME` pointing at the SDK.
 
 ```bash
-npm run reset-project
+git clone https://github.com/haidarjouni/Tracker.git
+cd Tracker
+npm ci
+npx expo prebuild --platform android --no-install
+cd android
+./gradlew app:assembleRelease          # Windows: .\gradlew.bat app:assembleRelease
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+The APK is in `android/app/build/outputs/apk/release/app-release.apk`. It is signed with a test key, so it installs and works, but it cannot update the official release (or the other way round). Uninstall one before installing the other, after exporting a backup.
 
-### Other setup steps
+To sign with your own key, add these to `~/.gradle/gradle.properties` (outside the repository; use forward slashes in the path):
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```properties
+TRACKER_UPLOAD_STORE_FILE=C:/path/to/your-release.jks
+TRACKER_UPLOAD_KEY_ALIAS=your-alias
+TRACKER_UPLOAD_STORE_PASSWORD=...
+TRACKER_UPLOAD_KEY_PASSWORD=...
+```
 
-## Learn more
+The config plugin in `plugins/withReleaseSigning.js` adds them to the build on prebuild. If any of the four is missing, the build prints a warning and signs with the test key.
 
-To learn more about developing your project with Expo, look at the following resources:
+### Development
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+APP_VARIANT=development npx expo run:android   # PowerShell: $env:APP_VARIANT='development'; npx expo run:android
+npx expo start                                 # Metro only, once the dev build is installed
+npm test                                       # Jest
+npx tsc --noEmit                               # typecheck
+npx expo lint                                  # lint
+```
 
-## Join the community
+The development build installs as a separate app, **Tracker Dev** (`com.haidarjouni.tracker.dev`), next to the release app, so development never touches your real data.
 
-Join our community of developers creating universal apps.
+### Windows notes
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+If your Windows user folder has a space in its name, native builds can fail. These fixes help:
+
+- `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\some\path\without\spaces`
+- Point `ANDROID_HOME` at a path without spaces, for example through a junction.
+- Use CMake 4.x from the SDK Manager. Set `cmake.dir` in `android/local.properties`, and set `CMAKE_POLICY_VERSION_MINIMUM=3.5` in the environment.
+
+## Built with
+
+[Expo](https://expo.dev) SDK 58, React Native, TypeScript, SQLite (`expo-sqlite`), [Skia](https://shopify.github.io/react-native-skia/) charts, Reanimated and NativeWind.
+
+## License
+
+[MIT](LICENSE)

@@ -58,8 +58,9 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
 
   const end = () => {
     mark(`cover end opened=${opened.current}`);
+    // No r.set(0) here: the cover is still drawn until React removes it, and a zero hole would show the whole
+    // old snapshot for a frame. The next reveal resets r before it mounts its cover.
     cancelAnimation(r);
-    r.set(0);
     setCover((c) => {
       c?.image.dispose();
       return null;
@@ -89,6 +90,7 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
         Math.hypot(size.width - origin.x, size.height - origin.y),
       );
       opened.current = false;
+      r.set(0);
       mark(`cover on from=${from}`);
       setCover({ ...origin, image, from, corner });
       // Two frames: the overlay is on screen before anything changes under it.

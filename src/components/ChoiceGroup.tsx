@@ -33,6 +33,8 @@ type Props<T extends string> = {
   onPick?: (v: T) => void;
   // The indicator jumps instead of sliding (a theme reveal covers the change, DESIGN.md §5.18).
   jump?: boolean;
+  // false: no local pick; `onChange` runs inside the press and the indicator follows `value` (the theme reveal snapshots first).
+  instant?: boolean;
 };
 
 const TOUCH = 48;
@@ -40,9 +42,10 @@ const { mass, stiffness, damping } = motion.springSpatialFast;
 // Selected label changes width (Other date -> "Tue 24 Nov"): item and indicator move on the same spring.
 const widthChange = LinearTransition.springify().mass(mass).stiffness(stiffness).damping(damping);
 
-export function ChoiceGroup<T extends string>({ variant, label, items, value, onChange, onPick, jump }: Props<T>) {
+export function ChoiceGroup<T extends string>({ variant, label, items, value, onChange, onPick, jump, instant = true }: Props<T>) {
   const c = colors[useScheme()];
-  const { picked, pick } = usePicked(value);
+  const local = usePicked(value);
+  const picked = instant ? local.picked : value;
   const visual = variant === 'hug' ? 32 : 40;
   const [layouts, setLayouts] = useState<Partial<Record<T, LayoutRectangle>>>({});
   // `fill` stacks vertically when a label no longer fits its equal share on one line (measured, §5.18).
@@ -145,7 +148,8 @@ export function ChoiceGroup<T extends string>({ variant, label, items, value, on
           onPress={(origin) => {
             mark(`choice:${item.label}`);
             onPick?.(item.value);
-            pick(item.value, () => onChange(item.value, origin));
+            if (instant) local.pick(item.value, () => onChange(item.value, origin));
+            else onChange(item.value, origin);
           }}
           onLayout={(l) => setLayouts((prev) => ({ ...prev, [item.value]: l }))}
         />

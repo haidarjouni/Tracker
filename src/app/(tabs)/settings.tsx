@@ -353,7 +353,7 @@ export default function Settings() {
           >
             <SectionHeader label="Appearance" first />
             <View className="mt-2">
-              <ChoiceGroup variant="fill" label="Theme" items={THEMES} value={theme} onChange={chooseTheme} jump={revealing || importJump} />
+              <ChoiceGroup variant="fill" label="Theme" items={THEMES} value={theme} onChange={chooseTheme} instant={false} jump={revealing || importJump} />
             </View>
             <SectionHeader label="Units" />
             <View className="mt-2">

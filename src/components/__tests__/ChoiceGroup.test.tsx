@@ -98,6 +98,17 @@ describe('ChoiceGroup', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
+  test('instant={false} calls onChange synchronously and does not mark the item before value changes', async () => {
+    const onChange = jest.fn();
+    await render(
+      <ChoiceGroup variant="hug" label="Date" items={items} value="today" onChange={onChange} instant={false} />,
+    );
+    await fireEvent.press(screen.getByText('Yesterday'));
+    expect(onChange).toHaveBeenCalledWith('yesterday', expect.any(Function));
+    expect(screen.getByRole('radio', { name: 'Today', checked: true })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Yesterday', checked: false })).toBeTruthy();
+  });
+
   test('exposes radios', async () => {
     await render(<ChoiceGroup variant="hug" label="Date" items={items} value="today" onChange={() => {}} />);
     expect(screen.getAllByRole('radio')).toHaveLength(3);

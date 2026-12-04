@@ -119,7 +119,7 @@ Every text uses `font-sans` (Manrope) explicitly.
 | `+` | `text` icon | ripple + icon `press-scale` | ring | n/a | n/a |
 
 Behaviour:
-- **Filter change:** the list content swaps on the same frame and the list jumps to its top (no scroll animation, no transition: a scanning control, used repeatedly). The chip indicator slides as every Choice group does. TalkBack announces "Showing waist entries, 14 entries" (All: "Showing all entries, 412 entries"; one: "1 entry").
+- **Filter change:** (a slow build adds the pending state of "Filter pending state", option C.) The list content swaps on the same frame and the list jumps to its top (no scroll animation, no transition: a scanning control, used repeatedly). The chip indicator slides as every Choice group does. TalkBack announces "Showing waist entries, 14 entries" (All: "Showing all entries, 412 entries"; one: "1 entry").
 - **Row tap:** opens the log sheet in edit mode for that row's type and date. The sheet opening dismisses a visible snackbar (DESIGN.md §5.13), which ends any running Undo window.
 - **`+`:** log sheet in new mode, type = active filter (All → Weight), date today. The sheet's own type tabs still work.
 - **Saves from History:** a value-only edit changes the row in place (instant text swap, no roll, no highlight); no snackbar, TalkBack "Weight updated: 82.4 kilograms for Monday 30 November." An edit that moves the entry to another day, and a new entry for a past day, re-sort the list (rows are not tracked or highlighted) and show the log sheet's snackbar ("Weight updated: 82.4 kg for Mon 30 Nov", "Waist saved: 91.0 cm for yesterday"). A new entry for today appears at the top with no snackbar and is announced only, as on the Dashboard (DESIGN.md §5.13 rule).
@@ -236,3 +236,61 @@ Settled 2026-12-03 (user): All is the default filter, kept in memory only; type 
 - ASSUMPTION: the delete point (40% of the row width, about 158 dp on a 412 dp phone) and the fling rule (≥ 1.0 dp/ms leftward after ≥ 20%) are first values. Tune on device; change them only in DESIGN.md §4.3.
 - Confirmed by the user 2026-12-03: the named delete snackbar ("Weight deleted: 82.4 kg for Mon 30 Nov") on History; the Dashboard keeps "Entry deleted".
 - Builder must not decide alone: adding a confirm dialog to the swipe or the custom action; persisting the filter; any swipe to the right.
+
+## Filter pending state
+
+**Status: option C chosen (user, 2026-12-04), built in performance pass 2 (Stage 1b).** Options A, B, D and E stay below as considered, not built. The constants live in DESIGN.md §4.2 and §4.3 (`ease-sweep`, `pending-show-after`, `pending-min-visible`, `pending-dim`, `pending-sweep`). Mockups: `design/explorations/history-filter-pending.html` (all options side by side, wait 80 / 200 / 600 ms, light / dark, full / reduced motion).
+
+### Why
+
+After a chip tap the indicator moves on the next frame, then the screen builds the new list. That build blocks the JS thread for 410-570 ms in the dev build today. A release build, and FlashList (performance pass 2, §C), will cut it, possibly to 100 ms or less. During the wait the old list sits unchanged, so the tap reads as stuck (user, 2026-12-04). Settled by the user: the old list stays on screen until the new one is ready (never a blank list), and no skeleton flashes on every switch.
+
+### Shared mechanics (every option)
+
+- **Trigger:** the chip press itself, in the same handler where `ChoiceGroup` sets its local `picked` state (the small commit that starts the indicator spring). Never `onChange`: by then JS is about to block. Re-tapping the chip that is already selected starts nothing (`chooseFilter` ignores it too).
+- **UI thread only:** the treatment is a shared value started from that handler: `withDelay(show-after, …)` on the UI thread. No JS timer, no `setState` while waiting, nothing that needs a JS tick. Any layer it shows (the progress line, the skeleton) is **always mounted** at opacity 0 with `pointerEvents="none"`, so showing it needs no React commit.
+- **What is treated:** one wrapper around the content region under the header block (the list, or the empty state that replaces it). The top app bar and chip row are never dimmed. `DataError` is not a filter result and is not wrapped.
+- **Show-after:** counted from the press. If the new list commits first, the scheduled show is cancelled and nothing is ever drawn. This is what keeps fast builds clean.
+- **Release:** on the first commit that renders the new filter's list (a layout effect keyed on `filter`). A worklet compares the UI-frame time: not shown yet → cancel, nothing drawn; shown → hold until `shownAt + min-visible`, then play the option's out motion. The release is the landing: the new list is already in place under the treatment, and lifting the treatment is what brings it in. No row stagger, no row entrance (§4.9 stands).
+- **Min visible:** once a treatment has started, it completes and stays at least this long, so a 160-200 ms wait never blinks.
+- **Rapid taps:** taps made while JS is blocked are handled after the build, as a new pending cycle. A press that lands while a treatment is still shown or holding keeps it shown (no restart of show-after, no dip); it releases on the latest filter's commit. Springs retarget from where they are.
+- **Scroll:** `chooseFilter` calls `scrollToOffset(0)` before the build renders, so the old list is at its top while pending (to be confirmed on device). The treatment covers that jump.
+- **TalkBack:** unchanged: "Showing waist entries, 14 entries" is still the only announcement, spoken when the filter changes. No busy announcement: the wait is under 1 s, and the list cannot commit an `accessibilityState` while JS is blocked. Pending layers are hidden from accessibility (`importantForAccessibility="no-hide-descendants"`).
+- **Contrast while pending:** dimmed text drops below 4.5:1 (A, C, D) for at most the wait plus the min-visible hold. Treated like a disabled state (exempt): the content is stale and not meant to be read in that moment.
+
+### Option table
+
+Thresholds are proposals; tune on device and change them in one place (DESIGN.md §4.3, after the pick).
+
+| Option | What the user sees | Show-after / min visible | In | Out (landing) | Reduced motion | UI-thread cost |
+|---|---|---|---|---|---|---|
+| **A. Step back** (considered) | Old list fades back to 40%; new list rises to full strength under it | 150 / 250 ms | wrapper opacity 1 → 0.4, `spring-effects-default` | opacity 0.4 → 1, `spring-effects-default` | same values as `dur-quick` fades (`ease-standard`, `ReduceMotion.Never`) | one opacity |
+| **B. Working line** (considered) | A 2 dp indeterminate line sweeps along the foot of the chip row; the list cuts over as today | 150 / 250 ms | line opacity 0 → 1, `spring-effects-default`; segment sweeps | line opacity → 0, `spring-effects-fast`; list swaps instantly | static full-width line (no sweep), `dur-quick` fade in and out | opacity + translateX on one small view |
+| **C. Step back + working line** (chosen, user 2026-12-04) | A and B together: the list steps back (old), the line says "working"; new rows rise out of the dim | 150 / 250 ms | A and B start on the same frame | line out `spring-effects-fast` and list 0.4 → 1 `spring-effects-default`, same frame | A's fades + B's static line | A + B |
+| **D. Soft focus** (blur look-alike, considered) | Old list fades to 55% and settles to 98% size from its top edge, reading as out of focus; new list grows back into focus | 150 / 250 ms | opacity 1 → 0.55 `spring-effects-default`; scale 1 → 0.98 `spring-spatial-default`, origin top centre | opacity → 1 `spring-effects-default`; scale → 1 `spring-spatial-default` | no scale; opacity as A (to 0.55) | opacity + scale; no blur |
+| **E. Late skeleton** (considered) | Only past 200 ms: static skeleton bars, laid out like the rows (§9 sizes), fade in over the old list; the new list fades in from under them | 200 (the §5.16 rule) / 300 ms | skeleton layer (opaque `bg`, pre-mounted) opacity 0 → 1, `spring-effects-default` | skeleton opacity → 0, `dur-quick` (§5.16) | `dur-quick` both ways | one opacity on a static layer |
+
+Option details:
+
+- **B / C line:** sits on the bottom edge of the chip row's `space-2` padding (the boundary between header block and list), absolutely positioned, so nothing moves. Inset 16 (the gutter) each side, within the 640 column. Height `stroke-underline` (2 dp), `radius-full` ends. Track `line` (decorative); segment `on-accent-container`, the selected chip's own border colour (amber dark 10.8:1 on `bg`, Ink light 17.3:1), so it reads as "your selection is being applied". Segment 40% of the track, travels from fully off the left edge to fully off the right in 800 ms with `cubic-bezier(0.4, 0, 0.2, 1)`, looping while shown (new constant `pending-sweep`; this curve is new to the system, add it as `ease-sweep` if B or C is picked). At today's dev waits the user sees about one sweep.
+- **A / C dim level:** 0.4 in both themes (checked in the mockup: readable as "still there", clearly not current). If Android shows overlap artifacts at partial opacity (the sticky month header over rows), set `needsOffscreenAlphaCompositing` on the wrapper; implementer to verify.
+- **D real blur:** not proposed. `expo-blur` on Android is experimental and costly over a live list; a Skia blur needs `makeImageFromView` exactly when JS is busy, and the async snapshot may only land after the wait. The mockup's "Real blur" checkbox exists only to compare the look-alike against the real thing.
+- **E skeleton:** the layer reuses `Skeleton` (§9: header bar 120 × 12, rows with 96 × 20, 56 × 14 and 72 × 14 bars, `surface-sunken`, `radius-full`), mounted permanently under the header block at opacity 0. Because the list is at its top, the bars line up with the old rows. **Override variant (not recommended):** a shimmer band on the bars (highlight `text` at about 6% over `surface-sunken`, 1100 ms linear sweep, off under reduced motion). It breaks DESIGN.md §5.16 "no shimmer" and §4.9; picking it means editing both.
+
+### Recommendation
+
+**C. Step back + working line.** The user's complaint is that nothing says "loading". Dimming alone (A) says "this is old" but can read as disabled; the line alone (B) says "working" but leaves stale rows at full strength right under it. Together they answer both questions with two opacity changes and one 2 dp sweep, all on the UI thread, with no new surface and no blur. It reads as Material (Android's own indeterminate line), keeps History a calm ledger, and in a fast release build it never appears at all. If the line feels like too much on device, A is the fallback: delete the line and keep everything else.
+
+Motion gate (find-animation-opportunities): filter chips are tapped a few times per History visit, not hundreds of times a day. The purpose is state indication (a slow tap would otherwise read as broken). It only exists when the wait passes 150 ms, so fast builds get zero motion. Under the 300 ms UI budget except the hold, which is the min-visible rule doing its job.
+
+Rejected:
+- Old rows slide or fade out while new rows fade up in a stagger: §4.9 (no History row entrances); adds 200+ ms to every switch, even fast ones; a scanning control.
+- A spinner inside the selected chip: changes the chip's width (layout shift) or crowds a 32 dp chip.
+- A JS-driven progress count or timer: JS is blocked.
+- A skeleton on every switch: settled by the user (no flash).
+
+### Open (must not be decided by the implementer alone)
+
+- Settled: option C (user, 2026-12-04). Below the show-after the filter change is still the instant swap of §8.
+- Touches on the treated old list: a tap that lands during the wait is handled after the build, when the row under the finger may be a different entry. Proposal: the wrapper ignores touches while a treatment is shown (`pointerEvents` in the animated style on the UI thread; built that way, to be confirmed on device).
+- Thresholds (150 / 250 ms; skeleton 200 / 300 ms) are first values, chosen against today's 410-570 ms dev waits and the ~100 ms release target. Tune on device in a release build.

@@ -29,6 +29,8 @@ type Props<T extends string> = {
   value: T | null;
   // `origin` resolves to the item's centre in window coordinates (the theme reveal grows from it).
   onChange: (v: T, origin: () => Promise<{ x: number; y: number }>) => void;
+  // The press itself, synchronous and before the one-frame-deferred `onChange` (UI-thread feedback that cannot wait for JS).
+  onPick?: (v: T) => void;
   // The indicator jumps instead of sliding (a theme reveal covers the change, DESIGN.md §5.18).
   jump?: boolean;
 };
@@ -38,7 +40,7 @@ const { mass, stiffness, damping } = motion.springSpatialFast;
 // Selected label changes width (Other date -> "Tue 24 Nov"): item and indicator move on the same spring.
 const widthChange = LinearTransition.springify().mass(mass).stiffness(stiffness).damping(damping);
 
-export function ChoiceGroup<T extends string>({ variant, label, items, value, onChange, jump }: Props<T>) {
+export function ChoiceGroup<T extends string>({ variant, label, items, value, onChange, onPick, jump }: Props<T>) {
   const c = colors[useScheme()];
   const { picked, pick } = usePicked(value);
   const visual = variant === 'hug' ? 32 : 40;
@@ -142,6 +144,7 @@ export function ChoiceGroup<T extends string>({ variant, label, items, value, on
           selected={item.value === picked}
           onPress={(origin) => {
             mark(`choice:${item.label}`);
+            onPick?.(item.value);
             pick(item.value, () => onChange(item.value, origin));
           }}
           onLayout={(l) => setLayouts((prev) => ({ ...prev, [item.value]: l }))}

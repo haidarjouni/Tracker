@@ -21,6 +21,7 @@ import { TopAppBar } from '@/components/TopAppBar';
 import type { Measurement, MetricType } from '@/db/measurements';
 import { HistoryRow } from '@/features/history/HistoryRow';
 import { useHistoryDeletes, type DeleteVia } from '@/features/history/useHistoryDeletes';
+import { usePending } from '@/features/history/usePending';
 import { LogSheet } from '@/features/log/LogSheet';
 import { useUnits } from '@/hooks/usePreferences';
 import { useToday } from '@/hooks/useToday';
@@ -68,6 +69,7 @@ export default function History() {
 
   // In memory only: the tab screen stays mounted across tab switches; a cold start shows All (history.md §4).
   const [filter, setFilter] = useState<HistoryFilter>('all');
+  const pending = usePending(filter);
 
   const listRef = useAnimatedRef<Animated.FlatList<HistoryItem>>();
   const scrolled = useSharedValue(false);
@@ -226,84 +228,107 @@ export default function History() {
         />
         <Animated.View style={chipsStyle}>
           <View className="w-full max-w-[640px] self-center px-4 pb-2">
-            <ChoiceGroup variant="hug" label="Filter entries" items={FILTERS} value={filter} onChange={chooseFilter} />
+            <ChoiceGroup
+              variant="hug"
+              label="Filter entries"
+              items={FILTERS}
+              value={filter}
+              onPick={(f) => {
+                if (f !== filter) pending.start();
+              }}
+              onChange={chooseFilter}
+            />
           </View>
+          {/* Working line at the foot of the chip row: always mounted, shown by the UI thread only. */}
+          <Animated.View
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            onLayout={(e) => pending.trackWidth.set(e.nativeEvent.layout.width)}
+            className="absolute bottom-0 left-4 right-4 h-0.5 overflow-hidden rounded-full bg-line"
+            style={pending.lineStyle}
+          >
+            <Animated.View className="h-full rounded-full bg-accent-on-container" style={pending.segmentStyle} />
+          </Animated.View>
         </Animated.View>
         {status === 'error' ? (
           <DataError title="Couldn't load your entries" onRetry={reload} />
-        ) : status === 'loading' ? (
-          slow && <Skeleton />
-        ) : rowCount === 0 ? (
-          <Animated.View
-            key={filter}
-            entering={fadeEmpty ? fadeIn(0) : undefined}
-            className="flex-1 items-center justify-center gap-y-3 px-8"
-          >
-            <View importantForAccessibility="no-hide-descendants" className="mb-2 w-[120px] flex-row items-center">
-              <View className="h-0.5 flex-1 rounded-full bg-line" />
-              <View className="h-[10px] w-[10px] rounded-full bg-now-dot" />
-            </View>
-            <Text ref={emptyTitleRef} role="heading" className="text-center font-sans text-title font-semibold text-text">
-              {empty.title}
-            </Text>
-            <Text className="text-center font-sans text-body-sm font-normal text-text-secondary">{empty.body}</Text>
-            <Button
-              variant={filter === 'all' ? 'filled' : 'tonal'}
-              label={empty.action}
-              onPress={() => openNew(filter === 'all' ? 'weight' : filter)}
-            />
-          </Animated.View>
         ) : (
-          <Animated.View entering={slow ? FadeIn.duration(motion.durQuick) : undefined} className="flex-1">
-            <Animated.FlatList
-              ref={listRef}
-              data={items}
-              keyExtractor={(item) => item.key}
-              stickyHeaderIndices={stickyIndices}
-              windowSize={5}
-              initialNumToRender={12}
-              maxToRenderPerBatch={8}
-              onScroll={onScroll}
-              onLayout={(e) => setListWidth(e.nativeEvent.layout.width)}
-              getItemLayout={
-                measured
-                  ? (_, index) => ({
-                      length: items[index].kind === 'month' ? headerHeight : rowHeight,
-                      offset: offsets[index],
-                      index,
-                    })
-                  : undefined
-              }
-              className="w-full max-w-[640px] self-center"
-              // The navigation bar below absorbs the bottom inset.
-              contentContainerClassName="px-2 pb-12"
-              renderItem={({ item }) =>
-                item.kind === 'month' ? (
-                  <Collapsible
-                    leaving={monthLeaving.get(item.key) ?? false}
-                    entering={restoredMonths.has(item.key)}
-                  >
-                    <MonthHeader label={item.label} />
-                  </Collapsible>
-                ) : (
-                  <HistoryRow
-                    ref={(r: HostInstance | null) => {
-                      if (r) rowRefs.current.set(item.entry.id, r);
-                      else rowRefs.current.delete(item.entry.id);
-                    }}
-                    entry={item.entry}
-                    goalHit={item.goalHit}
-                    units={units}
-                    today={today}
-                    stacked={stacked}
-                    leaving={leaving.has(item.entry.id)}
-                    entering={restored.has(`${item.entry.type}:${item.entry.date}`)}
-                    onPress={openEdit}
-                    onDelete={remove}
-                  />
-                )
-              }
-            />
+          <Animated.View className="flex-1" style={pending.contentStyle}>
+            {status === 'loading' ? (
+              slow && <Skeleton />
+            ) : rowCount === 0 ? (
+            <Animated.View
+              key={filter}
+              entering={fadeEmpty ? fadeIn(0) : undefined}
+              className="flex-1 items-center justify-center gap-y-3 px-8"
+            >
+              <View importantForAccessibility="no-hide-descendants" className="mb-2 w-[120px] flex-row items-center">
+                <View className="h-0.5 flex-1 rounded-full bg-line" />
+                <View className="h-[10px] w-[10px] rounded-full bg-now-dot" />
+              </View>
+              <Text ref={emptyTitleRef} role="heading" className="text-center font-sans text-title font-semibold text-text">
+                {empty.title}
+              </Text>
+              <Text className="text-center font-sans text-body-sm font-normal text-text-secondary">{empty.body}</Text>
+              <Button
+                variant={filter === 'all' ? 'filled' : 'tonal'}
+                label={empty.action}
+                onPress={() => openNew(filter === 'all' ? 'weight' : filter)}
+              />
+            </Animated.View>
+            ) : (
+            <Animated.View entering={slow ? FadeIn.duration(motion.durQuick) : undefined} className="flex-1">
+              <Animated.FlatList
+                ref={listRef}
+                data={items}
+                keyExtractor={(item) => item.key}
+                stickyHeaderIndices={stickyIndices}
+                windowSize={5}
+                initialNumToRender={12}
+                maxToRenderPerBatch={8}
+                onScroll={onScroll}
+                onLayout={(e) => setListWidth(e.nativeEvent.layout.width)}
+                getItemLayout={
+                  measured
+                    ? (_, index) => ({
+                        length: items[index].kind === 'month' ? headerHeight : rowHeight,
+                        offset: offsets[index],
+                        index,
+                      })
+                    : undefined
+                }
+                className="w-full max-w-[640px] self-center"
+                // The navigation bar below absorbs the bottom inset.
+                contentContainerClassName="px-2 pb-12"
+                renderItem={({ item }) =>
+                  item.kind === 'month' ? (
+                    <Collapsible
+                      leaving={monthLeaving.get(item.key) ?? false}
+                      entering={restoredMonths.has(item.key)}
+                    >
+                      <MonthHeader label={item.label} />
+                    </Collapsible>
+                  ) : (
+                    <HistoryRow
+                      ref={(r: HostInstance | null) => {
+                        if (r) rowRefs.current.set(item.entry.id, r);
+                        else rowRefs.current.delete(item.entry.id);
+                      }}
+                      entry={item.entry}
+                      goalHit={item.goalHit}
+                      units={units}
+                      today={today}
+                      stacked={stacked}
+                      leaving={leaving.has(item.entry.id)}
+                      entering={restored.has(`${item.entry.type}:${item.entry.date}`)}
+                      onPress={openEdit}
+                      onDelete={remove}
+                    />
+                  )
+                }
+              />
+            </Animated.View>
+            )}
           </Animated.View>
         )}
       </View>

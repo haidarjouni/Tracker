@@ -84,6 +84,20 @@ describe('ChoiceGroup', () => {
     expect(onChange).toHaveBeenCalledWith('today', expect.any(Function));
   });
 
+  test('onPick fires on the press, before onChange', async () => {
+    jest.useFakeTimers();
+    const onChange = jest.fn();
+    const onPick = jest.fn();
+    await render(
+      <ChoiceGroup variant="hug" label="Date" items={items} value="today" onChange={onChange} onPick={onPick} />,
+    );
+    await fireEvent.press(screen.getByText('Yesterday'));
+    expect(onPick).toHaveBeenCalledWith('yesterday');
+    expect(onChange).not.toHaveBeenCalled();
+    await advance(20);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
   test('exposes radios', async () => {
     await render(<ChoiceGroup variant="hug" label="Date" items={items} value="today" onChange={() => {}} />);
     expect(screen.getAllByRole('radio')).toHaveLength(3);

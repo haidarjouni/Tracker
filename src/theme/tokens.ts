@@ -113,6 +113,7 @@ export const stroke = {
 export const motion = {
   durQuick: 120,
   easeStandard: [0.2, 0, 0, 1],
+  easeSweep: [0.4, 0, 0.2, 1], // History filter working line, DESIGN.md §4.2
   springSpatialFast: { mass: 1, stiffness: 1400, damping: 67.3 },
   springSpatialDefault: { mass: 1, stiffness: 700, damping: 47.6 },
   springSpatialSlow: { mass: 1, stiffness: 300, damping: 31.2 },
@@ -135,6 +136,11 @@ export const motion = {
   swipeDisarm: 0.32, // fraction of row width
   swipeFling: 1.0, // dp/ms leftward
   swipeFlingMin: 0.2, // fraction of row width the fling must pass
+  // History filter pending state, DESIGN.md §4.3
+  pendingShowAfter: 150, // ms from the chip press before anything shows
+  pendingMinVisible: 250, // ms a shown treatment stays
+  pendingDim: 0.4, // content opacity while pending
+  pendingSweep: 800, // ms per sweep of the working line
   // Backup celebration, DESIGN.md §4.13 (ms from mount unless noted)
   celebrateDisc: 60,
   celebrateBurst: 140,

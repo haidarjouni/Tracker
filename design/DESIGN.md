@@ -246,6 +246,7 @@ Rules:
 |---|---|---|
 | `dur-quick` | 120 ms | The reduced-motion fallback fade. A fallback must be short, fixed and identical everywhere; a spring has no fixed length and its feel is the thing being removed |
 | `ease-standard` | cubic-bezier(0.2, 0, 0, 1) | The curve of `dur-quick` fades (M3 Emphasized/standard family) |
+| `ease-sweep` | cubic-bezier(0.4, 0, 0.2, 1) | The History filter working line (`pending-sweep`, §4.3): a looping travel that eases in and out, which a spring cannot loop |
 
 Retired (do not use): `dur-standard`, `dur-range`, `dur-sheet-in`, `dur-sheet-out`, `dur-fill`, `ease-decelerate`, `ease-accelerate`, `spring-land`. Springs replace the entrance/exit curve pair: they decelerate into rest by nature, and exits use the faster spring of their family instead of an accelerate curve. The odometer was considered for a timing curve and kept on a spring: values can change again mid-roll (edit, then delete), and only a spring retargets from the current position. See §4.10 for how older page specs map.
 
@@ -264,6 +265,10 @@ Retired (do not use): `dur-standard`, `dur-range`, `dur-sheet-in`, `dur-sheet-ou
 | `swipe-fail-y` | 10 dp | Vertical travel that cancels a row swipe before it starts |
 | `swipe-arm` | 0.40 × row width | Row swipe delete point: past it the slot turns `danger` and releasing deletes |
 | `swipe-disarm` | 0.32 × row width | Dragging back below this un-arms (hysteresis, so the slot never flickers at the line) |
+| `pending-show-after` | 150 ms | History filter pending state (history.md "Filter pending state"). From the chip press to the first sign of waiting; if the new list commits first, nothing is ever drawn |
+| `pending-min-visible` | 250 ms | Once the pending treatment has shown, it stays at least this long, so a 160-200 ms wait never blinks |
+| `pending-dim` | 0.4 | Content opacity while the filter is pending (both themes) |
+| `pending-sweep` | 800 ms, `ease-sweep` | One travel of the 2 dp working line segment (40% of the track), looping while shown |
 | `swipe-fling` | 1.0 dp/ms leftward, after ≥ 0.20 × row width | A fast flick that deletes without reaching `swipe-arm` |
 
 Budget: no choreographed sequence (cold start, save, delete) takes longer than ~450 ms from its trigger to the last element at rest, and the first readable number appears within ~150 ms.

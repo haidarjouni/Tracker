@@ -1,6 +1,7 @@
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { BackHandler, Keyboard, StyleSheet, Text, View, useColorScheme, type HostInstance } from 'react-native';
+import { BackHandler, Keyboard, StyleSheet, Text, View, type HostInstance } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated, {
   useAnimatedReaction,
   useAnimatedStyle,
@@ -44,7 +45,7 @@ export function Dialog({
   busy,
   onClosed,
 }: Props) {
-  const scheme = useColorScheme() ?? 'dark';
+  const scheme = useScheme();
   const c = colors[scheme];
   const reduced = useReducedMotion();
   const titleRef = useRef<HostInstance>(null);

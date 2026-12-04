@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import type { ComponentRef, Ref } from 'react';
-import { Pressable, Text, View, useColorScheme } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import { SwipeRow } from '@/components/SwipeRow';
 import type { Measurement } from '@/db/measurements';
 import { historyDay } from '@/lib/dates';
@@ -26,7 +27,7 @@ type Props = {
 
 // One History entry (history.md §4): value + unit, type, trailing date, on a swipe-to-delete row.
 export function HistoryRow({ entry, goalHit, units, today, stacked, leaving, entering, onPress, onDelete, ref }: Props) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const date = (
     <Text className="font-sans text-body-sm font-normal text-text-secondary" style={{ fontVariant: ['tabular-nums'] }}>
       {historyDay(entry.date, today)}

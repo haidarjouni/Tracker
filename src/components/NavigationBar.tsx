@@ -1,7 +1,8 @@
 import { Feather } from '@expo/vector-icons';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import type { ComponentProps } from 'react';
-import { Pressable, Text, View, useColorScheme } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radiusDp } from '@/theme/tokens';
 import { useOverlayModal, useSetBarHeight } from '@/ui/overlay';
@@ -10,7 +11,7 @@ export type Destination = { name: string; label: string; icon: ComponentProps<ty
 
 // Material 3 navigation bar drawn from tokens (DESIGN.md §5.4). No motion on switch, no press scale.
 export function NavigationBar({ state, emitter, navigateToTab, destinations }: BottomTabBarProps & { destinations: Destination[] }) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const { bottom } = useSafeAreaInsets();
   const modal = useOverlayModal();
   const setBarHeight = useSetBarHeight();

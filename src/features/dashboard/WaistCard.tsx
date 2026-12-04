@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { useState, type ComponentRef, type Ref } from 'react';
-import { Pressable, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated from 'react-native-reanimated';
 import { Chart } from '@/chart/Chart';
 import { dayIndex, toPoints } from '@/chart/days';
@@ -51,7 +52,7 @@ function age(date: string, today: string) {
 }
 
 export function WaistCard({ entries, goal, units, today, onEdit, onEditGoal, titleRef, editRef, goalMetaRef, animate = false, delay = 0, metaDelay = 0, land }: Props) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const list = useWindowDimensions().fontScale >= 1.3;
   const [range, setRange] = useState<Range>('3M');
   const { latest, vsPrevious, toTarget } = waistStats(entries, goal, units);

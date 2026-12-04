@@ -1,6 +1,7 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
-import { Text, View, useColorScheme, type HostInstance } from 'react-native';
+import { Text, View, type HostInstance } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated, {
   FadeIn,
   interpolateColor,
@@ -55,7 +56,7 @@ const SAMPLE: Measurement = { id: -1, type: 'weight', date: '2026-01-01', value:
 type LogState = { open: boolean; mode: 'new' | 'edit'; type: MetricType; date?: string; from: number | null; n: number };
 
 export default function History() {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const db = useSQLiteContext();
   const today = useToday();
   const units = useUnits();
@@ -67,7 +68,6 @@ export default function History() {
 
   // In memory only: the tab screen stays mounted across tab switches; a cold start shows All (history.md §4).
   const [filter, setFilter] = useState<HistoryFilter>('all');
-  const { items, stickyIndices, rowCount } = buildHistory(deletes.visible, filter, targetSteps);
 
   const listRef = useAnimatedRef<Animated.FlatList<HistoryItem>>();
   const scrolled = useSharedValue(false);
@@ -94,6 +94,9 @@ export default function History() {
   const [lineNeed, setLineNeed] = useState(0);
   const [rowHeight, setRowHeight] = useState(0);
   const [headerHeight, setHeaderHeight] = useState(0);
+  // Built after the last hook above it and before the next one: the compiler cannot memoize a value whose
+  // use spans a hook call, and these loops read `items`.
+  const { items, stickyIndices, rowCount } = buildHistory(deletes.visible, filter, targetSteps);
   // Row text spans the list width minus 8 dp inset and 8 dp padding on each side.
   const stacked = listWidth > 0 && lineNeed > listWidth - 32;
   const offsets: number[] = [];
@@ -257,7 +260,7 @@ export default function History() {
               data={items}
               keyExtractor={(item) => item.key}
               stickyHeaderIndices={stickyIndices}
-              windowSize={7}
+              windowSize={5}
               initialNumToRender={12}
               maxToRenderPerBatch={8}
               onScroll={onScroll}

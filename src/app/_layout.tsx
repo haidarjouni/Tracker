@@ -2,7 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
@@ -26,7 +26,7 @@ function HideSplash() {
 
 // Inside PreferencesProvider: the stored theme is already applied when this first reads the scheme.
 function Navigation() {
-  const scheme = useColorScheme() ?? 'dark';
+  const scheme = useScheme();
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const c = colors[scheme];
   // Navigation paints its own background; point it at the tokens.

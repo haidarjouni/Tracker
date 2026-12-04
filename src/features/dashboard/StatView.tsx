@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import type { ComponentRef, ReactNode, Ref } from 'react';
-import { Pressable, Text, View, useColorScheme } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import { Odometer } from '@/components/Odometer';
 import { colors } from '@/theme/tokens';
 
@@ -25,7 +26,7 @@ export type StatProps = {
 
 // Label above value + unit, optional sub-label or link (DESIGN.md §5.6). `list`: font scale >= 1.3 row.
 export function StatView({ label, text, value, unit, token, tone, subLabel, subLink, subLinkRef, icon, animate, delay, a11yLabel, list, action }: StatProps) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const valueRow = (
     <View className="flex-row flex-wrap items-baseline gap-x-1">
       {icon && (

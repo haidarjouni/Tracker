@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { Pressable, Text, View, useColorScheme, type HostInstance, type LayoutRectangle } from 'react-native';
+import { Pressable, Text, View, type HostInstance, type LayoutRectangle } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated, {
   LinearTransition,
   interpolateColor,
@@ -36,7 +37,7 @@ const { mass, stiffness, damping } = motion.springSpatialFast;
 const widthChange = LinearTransition.springify().mass(mass).stiffness(stiffness).damping(damping);
 
 export function ChoiceGroup<T extends string>({ variant, label, items, value, onChange, jump }: Props<T>) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const visual = variant === 'hug' ? 32 : 40;
   const [layouts, setLayouts] = useState<Partial<Record<T, LayoutRectangle>>>({});
   // `fill` stacks vertically when a label no longer fits its equal share on one line (measured, §5.18).
@@ -165,7 +166,7 @@ function ChoiceItem<T extends string>({
       if (!ref.current) resolve({ x: 0, y: 0 });
       else ref.current.measureInWindow((x, y, w, h) => resolve({ x: x + w / 2, y: y + h / 2 }));
     });
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const { onPressIn, onPressOut, animatedStyle } = usePress({
     scale: 'compact',
     morph: true,

@@ -67,3 +67,54 @@ describe('splash', () => {
     err.mockRestore();
   });
 });
+
+describe('splash with the launch intro', () => {
+  test('app ready does not fire the listeners; the intro exit fires them once', () => {
+    const { splash, SplashScreen } = load();
+    const cb = jest.fn();
+    const ready = jest.fn();
+    splash.beginIntro();
+    splash.onSplashHidden(cb);
+    splash.onAppReady(ready);
+    splash.hideSplashOnce();
+    expect(SplashScreen.hide).not.toHaveBeenCalled();
+    expect(cb).not.toHaveBeenCalled();
+    expect(ready).toHaveBeenCalledTimes(1);
+    splash.introHandoff();
+    expect(SplashScreen.hide).toHaveBeenCalledTimes(1);
+    splash.introExit();
+    splash.introExit();
+    expect(cb).toHaveBeenCalledTimes(1);
+  });
+
+  test('onAppReady after ready runs at once', () => {
+    const { splash } = load();
+    const ready = jest.fn();
+    splash.beginIntro();
+    splash.hideSplashOnce();
+    splash.onAppReady(ready);
+    expect(ready).toHaveBeenCalledTimes(1);
+  });
+
+  test('a failed intro falls back to app ready', () => {
+    const { splash, SplashScreen } = load();
+    const cb = jest.fn();
+    splash.beginIntro();
+    splash.onSplashHidden(cb);
+    splash.introFailed();
+    expect(cb).not.toHaveBeenCalled();
+    splash.hideSplashOnce();
+    expect(SplashScreen.hide).toHaveBeenCalledTimes(1);
+    expect(cb).toHaveBeenCalledTimes(1);
+  });
+
+  test('a failure after app ready fires at once', () => {
+    const { splash } = load();
+    const cb = jest.fn();
+    splash.beginIntro();
+    splash.onSplashHidden(cb);
+    splash.hideSplashOnce();
+    splash.introFailed();
+    expect(cb).toHaveBeenCalledTimes(1);
+  });
+});

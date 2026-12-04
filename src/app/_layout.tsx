@@ -2,11 +2,13 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { useEffect } from 'react';
+import { View } from 'react-native';
 import { useScheme } from '@/hooks/useScheme';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/db/migrations';
+import { LaunchIntro } from '@/features/launch/LaunchIntro';
 import { PreferencesProvider } from '@/hooks/usePreferences';
 import { colors } from '@/theme/tokens';
 import { startSplashCap } from '@/ui/splash';
@@ -43,17 +45,21 @@ function Navigation() {
 
 export default function RootLayout() {
   return (
-    <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
-      <HideSplash />
-      <PreferencesProvider>
-        <GestureHandlerRootView style={{ flex: 1 }}>
-          <ThemeRoot>
-            <KeyboardProvider>
-              <Navigation />
-            </KeyboardProvider>
-          </ThemeRoot>
-        </GestureHandlerRootView>
-      </PreferencesProvider>
-    </SQLiteProvider>
+    <View style={{ flex: 1 }}>
+      <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
+        <HideSplash />
+        <PreferencesProvider>
+          <GestureHandlerRootView style={{ flex: 1 }}>
+            <ThemeRoot>
+              <KeyboardProvider>
+                <Navigation />
+              </KeyboardProvider>
+            </ThemeRoot>
+          </GestureHandlerRootView>
+        </PreferencesProvider>
+      </SQLiteProvider>
+      {/* Outside SQLiteProvider and PreferencesProvider, which render nothing until ready: the intro draws first. */}
+      <LaunchIntro />
+    </View>
   );
 }

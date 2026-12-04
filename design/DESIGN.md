@@ -762,7 +762,7 @@ Gesture (constants in §4.3):
 - Press: drag start cancels the row's press (ripple fades, `press-scale-wide` returns).
 
 Accessibility:
-- A custom accessibility action **"Delete entry"** on the row does exactly what the swipe does (immediate delete, same snackbar and Undo, the collapse without the slide). It is the non-drag path required by WCAG 2.5.7 and serves TalkBack, Switch Access and keyboard users alike.
+- A custom accessibility action **"Delete entry"** on the row does exactly what the swipe does (immediate delete, same snackbar and Undo, the row leaving without the slide). It is the non-drag path required by WCAG 2.5.7 and serves TalkBack, Switch Access and keyboard users alike.
 - After an action delete, accessibility focus moves to the row now in the slot (next; previous if it was last; the empty state's title if the list emptied). The snackbar announces itself; focus never moves to it.
 - The slot and its icon are hidden from TalkBack.
 

@@ -54,7 +54,7 @@ Swipe in progress (row dragged left, past the delete point):
 ```
 
 - **Header block:** top app bar (§5.3) and the filter chip row form one pinned block. Both are `bg` at rest; when the list is scrolled away from its top, both take `surface` together (the §5.3 colour change, same spring). The chip row is 48 tall (chips 32 visual), horizontal padding `space-4`, chip gap `space-2`, `space-2` below it before the list. Fits 360 dp without scrolling at 1.0 font scale.
-- **List:** virtualized and recycled (FlashList, up to about 11,000 rows: 10 years × 3 metrics). Row and month-header heights are measured by the list; a recycled row returns to rest for its new entry (no swipe offset, collapse or focus ring carried over).
+- **List:** virtualized and recycled (FlashList, up to about 11,000 rows: 10 years × 3 metrics). Row and month-header heights are measured by the list; a recycled row returns to rest for its new entry (no swipe offset or focus ring carried over).
 - **Rows:** List row §5.14, inset variant (§5.14, the same shape Settings uses): the pressable sits 8 dp inside each screen edge with `radius-sm` corners, inner padding 8, so text sits on the 16 dp gutter. Two-line, min 72. Every row is a Swipe-to-delete row (§5.22).
 - **Month headers:** 40 tall, `caption` `text-secondary` on the 16 dp gutter, sticky, `bg` fill (opaque, so rows scroll under it). The first row of a month starts directly under its header (no extra gap; the 40 dp header already separates).
 - **Order:** newest date first; within a day, weight, waist, steps (fixed order, so a day reads the same every time).
@@ -123,7 +123,7 @@ Behaviour:
 - **Row tap:** opens the log sheet in edit mode for that row's type and date. The sheet opening dismisses a visible snackbar (DESIGN.md §5.13), which ends any running Undo window.
 - **`+`:** log sheet in new mode, type = active filter (All → Weight), date today. The sheet's own type tabs still work.
 - **Saves from History:** a value-only edit changes the row in place (instant text swap, no roll, no highlight); no snackbar, TalkBack "Weight updated: 82.4 kilograms for Monday 30 November." An edit that moves the entry to another day, and a new entry for a past day, re-sort the list (rows are not tracked or highlighted) and show the log sheet's snackbar ("Weight updated: 82.4 kg for Mon 30 Nov", "Waist saved: 91.0 cm for yesterday"). A new entry for today appears at the top with no snackbar and is announced only, as on the Dashboard (DESIGN.md §5.13 rule).
-- **Delete, path A (sheet):** confirm dialog → dialog and sheet close → the row collapses (motion table row 7) → snackbar with Undo (§11). Same Undo as path B.
+- **Delete, path A (sheet):** confirm dialog → dialog and sheet close → the row leaves (motion table row 7) → snackbar with Undo (§11). Same Undo as path B.
 - **Delete, path B (swipe):** full spec in DESIGN.md §5.22. In short: leftward only; follows the finger 1:1; the slot turns `danger` at 40% of the row width (back below 32% it turns quiet again); release while armed, or a fast left fling past 20%, deletes at once with no dialog; any other release springs back. The write happens on release; the row slides out and leaves the list, the rows below slide up; snackbar with Undo.
 - **Undo (either path):** restores the exact row (type, date, value; one upsert). The row reopens in place (row 9). No second snackbar; TalkBack "Entry restored." Undo works from the Dashboard tab too (the snackbar survives tab switches); the row is then simply present when the user returns.
 - **Second delete while a snackbar is up:** the new snackbar replaces the old one at once (§5.13, no queue). The first delete becomes final; Undo on the new snackbar restores only the second row. Deliberately not batched: one Undo always means one row.
@@ -161,13 +161,13 @@ Gate (find-animation-opportunities): History is opened occasionally and scanned;
 | 11 | Header block | List scrolls off / back to top | fill `bg` ↔ `surface` (§5.3) | `spring-effects-default` | 0 | instant |
 | 12 | Chips, row press, `+` | Press / selection | as their components (§5.18, §5.14, §5.2) | — | — | as components |
 
-Budget: the swipe delete is at rest about 100 + 195 ≈ 300 ms after release (inside DESIGN.md §4.3's 450 ms). Rows that are leaving ignore touches. A row restored or reopened off-screen (scrolled away, other tab) has no motion; it is simply there.
+Budget: the swipe delete is at rest about 100 + 195 ≈ 300 ms after release (inside DESIGN.md §4.3's 450 ms). A row that is leaving cannot be tapped or deleted again. A row restored or reopened off-screen (scrolled away, other tab) has no motion; it is simply there.
 
 Rejected:
 - Row entrance animations, filter-change transitions, scroll-to-top animation: a scanning tool used repeatedly in a session (§4.9).
 - Icon scale-up, bounce or "pop" at the delete point: the colour step is the cue; bounce is banned (§4).
 - A rubber band on the rightward drag: there is nothing on the left side to hint at.
-- A staggered cascade of rows moving up after a collapse: they move together on one spring.
+- A staggered cascade of rows moving up after a delete: they move together on one spring.
 - Odometer roll on an edited row: the odometer is for numbers the user is watching on the Dashboard; a list row just shows its new text.
 - A one-time "swipe to delete" coach mark: the visible path (tap → Delete entry) already exists; swipe is an accelerator.
 

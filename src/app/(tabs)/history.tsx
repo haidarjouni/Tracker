@@ -32,7 +32,7 @@ import type { RowMotionCause } from '@/lib/rowMotion';
 import type { SaveOutcome } from '@/lib/saveOutcome';
 import { spokenValue } from '@/lib/units';
 import { delays } from '@/motion/choreography';
-import { fadeIn } from '@/motion/transitions';
+import { fadeIn, fadeOut } from '@/motion/transitions';
 import { spring } from '@/motion/springs';
 import { colors, motion } from '@/theme/tokens';
 import { announce, focusElement } from '@/ui/a11y';
@@ -55,6 +55,9 @@ const EMPTY: Record<HistoryFilter, { title: string; body: string; action: string
 // Worst-case first line (history.md §9): when it no longer fits, every row puts its date under the type.
 const WIDEST = { value: '100,000', unit: 'steps', date: 'Wed 30 Sept 2025' };
 // The Reanimated scroll handler needs the animated wrapper; its typing loses the item type, so restore it.
+// history.md §8 row 10: the empty state fades in about 300 ms after a delete empties the list.
+const EMPTY_DELAY = 300;
+
 const AnimatedFlashList = Animated.createAnimatedComponent(FlashList) as unknown as <T>(
   props: Omit<FlashListProps<T>, 'onScroll'> & { onScroll: ReturnType<typeof useAnimatedScrollHandler>; ref?: Ref<FlashListRef<T>> },
 ) => ReactElement;
@@ -72,16 +75,23 @@ export default function History() {
   // A delete or an Undo changes the list while `rowMotion` is set: the cells slide and fade (RowCell, DESIGN.md §5.22).
   // Switching a filter never sets it, so those changes stay instant.
   const [rowMotion, setRowMotion] = useState<RowMotionCause | null>(null);
-  // Resolves two frames after the cells have rendered with the motion props, just before the list changes.
+  // Resolves two frames after the cells have rendered with the motion props. FlashList keeps a removed row's
+  // cell (and so its exit animation) only while recycling is off, and switches recycling back on after every
+  // commit (scrolls included), so it is armed here, right before the list changes.
   const armMotion = (cause: RowMotionCause) =>
     new Promise<void>((resolve) => {
       setRowMotion(cause);
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          listRef.current?.prepareForLayoutAnimationRender();
+          resolve();
+        }),
+      );
     });
   useEffect(() => {
     if (!rowMotion) return;
-    // FlashList keeps removed rows' cells (and so their exit animation) only while recycling is off, and it
-    // switches recycling back on after every commit: arm it again after each one until the motion has played.
+    // An Undo reaches the list a database round trip later, after commits that reset the flag: arm it again
+    // after each commit until the motion has played. Filter switches clear `rowMotion` first (chooseFilter).
     listRef.current?.prepareForLayoutAnimationRender();
     const t = setTimeout(() => setRowMotion(null), 1000);
     return () => clearTimeout(t);
@@ -158,6 +168,7 @@ export default function History() {
     setLog((l) => ({ open: true, mode: 'new', type, from: null, n: l.n + 1 }));
   };
   const openEdit = (entry: Measurement) => {
+    if (leaving.has(entry.id)) return; // a row on its way out cannot be edited
     hideSnack();
     setLog((l) => ({ open: true, mode: 'edit', type: entry.type, date: entry.date, from: entry.id, n: l.n + 1 }));
   };
@@ -174,8 +185,17 @@ export default function History() {
       pending.cancel(); // a press on another chip may have started the pending treatment
       return;
     }
+    if (rowMotion) {
+      // Right after a delete or an Undo FlashList still has recycling off, which would remount every cell for
+      // this switch. End the motion and let one commit turn recycling back on first.
+      setRowMotion(null);
+      requestAnimationFrame(() => applyFilter(f));
+      return;
+    }
+    applyFilter(f);
+  };
+  const applyFilter = (f: HistoryFilter) => {
     setFilter(f);
-    setRowMotion(null);
     setFadeEmpty(false); // only a delete fades the empty state in (§8 row 10)
     // Same frame, no animation: a scanning control (§8).
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
@@ -281,7 +301,7 @@ export default function History() {
             ) : rowCount === 0 ? (
             <Animated.View
               key={filter}
-              entering={fadeEmpty ? fadeIn(0) : undefined}
+              entering={fadeEmpty ? fadeIn(EMPTY_DELAY) : undefined}
               className="flex-1 items-center justify-center gap-y-3 px-8"
             >
               <View importantForAccessibility="no-hide-descendants" className="mb-2 w-[120px] flex-row items-center">
@@ -299,7 +319,12 @@ export default function History() {
               />
             </Animated.View>
             ) : (
-            <Animated.View entering={fadeList ? FadeIn.duration(motion.durQuick) : undefined} className="flex-1">
+            <Animated.View
+              entering={fadeList ? FadeIn.duration(motion.durQuick) : undefined}
+              // The last row of a filter fades out before the empty state fades in (history.md §8 rows 5 and 10).
+              exiting={rowMotion === 'delete' ? fadeOut(motion.delayFollow) : undefined}
+              className="flex-1"
+            >
               <View className="w-full max-w-[640px] flex-1 self-center">
                 <RowMotion value={rowMotion}>
                 <AnimatedFlashList

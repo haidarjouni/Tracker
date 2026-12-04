@@ -223,11 +223,17 @@ export function Chart({
   // Label crossfade.
   const labelsIn = useSharedValue(1);
   const labelsShown = useRef(false);
+  const labelsFor = useRef(`${layer.key}:${width}`);
   useEffect(() => {
+    const now = `${layer.key}:${width}`;
     if (!width || !labelsShown.current) {
       labelsShown.current = !!width;
+      labelsFor.current = now;
       return;
     }
+    // A hidden tab showing again re-runs this effect with nothing new to crossfade.
+    if (labelsFor.current === now) return;
+    labelsFor.current = now;
     labelsIn.set(0);
     labelsIn.set(
       withTiming(1, quickFade, (finished) => {

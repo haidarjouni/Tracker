@@ -17,6 +17,7 @@ export default function TabsLayout() {
       <OverlayHost>
         <Prof id="tabs">
           <Tabs
+            activityEnabled
             screenOptions={{ headerShown: false, animation: 'none' }}
             screenLayout={({ children, route }) => <Prof id={`screen:${route.name}`}>{children}</Prof>}
             tabBar={(props) => <NavigationBar {...props} destinations={DESTINATIONS} />}

@@ -58,7 +58,12 @@ export function useHistoryDeletes({ db, entries, reload, units, today, showSnack
 
   useEffect(() => {
     const t = timers.current;
-    return () => t.forEach(clearTimeout);
+    // Also runs when the tab hides (React Activity): the cleared timers would leave `restored` flags set for good.
+    return () => {
+      t.forEach(clearTimeout);
+      t.clear();
+      setRestored((s) => (s.size ? new Set() : s));
+    };
   }, []);
 
   const drop = (id: number) => {

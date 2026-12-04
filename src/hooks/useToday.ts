@@ -6,9 +6,10 @@ import { toISODate } from '@/lib/dates';
 export function useToday(): string {
   const [today, setToday] = useState(() => toISODate(new Date()));
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') setToday(toISODate(new Date()));
-    });
+    // Re-runs when a hidden tab shows again: the app may have resumed while the listener was off.
+    const sync = () => setToday(toISODate(new Date()));
+    sync();
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && sync());
     return () => sub.remove();
   }, []);
   return today;

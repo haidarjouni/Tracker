@@ -40,6 +40,10 @@ export function useRevealing(): boolean {
   );
 }
 
+// Built once per scheme: a new vars() object on each render makes NativeWind hand a new variable context to every
+// class-styled view below, so the whole app re-renders when only the cover changes.
+const VARS = { light: vars(themeVars('light')), dark: vars(themeVars('dark')) };
+
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 // The app's root view: theme colour variables, status bar style and the reveal overlay above everything.
@@ -166,7 +170,7 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
       collapsable={false}
       onLayout={(e) => setSize(e.nativeEvent.layout)}
       className="flex-1 bg-bg"
-      style={vars(themeVars(scheme))}
+      style={VARS[scheme]}
     >
       {children}
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />

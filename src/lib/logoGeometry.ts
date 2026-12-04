@@ -12,16 +12,20 @@ const arc = (cx: number, cy: number, r: number, from: number, sweep: number): Pr
 export const SYMBOL_HW = 17.157;
 export const WORDMARK_HW = 11;
 
-// Fixed, never trimmed: crossbar, stem, bowl, rising tail. The dot is a filled circle.
+// Crossbar, stem, bowl, rising tail (the guide). The dot is a filled circle.
 export const SYMBOL_STROKES: Prim[] = [
   line(17.157, 80.685, 125.004, 80.685),
   line(63.728, 16.957, 63.728, 151.766),
   arc(125.004, 151.766, 61.277, 180, -135),
   line(168.333, 195.095, 189.131, 174.297),
 ];
+// The pen's two inked strokes: the crossbar, then stem + bowl + tail as one continuous path (the stem ends where
+// the arc starts, the arc ends where the tail starts), so one trim draws it with one round cap and no seams.
+export const BAR_STROKE: Prim = SYMBOL_STROKES[0];
+export const MAIN_STROKE: Prim[] = SYMBOL_STROKES.slice(1);
 export const SYMBOL_DOT = { cx: 228.994, cy: 134.434, r: 22.06 };
 
-// t r a c k e r, in writing order; a glyph's primitives trim together.
+// t r a c k e r. Drawn as one piece, never trimmed.
 export const GLYPHS: Prim[][] = [
   [line(342.391, 80, 394.391, 80), line(362.391, 36, 362.391, 160), arc(402.391, 160, 40, 180, -135)],
   [line(474.675, 80, 474.675, 200), arc(518.675, 124, 44, 180, 100)],
@@ -34,8 +38,7 @@ export const GLYPHS: Prim[][] = [
 ];
 
 export const SYMBOL_CENTER = { x: 125.53, y: 115 };
-export const LOCKUP_CENTER = { x: 606.36, y: 115 };
-export const LOCKUP_WIDTH = 1212.73;
+export const WORDMARK_CENTER = { x: 772.06, y: 115 };
 
 // Ink box of a primitive list, sampled like build_logo.py `bbox` (each point grown by the stroke half-width).
 export function inkBox(prims: Prim[], hw: number) {

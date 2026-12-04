@@ -1,7 +1,7 @@
 import * as SplashScreen from 'expo-splash-screen';
 
 // Three moments (design/pages/launch.md §4.3). Without the launch intro they are one: app ready hides the native
-// splash and fires the listeners. With it: the intro's first frame hides the native splash, app ready only
+// splash and fires the listeners. With it: the intro's F0 (canvas drawn) hides the native splash, app ready only
 // marks ready, and the intro's exit fires the listeners.
 let ready = false;
 let fired = false;
@@ -57,7 +57,7 @@ export function beginIntro() {
   if (!fired) intro = true;
 }
 
-// The intro's first frame is on screen: the native splash can go.
+// The intro canvas has drawn (F0): the native splash can go.
 export function introHandoff() {
   SplashScreen.hide();
 }
@@ -70,7 +70,7 @@ export function onAppReady(cb: () => void) {
   };
 }
 
-// The overlay starts fading: the Dashboard entrance starts under it. A second call does nothing.
+// The exit hole starts opening: the Dashboard entrance starts under it. A second call does nothing.
 export function introExit() {
   if (intro) fire();
 }

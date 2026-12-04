@@ -16,8 +16,8 @@ export default function TabsLayout() {
     <TrackerDataProvider>
       <OverlayHost>
         <Prof id="tabs">
+          {/* No activityEnabled: showing a hidden tab again re-runs all its effects (650-1000 ms on History, measured 2026-12-04). */}
           <Tabs
-            activityEnabled
             screenOptions={{ headerShown: false, animation: 'none' }}
             screenLayout={({ children, route }) => <Prof id={`screen:${route.name}`}>{children}</Prof>}
             tabBar={(props) => <NavigationBar {...props} destinations={DESTINATIONS} />}

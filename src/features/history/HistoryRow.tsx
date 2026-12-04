@@ -18,15 +18,13 @@ type Props = {
   today: string;
   // Large font: the date moves under the type line (history.md §7).
   stacked: boolean;
-  leaving: boolean;
-  entering?: boolean;
   onPress: (entry: Measurement) => void;
   onDelete: (entry: Measurement, via: 'swipe' | 'action') => void;
   ref?: Ref<ComponentRef<typeof Pressable>>;
 };
 
 // One History entry (history.md §4): value + unit, type, trailing date, on a swipe-to-delete row.
-export function HistoryRow({ entry, goalHit, units, today, stacked, leaving, entering, onPress, onDelete, ref }: Props) {
+export function HistoryRow({ entry, goalHit, units, today, stacked, onPress, onDelete, ref }: Props) {
   const c = colors[useScheme()];
   const date = (
     <Text className="font-sans text-body-sm font-normal text-text-secondary" style={{ fontVariant: ['tabular-nums'] }}>
@@ -38,8 +36,6 @@ export function HistoryRow({ entry, goalHit, units, today, stacked, leaving, ent
       ref={ref}
       accessibilityLabel={rowA11yLabel(entry, goalHit, units, today)}
       accessibilityHint="Opens the entry to edit."
-      leaving={leaving}
-      entering={entering}
       resetKey={entry.id}
       onPress={() => onPress(entry)}
       onDelete={(via) => onDelete(entry, via)}

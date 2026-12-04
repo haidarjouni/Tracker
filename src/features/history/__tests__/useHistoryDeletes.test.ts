@@ -19,6 +19,7 @@ async function read(): Promise<Entries> {
 
 // Mirrors TrackerDataProvider: reload re-reads and hands new entries in; a failed reload keeps the old ones.
 async function setup(target: SQLiteDatabase = db, collapseMs = 0) {
+  const motions: string[] = [];
   const snacks: Snack[] = [];
   let failReload = false;
   const reload = async () => {
@@ -36,10 +37,11 @@ async function setup(target: SQLiteDatabase = db, collapseMs = 0) {
         today: '2026-12-03',
         showSnack: (text, action) => snacks.push({ text, action }),
         collapseMs,
+        onMotion: (cause) => void motions.push(cause),
       }),
     { initialProps: { entries: await read() } },
   );
-  return { hook, snacks, reload, failReloads: (fail = true) => (failReload = fail) };
+  return { hook, snacks, motions, reload, failReloads: (fail = true) => (failReload = fail) };
 }
 
 const ids = (entries: Entries) => [...entries.weight, ...entries.waist, ...entries.steps].map((e) => e.id);
@@ -111,6 +113,24 @@ describe('useHistoryDeletes', () => {
     const back = hook.result.current.visible.weight.find((e) => e.date === row.date);
     expect(back?.value).toBe(82.0);
     expect(hook.result.current.restored.has(`weight:${row.date}`)).toBe(true);
+  });
+
+  test('the list is told before a delete, an Undo and a failed delete changes it', async () => {
+    const { hook, snacks, motions } = await setup();
+    const row = hook.result.current.visible.weight[1];
+    await act(async () => {
+      await hook.result.current.remove(row, 'swipe');
+    });
+    await act(async () => {
+      await snacks[0].action?.onPress();
+    });
+    expect(motions).toEqual(['delete', 'undo']);
+    const broken = { ...db, runAsync: () => Promise.reject(new Error('disk')) } as unknown as SQLiteDatabase;
+    const failing = await setup(broken);
+    await act(async () => {
+      await failing.hook.result.current.remove(failing.hook.result.current.visible.weight[0], 'swipe');
+    });
+    expect(failing.motions).toEqual(['delete', 'undo']);
   });
 
   test('a failed delete write reopens the row and says so', async () => {

@@ -19,6 +19,8 @@ type Options = {
   showSnack: (text: string, action?: SnackbarMessage['action'], delay?: number, spoken?: string) => void;
   // From the trigger until the row's collapse has settled (delay-follow + the height spring).
   collapseMs?: number;
+  // Called, and awaited, just before a delete or an Undo changes the list, so the list can arm its row motion.
+  onMotion?: (cause: 'delete' | 'undo') => Promise<void> | void;
 };
 
 const COLLAPSE_MS = motion.delayFollow + 300;
@@ -31,7 +33,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // list shows: rows still collapsing stay in it even after a reload dropped them; rows whose collapse ended
 // are left out until a successful load no longer has them (a failed reload keeps the old data).
 // `remaining` leaves out every deleted row (filter counts).
-export function useHistoryDeletes({ db, entries, reload, units, today, showSnack, collapseMs = COLLAPSE_MS }: Options) {
+export function useHistoryDeletes({ db, entries, reload, units, today, showSnack, collapseMs = COLLAPSE_MS, onMotion }: Options) {
   const [leaving, setLeaving] = useState<ReadonlyMap<number, Measurement>>(new Map());
   // id -> created_at: SQLite reuses the highest id, so a row is only the deleted one if both match.
   const [gone, setGone] = useState<ReadonlyMap<number, string>>(new Map());
@@ -83,8 +85,9 @@ export function useHistoryDeletes({ db, entries, reload, units, today, showSnack
     );
   };
 
-  const undo = (row: Measurement) =>
-    upsertMeasurement(db, row.type, row.date, row.value).then(
+  const undo = async (row: Measurement) => {
+    await onMotion?.('undo');
+    return upsertMeasurement(db, row.type, row.date, row.value).then(
       async () => {
         // SQLite may hand the restored row the deleted row's id again.
         tokens.current.delete(row.id);
@@ -96,10 +99,12 @@ export function useHistoryDeletes({ db, entries, reload, units, today, showSnack
       },
       () => showSnack("Couldn't undo. The entry is still deleted."),
     );
+  };
 
   // Swipe and the "Delete entry" action write here; the sheet (via 'sheet') has already written.
   // Resolves true once the row is deleted and its collapse has settled.
   const remove = async (row: Measurement, via: DeleteVia): Promise<boolean> => {
+    await onMotion?.('delete');
     const token = Symbol(row.id);
     tokens.current.set(row.id, token);
     setLeaving((m) => new Map(m).set(row.id, row));
@@ -108,6 +113,7 @@ export function useHistoryDeletes({ db, entries, reload, units, today, showSnack
         await deleteMeasurement(db, row.id);
       } catch {
         tokens.current.delete(row.id);
+        await onMotion?.('undo'); // the row comes back like an Undo
         drop(row.id); // the row reopens
         showSnack("Couldn't delete this entry. Try again.");
         return false;

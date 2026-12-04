@@ -16,10 +16,10 @@ import { Button } from '@/components/Button';
 import { ChoiceGroup } from '@/components/ChoiceGroup';
 import { DataError } from '@/components/DataError';
 import { IconButton } from '@/components/IconButton';
-import { Collapsible } from '@/components/SwipeRow';
 import { TopAppBar } from '@/components/TopAppBar';
 import type { Measurement, MetricType } from '@/db/measurements';
 import { HistoryRow } from '@/features/history/HistoryRow';
+import { RowCell, RowMotion } from '@/features/history/RowCell';
 import { useHistoryDeletes, type DeleteVia } from '@/features/history/useHistoryDeletes';
 import { usePending } from '@/features/history/usePending';
 import { LogSheet } from '@/features/log/LogSheet';
@@ -28,6 +28,7 @@ import { useToday } from '@/hooks/useToday';
 import { useTrackerData } from '@/hooks/useTrackerData';
 import { historyDaySpoken } from '@/lib/dates';
 import { buildHistory, filterAnnouncement, type HistoryFilter, type HistoryItem } from '@/lib/history';
+import type { RowMotionCause } from '@/lib/rowMotion';
 import type { SaveOutcome } from '@/lib/saveOutcome';
 import { spokenValue } from '@/lib/units';
 import { delays } from '@/motion/choreography';
@@ -67,15 +68,32 @@ export default function History() {
   const units = useUnits();
   const { status, entries, targetSteps, reload } = useTrackerData();
   const { showSnack, hideSnack } = useSnackbar();
-  // Rows being deleted collapse first; `visible` keeps them until then, `remaining` never counts them.
-  const deletes = useHistoryDeletes({ db, entries, reload, units, today, showSnack });
-  const { leaving, restored } = deletes;
+  const listRef = useRef<FlashListRef<HistoryItem>>(null);
+  // A delete or an Undo changes the list while `rowMotion` is set: the cells slide and fade (RowCell, DESIGN.md §5.22).
+  // Switching a filter never sets it, so those changes stay instant.
+  const [rowMotion, setRowMotion] = useState<RowMotionCause | null>(null);
+  // Resolves two frames after the cells have rendered with the motion props, just before the list changes.
+  const armMotion = (cause: RowMotionCause) =>
+    new Promise<void>((resolve) => {
+      setRowMotion(cause);
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+  useEffect(() => {
+    if (!rowMotion) return;
+    // FlashList keeps removed rows' cells (and so their exit animation) only while recycling is off, and it
+    // switches recycling back on after every commit: arm it again after each one until the motion has played.
+    listRef.current?.prepareForLayoutAnimationRender();
+    const t = setTimeout(() => setRowMotion(null), 1000);
+    return () => clearTimeout(t);
+  });
+  // The list never shows rows being deleted: they leave at once, the cells below slide up.
+  const deletes = useHistoryDeletes({ db, entries, reload, units, today, showSnack, onMotion: armMotion });
+  const { leaving } = deletes;
 
   // In memory only: the tab screen stays mounted across tab switches; a cold start shows All (history.md §4).
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const pending = usePending(filter);
 
-  const listRef = useRef<FlashListRef<HistoryItem>>(null);
   const scrolled = useSharedValue(false);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrolled.set(e.contentOffset.y > 0);
@@ -85,7 +103,6 @@ export default function History() {
   const chipsStyle = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(fill.get(), [0, 1], [c.bg, c.surface]) }));
 
   const [fadeEmpty, setFadeEmpty] = useState(false);
-  const restoredMonths = new Set([...restored].map((k) => `m:${k.split(':')[1].slice(0, 7)}`));
 
   // First open: the skeleton shows for one frame, then the list mounts (the mount blocks JS for a few hundred ms).
   const [listReady, setListReady] = useState(false);
@@ -112,17 +129,9 @@ export default function History() {
   const [lineNeed, setLineNeed] = useState(0);
   // Built after the last hook above it and before the next one: the compiler cannot memoize a value whose
   // use spans a hook call, and these loops read `items`.
-  const { items, stickyIndices, rowCount } = buildHistory(deletes.visible, filter, targetSteps);
+  const { items, stickyIndices, rowCount } = buildHistory(deletes.remaining, filter, targetSteps);
   // Row text spans the list width minus 8 dp inset and 8 dp padding on each side.
   const stacked = listWidth > 0 && lineNeed > listWidth - 32;
-
-  // A month header collapses with its last row (§8 row 6).
-  const monthLeaving = new Map<string, boolean>();
-  for (const item of items) {
-    if (item.kind !== 'row') continue;
-    const m = `m:${item.entry.date.slice(0, 7)}`;
-    monthLeaving.set(m, (monthLeaving.get(m) ?? true) && leaving.has(item.entry.id));
-  }
 
   // Focus targets: rows by id, the `+`, the empty-state title.
   const rowRefs = useRef(new Map<number, HostInstance>());
@@ -166,6 +175,7 @@ export default function History() {
       return;
     }
     setFilter(f);
+    setRowMotion(null);
     setFadeEmpty(false); // only a delete fades the empty state in (§8 row 10)
     // Same frame, no animation: a scanning control (§8).
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
@@ -291,25 +301,21 @@ export default function History() {
             ) : (
             <Animated.View entering={fadeList ? FadeIn.duration(motion.durQuick) : undefined} className="flex-1">
               <View className="w-full max-w-[640px] flex-1 self-center">
+                <RowMotion value={rowMotion}>
                 <AnimatedFlashList
                   ref={listRef}
                   data={items}
                   keyExtractor={(item: HistoryItem) => item.key}
                   getItemType={(item: HistoryItem) => item.kind}
-                  extraData={{ leaving, restored, restoredMonths, monthLeaving, stacked, units, today }}
+                  extraData={{ stacked, units, today }}
                   stickyHeaderIndices={stickyIndices}
+                  CellRendererComponent={RowCell}
                   onScroll={onScroll}
                   // The navigation bar below absorbs the bottom inset.
                   contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 48 }}
                   renderItem={({ item }) =>
                   item.kind === 'month' ? (
-                    <Collapsible
-                      leaving={monthLeaving.get(item.key) ?? false}
-                      entering={restoredMonths.has(item.key)}
-                      resetKey={item.key}
-                    >
-                      <MonthHeader label={item.label} />
-                    </Collapsible>
+                    <MonthHeader label={item.label} />
                   ) : (
                     <HistoryRow
                       ref={(r: HostInstance | null) => {
@@ -321,14 +327,13 @@ export default function History() {
                       units={units}
                       today={today}
                       stacked={stacked}
-                      leaving={leaving.has(item.entry.id)}
-                      entering={restored.has(`${item.entry.type}:${item.entry.date}`)}
                       onPress={openEdit}
                       onDelete={remove}
                     />
                   )
                 }
                 />
+                </RowMotion>
               </View>
             </Animated.View>
             )}

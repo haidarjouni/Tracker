@@ -6,6 +6,7 @@ import { loadPreferences, setTheme as writeTheme, setUnits as writeUnits, type T
 import { SchemeCtx, type Scheme } from '@/hooks/useScheme';
 import type { Units } from '@/lib/units';
 import { revealTheme, type Point } from '@/ui/themeReveal';
+import { mark } from '@/debug/perf';
 
 type Prefs = { theme: ThemePreference; units: Units };
 type Value = Prefs & {
@@ -78,6 +79,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   if (!prefs) return null;
 
   const scheme = prefs.theme === 'system' ? os : prefs.theme;
+  mark(`render prefs theme=${prefs.theme} os=${os} scheme=${scheme}`);
 
   const save = (theme: ThemePreference) => {
     unsaved.current = theme;
@@ -93,6 +95,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     // Optimistic: the switch never waits for the write; a failure reaches the caller and the theme stays.
     const written = save(theme);
     const apply = () => {
+      mark(`apply ${theme}`);
       applied.current = theme;
       setPrefs((p) => p && { ...p, theme });
       applyNative(theme, setOs); // native parts only; nothing waits on its event

@@ -9,6 +9,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
+import { mark } from '@/debug/perf';
 import { spring } from '@/motion/springs';
 import { usePress } from '@/motion/usePress';
 import { usePicked } from './usePicked';
@@ -145,6 +146,7 @@ export function ChoiceGroup<T extends string>({ variant, label, items, value, on
           visual={visual}
           selected={item.value === picked}
           onPress={(origin) => {
+            mark(`choice:${item.label}`);
             onPick?.(item.value);
             if (instant) local.pick(item.value, () => onChange(item.value, origin));
             else onChange(item.value, origin);

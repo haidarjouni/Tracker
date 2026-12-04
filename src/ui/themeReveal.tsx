@@ -97,7 +97,9 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
       r.set(0);
       mark(`cover on from=${from}`);
       setCover({ ...origin, image, from, corner });
-      // One frame: the overlay is on screen before anything changes under it (androidWarmup draws it at once).
+      // Two frames: the overlay is on screen before anything changes under it. One frame flashed the new theme
+      // before the cover (filmed on a Realme phone, 2026-12-04).
+      await frame();
       await frame();
       try {
         apply();

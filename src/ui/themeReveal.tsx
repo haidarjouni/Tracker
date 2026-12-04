@@ -8,6 +8,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useScheme } from '@/hooks/useScheme';
 import { spring } from '@/motion/springs';
 import { motion, themeVars } from '@/theme/tokens';
+import { mark } from '@/debug/perf';
 
 export type Point = { x: number; y: number };
 type Cover = Point & { image: SkImage; from: 'light' | 'dark'; corner: number };
@@ -44,6 +45,7 @@ const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => r
 // The app's root view: theme colour variables, status bar style and the reveal overlay above everything.
 export function ThemeRoot({ children }: { children: ReactNode }) {
   const scheme = useScheme();
+  mark(`ThemeRoot render scheme=${scheme}`);
   const ref = useRef<HostInstance>(null);
   const [size, setSize] = useState<LayoutRectangle | null>(null);
   const [cover, setCover] = useState<Cover | null>(null);
@@ -55,6 +57,7 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
   const finish = useRef<(() => void) | undefined>(undefined);
 
   const end = () => {
+    mark(`cover end opened=${opened.current}`);
     cancelAnimation(r);
     r.set(0);
     setCover((c) => {
@@ -86,6 +89,7 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
         Math.hypot(size.width - origin.x, size.height - origin.y),
       );
       opened.current = false;
+      mark(`cover on from=${from}`);
       setCover({ ...origin, image, from, corner });
       // Two frames: the overlay is on screen before anything changes under it.
       await frame();
@@ -101,6 +105,7 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
       // and the overlay would block touches for good.
       await frame();
       await frame();
+      if (!opened.current) mark('guard: not opened after 2 frames');
       if (!opened.current) end();
       await done;
     };
@@ -120,6 +125,7 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!cover || scheme === cover.from) return;
     opened.current = true;
+    mark(`hole opens scheme=${scheme}`);
     r.set(withSpring(cover.corner + motion.revealOverscan, spring('spatialSlow')));
   }, [scheme, cover, r]);
 

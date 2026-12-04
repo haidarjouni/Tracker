@@ -8,7 +8,6 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { schemeValue, useScheme } from '@/hooks/useScheme';
 import { spring } from '@/motion/springs';
 import { motion, themeVars } from '@/theme/tokens';
-import { mark } from '@/debug/perf';
 
 export type Point = { x: number; y: number };
 type Cover = Point & { image: SkImage; from: 'light' | 'dark'; corner: number };
@@ -49,7 +48,6 @@ const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => r
 // The app's root view: theme colour variables, status bar style and the reveal overlay above everything.
 export function ThemeRoot({ children }: { children: ReactNode }) {
   const scheme = useScheme();
-  mark(`ThemeRoot render scheme=${scheme}`);
   // Set during render, before any child renders: worklet colours are right on a cold start in Dark and after a
   // hot reload, not only from the next commit. Idempotent.
   if (schemeValue.get() !== scheme) schemeValue.set(scheme);
@@ -64,7 +62,6 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
   const finish = useRef<(() => void) | undefined>(undefined);
 
   const end = () => {
-    mark(`cover end opened=${opened.current}`);
     // No r.set(0) here: the cover is still drawn until React removes it, and a zero hole would show the whole
     // old snapshot for a frame. The next reveal resets r before it mounts its cover.
     cancelAnimation(r);
@@ -98,7 +95,6 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
       );
       opened.current = false;
       r.set(0);
-      mark(`cover on from=${from}`);
       setCover({ ...origin, image, from, corner });
       // Two frames: the overlay is on screen before anything changes under it. One frame flashed the new theme
       // before the cover (filmed on a Realme phone, 2026-12-04).
@@ -115,7 +111,6 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
       // and the overlay would block touches for good.
       await frame();
       await frame();
-      if (!opened.current) mark('guard: not opened after 2 frames');
       if (!opened.current) end();
       await done;
     };
@@ -135,7 +130,6 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!cover || scheme === cover.from) return;
     opened.current = true;
-    mark(`hole opens scheme=${scheme}`);
     r.set(withSpring(cover.corner + motion.revealOverscan, spring('reveal')));
   }, [scheme, cover, r]);
 

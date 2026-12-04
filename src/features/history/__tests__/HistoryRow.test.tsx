@@ -22,7 +22,6 @@ function renderRow(entry: Measurement, goalHit = false, units: 'metric' | 'imper
         units={units}
         today={TODAY}
         stacked={false}
-        leaving={false}
         onPress={jest.fn()}
         onDelete={jest.fn()}
       />

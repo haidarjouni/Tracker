@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>History filter: pending state options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Tokens copied from src/theme/tokens.ts (2026-12-04). */
+:root[data-theme="dark"] {
+  --bg: #0D1113; --surface: #151A1D; --surface-raised: #1B2125; --surface-sunken: #242B30;
+  --line: #2A3237; --outline: #6F7A78; --text: #F2F5F4; --text-secondary: #A3ADAB;
+  --accent: #FFB547; --accent-container: #342B1B; --on-accent-container: #FFB547;
+  --positive: #34D399; --shimmer: #2E363C; color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #F2F5F4; --surface: #FFFFFF; --surface-raised: #FFFFFF; --surface-sunken: #E6EBEA;
+  --line: #DCE2E0; --outline: #8A9492; --text: #0D1113; --text-secondary: #55605E;
+  --accent: #FFB547; --accent-container: #FFE9C8; --on-accent-container: #0D1113;
+  --positive: #047857; --shimmer: #F2F5F4; color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: Manrope, sans-serif; }
+::selection { background: var(--accent-container); color: var(--on-accent-container); }
+button { font-family: inherit; }
+button:focus-visible { outline: 2px solid var(--on-accent-container); outline-offset: 2px; }
+
+.page { max-width: 2140px; margin: 0 auto; padding: 32px 24px 64px; }
+.page h1 { font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -0.28px; margin: 0 0 8px; }
+.lede { font-size: 14px; line-height: 20px; color: var(--text-secondary); max-width: 72ch; margin: 0 0 24px; }
+.controls { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-end; margin-bottom: 32px; }
+.ctl { display: flex; flex-direction: column; gap: 8px; }
+.ctl > span { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.24px; color: var(--text-secondary); }
+.seg { display: flex; gap: 8px; }
+.seg button, .play {
+  height: 32px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--outline);
+  background: transparent; color: var(--text-secondary); font-size: 14px; line-height: 20px; font-weight: 600;
+  letter-spacing: 0.14px; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--accent-container); color: var(--on-accent-container);
+  border-color: var(--on-accent-container); border-radius: 8px;
+}
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 48px 24px; }
+.card { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.card h2 { font-size: 16px; line-height: 24px; font-weight: 600; margin: 4px 0 0; display: flex; gap: 8px; align-items: center; }
+.badge { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.24px; padding: 2px 8px; border-radius: 8px;
+  background: var(--accent-container); color: var(--on-accent-container); border: 1px solid var(--on-accent-container); }
+.see { font-size: 14px; line-height: 20px; margin: 0; max-width: 360px; }
+.timing { font-size: 12px; line-height: 16px; letter-spacing: 0.24px; color: var(--text-secondary); margin: 0; max-width: 360px;
+  display: grid; grid-template-columns: 92px 1fr; gap: 4px 8px; font-variant-numeric: tabular-nums; }
+.timing dt { font-weight: 600; color: var(--text); }
+.timing dd { margin: 0; }
+.opt { display: flex; gap: 8px; align-items: center; font-size: 12px; line-height: 16px; color: var(--text-secondary); cursor: pointer; }
+.opt input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+
+/* Phone, 360 x 640 dp at 1 px = 1 dp */
+.phone { width: 360px; height: 640px; border-radius: 28px; border: 1px solid var(--line); overflow: hidden; position: relative;
+  background: var(--bg); flex: none; }
+.status { height: 24px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px;
+  font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.status i { display: inline-block; width: 14px; height: 9px; border-radius: 2px; background: var(--text); opacity: .9; margin-left: 4px; }
+.appbar { height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 16px; }
+.appbar h3 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; }
+.iconbtn { width: 48px; height: 48px; display: grid; place-items: center; color: var(--text); }
+svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.chipwrap { position: relative; padding-bottom: 8px; }
+.chips { position: relative; height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 16px; }
+.ind { position: absolute; top: 8px; height: 32px; left: 0; width: 0; border-radius: 8px; background: var(--accent-container);
+  border: 1px solid var(--on-accent-container); }
+.chip { position: relative; z-index: 1; height: 32px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--outline);
+  font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.14px; color: var(--text-secondary);
+  display: flex; align-items: center; overflow: hidden; transition: color 165ms cubic-bezier(.2,0,0,1), border-color 105ms, transform 140ms cubic-bezier(.2,0,0,1), border-radius 165ms; }
+.chip.sel { color: var(--on-accent-container); border-color: transparent; }
+.chip.press { transform: scale(.97); border-radius: 8px; }
+.rm .chip { transition: none; }
+.rip { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%;
+  background: var(--text); pointer-events: none; animation: rip 450ms cubic-bezier(.2,0,0,1) forwards; }
+@keyframes rip { from { opacity: .12; transform: scale(.1); } to { opacity: 0; transform: scale(1); } }
+.pline { position: absolute; left: 16px; right: 16px; bottom: 0; height: 2px; border-radius: 1px; overflow: hidden;
+  background: var(--line); opacity: 0; }
+.pline b { position: absolute; top: 0; bottom: 0; left: 0; width: 40%; border-radius: 1px; background: var(--on-accent-container); }
+
+.listarea { position: absolute; top: 144px; bottom: 80px; left: 0; right: 0; overflow: hidden; }
+.list { padding: 0 8px; transform-origin: 50% 0; will-change: opacity, transform; }
+.mh { height: 40px; display: flex; align-items: center; padding: 0 8px; font-size: 12px; line-height: 16px; font-weight: 500;
+  letter-spacing: 0.24px; color: var(--text-secondary); }
+.row { height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; border-radius: 12px; }
+.row .l1 { display: flex; align-items: center; }
+.row .v { font-size: 16px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.row .u { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text-secondary); margin-left: 2px; }
+.row .ck { width: 16px; height: 16px; color: var(--positive); margin-left: 4px; }
+.row .t, .row .d { font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+.row .d { font-variant-numeric: tabular-nums; }
+
+.skel { position: absolute; inset: 0; background: var(--bg); padding: 0 16px; opacity: 0; pointer-events: none; }
+.skel .hb { height: 40px; display: flex; align-items: center; }
+.skel .sr { height: 72px; display: flex; align-items: center; justify-content: space-between; }
+.skel .col { display: flex; flex-direction: column; gap: 8px; }
+.bar { border-radius: 999px; background: var(--surface-sunken); }
+.skel.shimmer .bar { background: linear-gradient(90deg, var(--surface-sunken) 35%, var(--shimmer) 50%, var(--surface-sunken) 65%);
+  background-size: 300% 100%; animation: sh 1100ms linear infinite; }
+@keyframes sh { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+.nav { position: absolute; left: 0; right: 0; bottom: 0; height: 80px; background: var(--surface); border-top: 1px solid var(--line);
+  display: flex; }
+.dest { flex: 1; display: flex; flex-direction: column; align-items: center; padding-top: 12px; color: var(--text-secondary); }
+.pill { width: 64px; height: 32px; border-radius: 999px; display: grid; place-items: center; }
+.dest.sel .pill { background: var(--accent-container); color: var(--on-accent-container); }
+.dest span { margin-top: 4px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.12px; }
+.dest.sel span { color: var(--text); }
+
+.busy { width: 360px; display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; color: var(--text-secondary); }
+.busy .track { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-sunken); overflow: hidden; }
+.busy .fill { height: 100%; width: 0; background: var(--text-secondary); }
+
+.notes { margin-top: 56px; max-width: 72ch; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+.notes h2 { font-size: 16px; line-height: 24px; font-weight: 600; color: var(--text); margin: 24px 0 8px; }
+.notes ul { margin: 0; padding-left: 20px; }
+.notes li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main class="page">
+  <h1>History filter: what shows while the list is building</h1>
+  <p class="lede">Each phone taps the next chip every 2.6 s (All, Waist, Steps, Weight). The chip moves on the tap; the JS thread is then blocked for the simulated wait, shown in the bar under each phone. Every treatment below starts on the tap and runs on the UI thread, so it keeps moving while JS is busy. Try 80 ms (release build, after FlashList: nothing may flash), 200 ms (the borderline case the minimum visible time exists for) and 600 ms (today's dev build).</p>
+
+  <div class="controls">
+    <div class="ctl"><span>Simulated wait</span><div class="seg" data-ctl="wait">
+      <button data-v="80">80 ms</button><button data-v="200">200 ms</button><button data-v="600" aria-pressed="true">600 ms</button></div></div>
+    <div class="ctl"><span>Theme</span><div class="seg" data-ctl="theme">
+      <button data-v="dark" aria-pressed="true">Dark</button><button data-v="light">Light</button></div></div>
+    <div class="ctl"><span>Motion</span><div class="seg" data-ctl="motion">
+      <button data-v="full" aria-pressed="true">Full</button><button data-v="reduced">Reduced</button></div></div>
+    <div class="ctl"><span>Playback</span><button class="play" id="play">Pause</button></div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <section class="notes">
+    <h2>Shared rules</h2>
+    <ul>
+      <li>Trigger: the chip press itself (the commit that moves the indicator), never the later list build.</li>
+      <li>Show-after delay counts from the tap on the UI thread. If the new list commits first, nothing is shown at all.</li>
+      <li>Once shown, a treatment stays at least its minimum visible time, so a 160 ms wait never blinks.</li>
+      <li>The release is the landing: the new list is already there under the treatment, and lifting the treatment is what brings it in. No row stagger.</li>
+      <li>TalkBack keeps its one announcement ("Showing waist entries, 14 entries"). Nothing new is spoken.</li>
+    </ul>
+    <h2>Considered and dropped</h2>
+    <ul>
+      <li>Old rows slide out, new rows fade up in a stagger: a filter is a scanning control, tapped several times in a row; DESIGN.md §4.9 bans History rows entering, and the stagger would add 200+ ms to every switch, even fast ones.</li>
+      <li>Real-time blur over the live list: expo-blur on Android is experimental and costly; a Skia snapshot blur needs an async snapshot exactly when JS is busy. Option D shows the look-alike (tick "Real blur" there to compare with the real thing).</li>
+      <li>A spinner inside the selected chip: it changes the chip width (layout shift) or crowds a 32 dp chip.</li>
+      <li>A JS-driven progress count: JS is blocked, it cannot tick.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+// ---------- data (fake, realistic) ----------
+const TODAY = new Date(2026, 11, 4);
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
+const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const STEPS = [11032, 9875, 12480, 7310, 10214, 8402, 13105, 5980, 10650, 6240];
+const NOISE = [0, 0.3, -0.2, 0.1, 0.4, -0.1, 0.2];
+const ENTRIES = [];
+for (let i = 0; i < 70; i++) {
+  const d = new Date(2026, 11, 4 - i);
+  if (![3, 9, 10, 16, 23, 30, 38].includes(i)) ENTRIES.push({ type: 'weight', d, value: (82.4 + i * 0.035 + NOISE[i % 7]).toFixed(1) });
+  if (d.getDay() === 1) ENTRIES.push({ type: 'waist', d, value: (90.6 + Math.round(i / 7) * 0.3).toFixed(1) });
+  if (![5, 12, 19, 27].includes(i)) ENTRIES.push({ type: 'steps', d, value: i === 0 ? 4812 : STEPS[i % 10] });
+}
+const UNIT = { weight: 'kg', waist: 'cm', steps: 'steps' };
+const TYPE = { weight: 'Weight', waist: 'Waist', steps: 'Steps' };
+const dayLabel = (d) => {
+  const diff = Math.round((TODAY - d) / 864e5);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  return `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
+};
+const CHECK = '<svg class="i ck" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
+function listHtml(filter) {
+  let html = '', month = -1, n = 0;
+  for (const e of ENTRIES) {
+    if (filter !== 'all' && e.type !== filter) continue;
+    if (e.d.getMonth() !== month) {
+      month = e.d.getMonth();
+      html += `<div class="mh">${MONTH[month]} ${e.d.getFullYear()}</div>`;
+    }
+    const v = e.type === 'steps' ? e.value.toLocaleString('en-US') : e.value;
+    const hit = e.type === 'steps' && e.value >= 10000 ? CHECK : '';
+    html += `<div class="row"><div><div class="l1"><span class="v">${v}</span><span class="u">${UNIT[e.type]}</span>${hit}</div>`
+      + `<div class="t">${TYPE[e.type]}</div></div><div class="d">${dayLabel(e.d)}</div></div>`;
+    if (++n >= 9) break;
+  }
+  return html;
+}
+
+// ---------- motion engine: DESIGN.md §4.1 springs, §4.2 dur-quick ----------
+const SPRING = { spatialFast: [1400, 67.3], spatialDefault: [700, 47.6], effectsFast: [3800, 123.3], effectsDefault: [1600, 80] };
+const DUR_QUICK = 120;
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = (s) => ((ax * s + bx) * s + cx) * s, Y = (s) => ((ay * s + by) * s + cy) * s;
+  const dX = (s) => (3 * ax * s + 2 * bx) * s + cx;
+  return (t) => {
+    let s = t;
+    for (let i = 0; i < 8; i++) { const e = X(s) - t; const d = dX(s); if (Math.abs(e) < 1e-5 || Math.abs(d) < 1e-6) break; s -= e / d; }
+    return Y(Math.min(1, Math.max(0, s)));
+  };
+}
+const easeStandard = bezier(0.2, 0, 0, 1);
+const easeSweep = bezier(0.4, 0, 0.2, 1);
+
+let clock = 0, paused = false, reduced = false, WAIT = 600;
+const VALUES = [];
+class Value {
+  constructor(x, eps = 1e-3) { this.x = x; this.v = 0; this.to = x; this.mode = null; this.eps = eps; VALUES.push(this); }
+  set(x) { this.x = x; this.to = x; this.v = 0; this.mode = null; }
+  spring(to, token) { this.to = to; this.mode = 'spring'; [this.k, this.c] = SPRING[token]; }
+  tween(to, dur) { this.from = this.x; this.to = to; this.t0 = clock; this.dur = dur; this.v = 0; this.mode = 'tween'; }
+  step(dt) {
+    if (this.mode === 'spring') {
+      const n = Math.max(1, Math.ceil(dt)), h = dt / n / 1000;
+      for (let i = 0; i < n; i++) { const a = -this.k * (this.x - this.to) - this.c * this.v; this.v += a * h; this.x += this.v * h; }
+      if (Math.abs(this.x - this.to) < this.eps && Math.abs(this.v) < this.eps * 10) this.set(this.to);
+    } else if (this.mode === 'tween') {
+      const p = Math.min(1, (clock - this.t0) / this.dur);
+      this.x = this.from + (this.to - this.from) * easeStandard(p);
+      if (p >= 1) this.set(this.to);
+    }
+  }
+}
+// Opacity: spring, or the dur-quick fade under reduced motion (§4.8).
+const fade = (v, to, token) => (reduced ? v.tween(to, DUR_QUICK) : v.spring(to, token));
+// Spatial: spring, or nothing under reduced motion.
+const move = (v, to, token) => (reduced ? v.set(1) : v.spring(to, token));
+
+const timers = [];
+const at = (t, fn) => { const job = { t, fn, off: false }; timers.push(job); return job; };
+
+// ---------- options ----------
+const OPTIONS = [
+  {
+    id: 'today', name: 'Today, for comparison', showAfter: Infinity,
+    see: 'The chip moves, then the old list sits unchanged until the new one replaces it in one cut. On a slow build this reads as frozen.',
+    timing: [['Pending', 'nothing'], ['Landing', 'instant swap (history.md §8)']],
+    show() {}, hide() {},
+  },
+  {
+    id: 'dim', name: 'A. Step back', showAfter: 150, minVisible: 250,
+    see: 'After 150 ms the old list fades back to 40%. The new list arrives under the dim and rises to full strength.',
+    timing: [['Show after', '150 ms from the tap'], ['Min visible', '250 ms'], ['In', 'list opacity 1 → 0.4, spring-effects-default'],
+      ['Out / land', 'opacity 0.4 → 1, spring-effects-default'], ['Reduced', 'same, as dur-quick fades'], ['Cost', 'one opacity on the list wrapper']],
+    show(p) { fade(p.dim, 0.4, 'effectsDefault'); },
+    hide(p) { fade(p.dim, 1, 'effectsDefault'); },
+  },
+  {
+    id: 'line', name: 'B. Working line', showAfter: 150, minVisible: 250,
+    see: 'After 150 ms a 2 dp indeterminate line sweeps along the foot of the chip row. The list itself does not change until the swap.',
+    timing: [['Show after', '150 ms'], ['Min visible', '250 ms'], ['In', 'line opacity 0 → 1, spring-effects-default'],
+      ['Sweep', '40% segment, 800 ms loop, cubic-bezier(0.4, 0, 0.2, 1)'], ['Out', 'opacity → 0, spring-effects-fast; list cuts'],
+      ['Reduced', 'static full line, dur-quick fades'], ['Cost', 'opacity + translateX on a 2 dp view']],
+    show(p) { fade(p.lineOp, 1, 'effectsDefault'); p.lineStart = clock; },
+    hide(p) { fade(p.lineOp, 0, 'effectsFast'); },
+  },
+  {
+    id: 'dimline', name: 'C. Step back + working line', recommended: true, showAfter: 150, minVisible: 250,
+    see: 'Both together: the old list steps back so it reads as old, and the line under the chips says the app is on it. New rows rise out of the dim.',
+    timing: [['Show after', '150 ms'], ['Min visible', '250 ms'], ['In', 'A + B together'],
+      ['Out / land', 'line out spring-effects-fast, list 0.4 → 1 spring-effects-default, same frame'],
+      ['Reduced', 'dur-quick fades, static line'], ['Cost', 'A + B']],
+    show(p) { fade(p.dim, 0.4, 'effectsDefault'); fade(p.lineOp, 1, 'effectsDefault'); p.lineStart = clock; },
+    hide(p) { fade(p.dim, 1, 'effectsDefault'); fade(p.lineOp, 0, 'effectsFast'); },
+  },
+  {
+    id: 'soft', name: 'D. Soft focus (blur look-alike)', showAfter: 150, minVisible: 250, toggle: 'Real blur (reference only, costly on Android)',
+    see: 'The old list fades to 55% and settles back to 98% size from its top edge, which reads as out of focus. The new list grows back into focus.',
+    timing: [['Show after', '150 ms'], ['Min visible', '250 ms'], ['In', 'opacity 1 → 0.55 spring-effects-default; scale 1 → 0.98 spring-spatial-default, origin top centre'],
+      ['Out / land', 'opacity → 1 spring-effects-default; scale → 1 spring-spatial-default'], ['Reduced', 'no scale; as A with 0.55'],
+      ['Cost', 'opacity + scale on the list wrapper. No blur']],
+    show(p) { fade(p.dim, 0.55, 'effectsDefault'); move(p.scale, 0.98, 'spatialDefault'); },
+    hide(p) { fade(p.dim, 1, 'effectsDefault'); move(p.scale, 1, 'spatialDefault'); },
+  },
+  {
+    id: 'skel', name: 'E. Late skeleton', showAfter: 200, minVisible: 300, toggle: 'Shimmer (overrides DESIGN.md §5.16 and §4.9)',
+    see: 'Only when the wait passes 200 ms: static skeleton bars, laid out like the rows, fade in over the old list. The new list fades in from under them.',
+    timing: [['Show after', '200 ms (the §5.16 rule)'], ['Min visible', '300 ms'], ['In', 'skeleton layer opacity 0 → 1, spring-effects-default'],
+      ['Out / land', 'skeleton opacity → 0, dur-quick (§5.16)'], ['Reduced', 'dur-quick both ways, never shimmer'],
+      ['Cost', 'one pre-mounted static layer, opacity only']],
+    show(p) { fade(p.skelOp, 1, 'effectsDefault'); },
+    hide(p) { p.skelOp.tween(0, DUR_QUICK); },
+  },
+];
+
+// ---------- phone ----------
+const ICON = {
+  plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+  chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+  list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+};
+const svg = (name) => `<svg class="i" viewBox="0 0 24 24">${ICON[name]}</svg>`;
+const FILTERS = [['all', 'All'], ['weight', 'Weight'], ['waist', 'Waist'], ['steps', 'Steps']];
+const SKEL = '<div class="hb"><div class="bar" style="width:120px;height:12px"></div></div>'
+  + Array.from({ length: 6 }, () => '<div class="sr"><div class="col"><div class="bar" style="width:96px;height:20px"></div>'
+  + '<div class="bar" style="width:56px;height:14px"></div></div><div class="bar" style="width:72px;height:14px"></div></div>').join('');
+
+class Phone {
+  constructor(opt, grid) {
+    this.opt = opt;
+    const card = document.createElement('article');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="phone" aria-hidden="true">
+        <div class="status"><span>12:30</span><span><i></i><i></i></span></div>
+        <div class="appbar"><h3>History</h3><div class="iconbtn">${svg('plus')}</div></div>
+        <div class="chipwrap"><div class="chips"><div class="ind"></div>
+          ${FILTERS.map(([v, l]) => `<div class="chip" data-v="${v}">${l}</div>`).join('')}</div><div class="pline"><b></b></div></div>
+        <div class="listarea"><div class="list"></div><div class="skel">${SKEL}</div></div>
+        <div class="nav">
+          <div class="dest"><div class="pill">${svg('chart')}</div><span>Dashboard</span></div>
+          <div class="dest sel"><div class="pill">${svg('list')}</div><span>History</span></div>
+          <div class="dest"><div class="pill">${svg('settings')}</div><span>Settings</span></div>
+        </div>
+      </div>
+      <div class="busy"><span>JS busy (simulated)</span><div class="track"><div class="fill"></div></div></div>
+      <h2>${opt.name}${opt.recommended ? ' <span class="badge">Recommended</span>' : ''}</h2>
+      <p class="see">${opt.see}</p>
+      ${opt.toggle ? `<label class="opt"><input type="checkbox"> ${opt.toggle}</label>` : ''}
+      <dl class="timing">${opt.timing.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+    grid.appendChild(card);
+    const q = (s) => card.querySelector(s);
+    this.el = { ind: q('.ind'), list: q('.list'), skel: q('.skel'), line: q('.pline'), seg: q('.pline b'), fill: q('.busy .fill'), chips: q('.chips') };
+    this.chips = Object.fromEntries([...card.querySelectorAll('.chip')].map((c) => [c.dataset.v, c]));
+    const box = q('.opt input');
+    this.extra = false;
+    if (box) box.addEventListener('change', () => { this.extra = box.checked; this.el.skel.classList.toggle('shimmer', opt.id === 'skel' && this.extra && !reduced); });
+    this.indX = new Value(0, 0.05); this.indW = new Value(0, 0.05);
+    this.dim = new Value(1); this.scale = new Value(1, 1e-4); this.lineOp = new Value(0); this.skelOp = new Value(0);
+    this.filter = 'all'; this.busy = 0; this.pending = false; this.shown = false; this.lineStart = 0;
+    this.el.list.innerHTML = listHtml('all');
+    this.select('all', true);
+  }
+  select(f, instant) {
+    for (const [v, c] of Object.entries(this.chips)) c.classList.toggle('sel', v === f);
+    const c = this.chips[f];
+    const x = c.offsetLeft, w = c.offsetWidth;
+    if (instant || reduced) { this.indX.set(x); this.indW.set(w); }
+    else { this.indX.spring(x, 'spatialFast'); this.indW.spring(w, 'spatialFast'); }
+  }
+  tap(f) {
+    const chip = this.chips[f];
+    const r = document.createElement('span'); r.className = 'rip'; chip.appendChild(r); setTimeout(() => r.remove(), 500);
+    if (!reduced) { chip.classList.add('press'); setTimeout(() => chip.classList.remove('press'), 110); }
+    this.select(f);
+    // Tap commit: pending starts here, on the UI thread.
+    const opt = this.opt;
+    this.pending = true;
+    if (this.showJob) this.showJob.off = true;
+    if (!this.shown && isFinite(opt.showAfter)) {
+      this.showJob = at(clock + opt.showAfter, () => { if (this.pending) { this.shown = true; this.shownAt = clock; opt.show(this); } });
+    }
+    // Next frame: onChange, then JS blocked for WAIT.
+    const t0 = clock + 16;
+    at(t0, () => { this.busyFrom = clock; this.busyTo = clock + WAIT; });
+    at(t0 + WAIT, () => { this.el.list.innerHTML = listHtml(f); this.release(); });
+  }
+  release() {
+    this.pending = false;
+    if (!this.shown) { if (this.showJob) this.showJob.off = true; return; }
+    const hold = Math.max(0, this.shownAt + this.opt.minVisible - clock);
+    at(clock + hold, () => { if (!this.pending && this.shown) { this.shown = false; this.opt.hide(this); } });
+  }
+  render() {
+    const e = this.el;
+    e.ind.style.transform = `translateX(${this.indX.x}px)`;
+    e.ind.style.width = `${this.indW.x}px`;
+    e.list.style.opacity = this.dim.x;
+    e.list.style.transform = this.scale.x === 1 ? '' : `scale(${this.scale.x})`;
+    e.list.style.filter = this.opt.id === 'soft' && this.extra ? `blur(${((1 - this.dim.x) / 0.45) * 3}px)` : '';
+    e.line.style.opacity = this.lineOp.x;
+    if (this.lineOp.x > 0) {
+      if (reduced) e.seg.style.cssText = 'width:100%;transform:none';
+      else {
+        const p = ((clock - this.lineStart) % 800) / 800;
+        e.seg.style.cssText = `width:40%;transform:translateX(${(-1 + easeSweep(p) * 3.5) * 100}%)`;
+      }
+    }
+    e.skel.style.opacity = this.skelOp.x;
+    const busy = this.busyTo && clock >= this.busyFrom && clock < this.busyTo;
+    e.fill.style.width = busy ? `${((clock - this.busyFrom) / (this.busyTo - this.busyFrom)) * 100}%` : '0';
+  }
+}
+
+// ---------- page ----------
+const grid = document.getElementById('grid');
+let phones = [];
+const SEQ = ['all', 'waist', 'steps', 'weight'];
+const PERIOD = 2600;
+function cycle(k) {
+  at(k * PERIOD + 700, () => { const f = SEQ[(k + 1) % 4]; phones.forEach((p) => p.tap(f)); cycle(k + 1); });
+}
+document.fonts.ready.then(() => {
+  phones = OPTIONS.map((o) => new Phone(o, grid));
+  cycle(0);
+  let last = performance.now();
+  const loop = (now) => {
+    const dt = Math.min(64, now - last); last = now;
+    if (!paused) {
+      clock += dt;
+      timers.sort((a, b) => a.t - b.t);
+      while (timers.length && timers[0].t <= clock) { const j = timers.shift(); if (!j.off) j.fn(); }
+      VALUES.forEach((v) => v.step(dt));
+      phones.forEach((p) => p.render());
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+});
+
+document.querySelectorAll('.seg').forEach((seg) => seg.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button'); if (!b) return;
+  seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  const v = b.dataset.v;
+  if (seg.dataset.ctl === 'wait') WAIT = Number(v);
+  if (seg.dataset.ctl === 'theme') document.documentElement.dataset.theme = v;
+  if (seg.dataset.ctl === 'motion') {
+    reduced = v === 'reduced';
+    document.body.classList.toggle('rm', reduced);
+    phones.forEach((p) => p.el.skel.classList.toggle('shimmer', p.opt.id === 'skel' && p.extra && !reduced));
+  }
+}));
+const play = document.getElementById('play');
+play.addEventListener('click', () => { paused = !paused; play.textContent = paused ? 'Play' : 'Pause'; });
+</script>
+</body>
+</html>

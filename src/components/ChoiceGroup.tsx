@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { spring } from '@/motion/springs';
 import { usePress } from '@/motion/usePress';
+import { usePicked } from './usePicked';
 import { colors, motion, radiusDp } from '@/theme/tokens';
 
 type Item<T extends string> = {
@@ -27,8 +28,12 @@ type Props<T extends string> = {
   value: T | null;
   // `origin` resolves to the item's centre in window coordinates (the theme reveal grows from it).
   onChange: (v: T, origin: () => Promise<{ x: number; y: number }>) => void;
+  // The press itself, synchronous and before the one-frame-deferred `onChange` (UI-thread feedback that cannot wait for JS).
+  onPick?: (v: T) => void;
   // The indicator jumps instead of sliding (a theme reveal covers the change, DESIGN.md §5.18).
   jump?: boolean;
+  // false: no local pick; `onChange` runs inside the press and the indicator follows `value` (the theme reveal snapshots first).
+  instant?: boolean;
 };
 
 const TOUCH = 48;
@@ -36,8 +41,10 @@ const { mass, stiffness, damping } = motion.springSpatialFast;
 // Selected label changes width (Other date -> "Tue 24 Nov"): item and indicator move on the same spring.
 const widthChange = LinearTransition.springify().mass(mass).stiffness(stiffness).damping(damping);
 
-export function ChoiceGroup<T extends string>({ variant, label, items, value, onChange, jump }: Props<T>) {
+export function ChoiceGroup<T extends string>({ variant, label, items, value, onChange, onPick, jump, instant = true }: Props<T>) {
   const c = colors[useScheme()];
+  const local = usePicked(value);
+  const picked = instant ? local.picked : value;
   const visual = variant === 'hug' ? 32 : 40;
   const [layouts, setLayouts] = useState<Partial<Record<T, LayoutRectangle>>>({});
   // `fill` stacks vertically when a label no longer fits its equal share on one line (measured, §5.18).
@@ -53,7 +60,7 @@ export function ChoiceGroup<T extends string>({ variant, label, items, value, on
   const w = useSharedValue(0);
   const shown = useSharedValue(0);
 
-  const target = value === null ? undefined : layouts[value];
+  const target = picked === null ? undefined : layouts[picked];
   useEffect(() => {
     if (!target) {
       shown.set(withSpring(0, spring('effectsFast')));
@@ -136,8 +143,12 @@ export function ChoiceGroup<T extends string>({ variant, label, items, value, on
           item={item}
           fill={variant === 'fill' && !stacked}
           visual={visual}
-          selected={item.value === value}
-          onPress={(origin) => onChange(item.value, origin)}
+          selected={item.value === picked}
+          onPress={(origin) => {
+            onPick?.(item.value);
+            if (instant) local.pick(item.value, () => onChange(item.value, origin));
+            else onChange(item.value, origin);
+          }}
           onLayout={(l) => setLayouts((prev) => ({ ...prev, [item.value]: l }))}
         />
       ))}

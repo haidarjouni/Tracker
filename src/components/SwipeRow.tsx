@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import { useEffect, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useScheme } from '@/hooks/useScheme';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -8,67 +8,13 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDelay,
   withSpring,
-  withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { quickFade, spring } from '@/motion/springs';
+import { spring } from '@/motion/springs';
 import { swipeRelease, swipeStep } from '@/lib/swipe';
 import { usePress } from '@/motion/usePress';
 import { colors, motion, radiusDp } from '@/theme/tokens';
-
-// Collapses its content to height 0 while `leaving` and reopens it when `leaving` turns false
-// (DESIGN.md §5.22). `entering`: mounts collapsed and opens (a row restored by Undo).
-export function Collapsible({
-  leaving,
-  entering = false,
-  children,
-}: {
-  leaving: boolean;
-  entering?: boolean;
-  children: ReactNode;
-}) {
-  const reduced = useReducedMotion();
-  const open = useSharedValue(entering ? 0 : 1);
-  const fade = useSharedValue(entering ? 0 : 1);
-  const height = useSharedValue(0);
-
-  useEffect(() => {
-    if (leaving) {
-      if (reduced) {
-        // Fade out, then the gap closes on the frame the fade ends.
-        fade.set(
-          withTiming(0, quickFade, (finished) => {
-            'worklet';
-            if (finished) open.set(0);
-          }),
-        );
-      } else {
-        open.set(withDelay(motion.delayFollow, withSpring(0, spring('spatialDefault'))));
-        fade.set(withDelay(motion.delayFollow, withSpring(0, spring('effectsFast'))));
-      }
-    } else {
-      // Always retarget: a delete that fails within delay-follow must cancel the pending collapse.
-      // Springs pass ReduceMotion.System, so under reduced motion this is instant.
-      open.set(withSpring(1, spring('spatialDefault')));
-      fade.set(withSpring(1, spring('effectsDefault')));
-    }
-  }, [leaving, reduced, open, fade]);
-
-  // Natural height until measured; afterwards the measured height scaled by `open`.
-  const style = useAnimatedStyle(() =>
-    open.get() >= 1 && height.get() === 0
-      ? { opacity: fade.get() }
-      : { height: open.get() * height.get(), opacity: fade.get() },
-  );
-
-  return (
-    <Animated.View testID="collapsible" style={[{ overflow: 'hidden' }, style]}>
-      <View onLayout={(e) => height.set(e.nativeEvent.layout.height)}>{children}</View>
-    </Animated.View>
-  );
-}
 
 type Props = {
   children: ReactNode;
@@ -77,9 +23,8 @@ type Props = {
   onPress: () => void;
   // Swipe released past the delete point (or flung), or the "Delete entry" action. The row has already left.
   onDelete: (via: 'swipe' | 'action') => void;
-  // The row is being deleted: it collapses and ignores touches. Turning false again reopens it.
-  leaving: boolean;
-  entering?: boolean;
+  // A recycled list cell now shows another entry: it starts at rest for it (offset, armed slot, focus ring).
+  resetKey?: string | number;
   ref?: Ref<ComponentRef<typeof Pressable>>;
 };
 
@@ -93,8 +38,7 @@ export function SwipeRow({
   accessibilityHint,
   onPress,
   onDelete,
-  leaving,
-  entering,
+  resetKey,
   ref,
 }: Props) {
   const c = colors[useScheme()];
@@ -106,14 +50,21 @@ export function SwipeRow({
   const slot = useSharedValue(0);
   // Keyboard / Switch Access focus (TalkBack draws its own focus box).
   const [focused, setFocused] = useState(false);
+  const [seenKey, setSeenKey] = useState(resetKey);
+  if (seenKey !== resetKey) {
+    setSeenKey(resetKey);
+    setFocused(false);
+  }
 
-  // A failed delete reopens the row at rest (no slide back).
-  useEffect(() => {
-    if (leaving) return;
+  // A recycled cell for another entry starts at rest, before paint.
+  const keyed = useRef(resetKey);
+  useLayoutEffect(() => {
+    if (keyed.current === resetKey) return;
+    keyed.current = resetKey;
     x.set(0);
     armed.set(false);
     slot.set(0);
-  }, [leaving, x, armed, slot]);
+  }, [resetKey, x, armed, slot]);
 
   const arm = (on: boolean) => {
     'worklet';
@@ -122,7 +73,7 @@ export function SwipeRow({
   };
 
   const pan = usePanGesture({
-    enabled: !leaving,
+    testID: 'swipe-pan',
     maxPointers: 1,
     // Starts after 16 dp leftward; rightward or 10 dp vertical first fails it, so the list scrolls.
     activeOffsetX: [-motion.swipeActivate, BIG],
@@ -159,13 +110,13 @@ export function SwipeRow({
   const rowStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
 
   return (
-    <Collapsible leaving={leaving} entering={entering}>
       <View
-        pointerEvents={leaving ? 'none' : 'auto'}
+        testID="swipe-box"
         onLayout={(e) => width.set(e.nativeEvent.layout.width)}
         style={{ borderRadius: radiusDp.sm, overflow: 'hidden' }}
       >
         <Animated.View
+          testID="swipe-slot"
           importantForAccessibility="no-hide-descendants"
           style={[StyleSheet.absoluteFill, { borderRadius: radiusDp.sm }, slotStyle]}
           className="justify-center"
@@ -180,7 +131,7 @@ export function SwipeRow({
           </View>
         </Animated.View>
         <GestureDetector gesture={pan}>
-          <Animated.View style={[{ borderRadius: radiusDp.sm, overflow: 'hidden' }, rowStyle]} className="bg-bg">
+          <Animated.View testID="swipe-row" style={[{ borderRadius: radiusDp.sm, overflow: 'hidden' }, rowStyle]} className="bg-bg">
             <Animated.View style={[{ borderRadius: radiusDp.sm, overflow: 'hidden' }, pressStyle]}>
               <Pressable
                 ref={ref}
@@ -189,9 +140,9 @@ export function SwipeRow({
                 accessibilityHint={accessibilityHint}
                 accessibilityActions={[{ name: 'delete', label: 'Delete entry' }]}
                 onAccessibilityAction={(e) => {
-                  if (!leaving && e.nativeEvent.actionName === 'delete') onDelete('action');
+                  if (e.nativeEvent.actionName === 'delete') onDelete('action');
                 }}
-                onPress={() => !leaving && onPress()}
+                onPress={onPress}
                 onPressIn={onPressIn}
                 onPressOut={onPressOut}
                 onFocus={() => setFocused(true)}
@@ -212,6 +163,5 @@ export function SwipeRow({
           </Animated.View>
         </GestureDetector>
       </View>
-    </Collapsible>
   );
 }

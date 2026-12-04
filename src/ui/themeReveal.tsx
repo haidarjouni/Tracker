@@ -55,8 +55,9 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
   const finish = useRef<(() => void) | undefined>(undefined);
 
   const end = () => {
+    // No r.set(0) here: the cover is still drawn until React removes it, and a zero hole would show the whole
+    // old snapshot for a frame. The next reveal resets r before it mounts its cover.
     cancelAnimation(r);
-    r.set(0);
     setCover((c) => {
       c?.image.dispose();
       return null;
@@ -86,6 +87,7 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
         Math.hypot(size.width - origin.x, size.height - origin.y),
       );
       opened.current = false;
+      r.set(0);
       setCover({ ...origin, image, from, corner });
       // Two frames: the overlay is on screen before anything changes under it.
       await frame();
@@ -165,7 +167,9 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
       {cover && size && (
         // Blocks touches; hidden from TalkBack so focus stays on the selected item.
         <View style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants">
-          <Canvas style={StyleSheet.absoluteFill}>
+          {/* androidWarmup: draws the first frame before the GPU surface is ready, so the cover is never blank
+              while the new theme renders under it. */}
+          <Canvas style={StyleSheet.absoluteFill} androidWarmup>
             <Group clip={hole} invertClip>
               <Image image={cover.image} x={0} y={0} width={size.width} height={size.height} fit="fill" />
             </Group>

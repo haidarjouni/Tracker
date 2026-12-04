@@ -246,6 +246,7 @@ Rules:
 |---|---|---|
 | `dur-quick` | 120 ms | The reduced-motion fallback fade. A fallback must be short, fixed and identical everywhere; a spring has no fixed length and its feel is the thing being removed |
 | `ease-standard` | cubic-bezier(0.2, 0, 0, 1) | The curve of `dur-quick` fades (M3 Emphasized/standard family) |
+| `ease-sweep` | cubic-bezier(0.4, 0, 0.2, 1) | The History filter working line (`pending-sweep`, §4.3): a looping travel that eases in and out, which a spring cannot loop |
 
 Retired (do not use): `dur-standard`, `dur-range`, `dur-sheet-in`, `dur-sheet-out`, `dur-fill`, `ease-decelerate`, `ease-accelerate`, `spring-land`. Springs replace the entrance/exit curve pair: they decelerate into rest by nature, and exits use the faster spring of their family instead of an accelerate curve. The odometer was considered for a timing curve and kept on a spring: values can change again mid-roll (edit, then delete), and only a spring retargets from the current position. See §4.10 for how older page specs map.
 
@@ -264,6 +265,10 @@ Retired (do not use): `dur-standard`, `dur-range`, `dur-sheet-in`, `dur-sheet-ou
 | `swipe-fail-y` | 10 dp | Vertical travel that cancels a row swipe before it starts |
 | `swipe-arm` | 0.40 × row width | Row swipe delete point: past it the slot turns `danger` and releasing deletes |
 | `swipe-disarm` | 0.32 × row width | Dragging back below this un-arms (hysteresis, so the slot never flickers at the line) |
+| `pending-show-after` | 150 ms | History filter pending state (history.md "Filter pending state"). From the chip press to the first sign of waiting; if the new list commits first, nothing is ever drawn |
+| `pending-min-visible` | 250 ms | Once the pending treatment has shown, it stays at least this long, so a 160-200 ms wait never blinks |
+| `pending-dim` | 0.4 | Content opacity while the filter is pending (both themes) |
+| `pending-sweep` | 800 ms, `ease-sweep` | One travel of the 2 dp working line segment (40% of the track), looping while shown |
 | `swipe-fling` | 1.0 dp/ms leftward, after ≥ 0.20 × row width | A fast flick that deletes without reaching `swipe-arm` |
 
 Budget: no choreographed sequence (cold start, save, delete) takes longer than ~450 ms from its trigger to the last element at rest, and the first readable number appears within ~150 ms.
@@ -663,7 +668,7 @@ Shared component (`src/components/ProgressBar.tsx`). Track: `stroke-progress` li
 
 ### 5.16 Skeleton
 
-Static blocks in `surface-sunken` (`radius-sm` blocks, `radius-full` text bars) at the exact size of what they replace. No shimmer. Shown only if data takes longer than 200 ms; content replaces it with a `dur-quick` fade.
+Static blocks in `surface-sunken` (`radius-sm` blocks, `radius-full` text bars) at the exact size of what they replace. No shimmer. Shown only if data takes longer than 200 ms; content replaces it with a `dur-quick` fade. Exception (user, 2026-12-04): the History tab shows it at once for one frame on its first open, before the list mounts.
 
 ### 5.17 Inline notice (new)
 
@@ -751,13 +756,13 @@ Gesture (constants in §4.3):
 - The row follows the finger 1:1, from 0 to −row width.
 - **Armed:** at `swipe-arm` (40% of the row width) the slot turns `danger` and the icon `on-danger` (`spring-effects-default`); below `swipe-disarm` (32%) it returns to `surface-sunken` / `text-secondary`. Armed is the only threshold cue (no haptics in v1): a large luminance step (`danger` vs `surface-sunken` 6.3 dark / 4.5 light), never hue alone.
 - **Release:** armed, or a leftward fling ≥ `swipe-fling` (1.0 dp/ms) after ≥ 20% → **delete**. Otherwise → spring back to 0 (`spring-spatial-default`, release velocity, `overshootClamping`).
-- Delete: the write starts on release. The row continues off the left edge (`spring-spatial-default`, release velocity, clamped); after `delay-follow` (100 ms) the whole row (slot included) collapses: height → 0 on `spring-spatial-default`, opacity → 0 on `spring-effects-fast`, and the rows below move up on the same height spring. The data list drops the row only when the collapse settles, so nothing below jumps. Leaving rows ignore touches. Snackbar with Undo at 200 ms (§5.13). At rest ≈ 300 ms.
-- Undo / failed write: the row reopens in place: height 0 → content on `spring-spatial-default`, opacity 0 → 1 on `spring-effects-default`, no slide back. Off-screen rows just reappear.
+- Delete: the write starts on release. The row continues off the left edge (`spring-spatial-default`, release velocity, clamped); after `delay-follow` (100 ms) the row leaves the list: opacity → 0 on `spring-effects-fast`, and the rows below move up to their new place on `spring-spatial-default` (a layout transition of the list's cells, on the UI thread; the row's own height no longer animates). The list drops the row at once, so FlashList relayouts once. Snackbar with Undo at 200 ms (§5.13). At rest ≈ 300 ms.
+- Undo / failed write: the row returns to the list at once and fades in (`spring-effects-default`) while the rows below slide down to make room (`spring-spatial-default`), no slide back. Off-screen rows just reappear.
 - System gestures: Android owns drags that start in its gesture insets at either screen edge (Back). The component sets **no** gesture-exclusion rects; a drag starting at the right edge is Back, not a delete.
 - Press: drag start cancels the row's press (ripple fades, `press-scale-wide` returns).
 
 Accessibility:
-- A custom accessibility action **"Delete entry"** on the row does exactly what the swipe does (immediate delete, same snackbar and Undo, the collapse without the slide). It is the non-drag path required by WCAG 2.5.7 and serves TalkBack, Switch Access and keyboard users alike.
+- A custom accessibility action **"Delete entry"** on the row does exactly what the swipe does (immediate delete, same snackbar and Undo, the row leaving without the slide). It is the non-drag path required by WCAG 2.5.7 and serves TalkBack, Switch Access and keyboard users alike.
 - After an action delete, accessibility focus moves to the row now in the slot (next; previous if it was last; the empty state's title if the list emptied). The snackbar announces itself; focus never moves to it.
 - The slot and its icon are hidden from TalkBack.
 

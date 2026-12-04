@@ -1,36 +1,38 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type Ref } from 'react';
 import { Text, View, type HostInstance } from 'react-native';
 import { useScheme } from '@/hooks/useScheme';
 import Animated, {
   FadeIn,
   interpolateColor,
-  useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
+import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import { Button } from '@/components/Button';
 import { ChoiceGroup } from '@/components/ChoiceGroup';
 import { DataError } from '@/components/DataError';
 import { IconButton } from '@/components/IconButton';
-import { Collapsible } from '@/components/SwipeRow';
 import { TopAppBar } from '@/components/TopAppBar';
 import type { Measurement, MetricType } from '@/db/measurements';
 import { HistoryRow } from '@/features/history/HistoryRow';
+import { RowCell, RowMotion } from '@/features/history/RowCell';
 import { useHistoryDeletes, type DeleteVia } from '@/features/history/useHistoryDeletes';
+import { usePending } from '@/features/history/usePending';
 import { LogSheet } from '@/features/log/LogSheet';
 import { useUnits } from '@/hooks/usePreferences';
 import { useToday } from '@/hooks/useToday';
 import { useTrackerData } from '@/hooks/useTrackerData';
 import { historyDaySpoken } from '@/lib/dates';
 import { buildHistory, filterAnnouncement, type HistoryFilter, type HistoryItem } from '@/lib/history';
+import type { RowMotionCause } from '@/lib/rowMotion';
 import type { SaveOutcome } from '@/lib/saveOutcome';
 import { spokenValue } from '@/lib/units';
 import { delays } from '@/motion/choreography';
-import { fadeIn } from '@/motion/transitions';
+import { fadeIn, fadeOut } from '@/motion/transitions';
 import { spring } from '@/motion/springs';
 import { colors, motion } from '@/theme/tokens';
 import { announce, focusElement } from '@/ui/a11y';
@@ -51,7 +53,13 @@ const EMPTY: Record<HistoryFilter, { title: string; body: string; action: string
 };
 // Worst-case first line (history.md §9): when it no longer fits, every row puts its date under the type.
 const WIDEST = { value: '100,000', unit: 'steps', date: 'Wed 30 Sept 2025' };
-const SAMPLE: Measurement = { id: -1, type: 'weight', date: '2026-01-01', value: 82.4, created_at: '' };
+// The Reanimated scroll handler needs the animated wrapper; its typing loses the item type, so restore it.
+// history.md §8 row 10: the empty state fades in about 300 ms after a delete empties the list.
+const EMPTY_DELAY = 300;
+
+const AnimatedFlashList = Animated.createAnimatedComponent(FlashList) as unknown as <T>(
+  props: Omit<FlashListProps<T>, 'onScroll'> & { onScroll: ReturnType<typeof useAnimatedScrollHandler>; ref?: Ref<FlashListRef<T>> },
+) => ReactElement;
 
 type LogState = { open: boolean; mode: 'new' | 'edit'; type: MetricType; date?: string; from: number | null; n: number };
 
@@ -62,14 +70,39 @@ export default function History() {
   const units = useUnits();
   const { status, entries, targetSteps, reload } = useTrackerData();
   const { showSnack, hideSnack } = useSnackbar();
-  // Rows being deleted collapse first; `visible` keeps them until then, `remaining` never counts them.
-  const deletes = useHistoryDeletes({ db, entries, reload, units, today, showSnack });
-  const { leaving, restored } = deletes;
+  const listRef = useRef<FlashListRef<HistoryItem>>(null);
+  // A delete or an Undo changes the list while `rowMotion` is set: the cells slide and fade (RowCell, DESIGN.md §5.22).
+  // Switching a filter never sets it, so those changes stay instant.
+  const [rowMotion, setRowMotion] = useState<RowMotionCause | null>(null);
+  // Resolves two frames after the cells have rendered with the motion props. FlashList keeps a removed row's
+  // cell (and so its exit animation) only while recycling is off, and switches recycling back on after every
+  // commit (scrolls included), so it is armed here, right before the list changes.
+  const armMotion = (cause: RowMotionCause) =>
+    new Promise<void>((resolve) => {
+      setRowMotion(cause);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          listRef.current?.prepareForLayoutAnimationRender();
+          resolve();
+        }),
+      );
+    });
+  useEffect(() => {
+    if (!rowMotion) return;
+    // An Undo reaches the list a database round trip later, after commits that reset the flag: arm it again
+    // after each commit until the motion has played. Filter switches clear `rowMotion` first (chooseFilter).
+    listRef.current?.prepareForLayoutAnimationRender();
+    const t = setTimeout(() => setRowMotion(null), 1000);
+    return () => clearTimeout(t);
+  });
+  // The list never shows rows being deleted: they leave at once, the cells below slide up.
+  const deletes = useHistoryDeletes({ db, entries, reload, units, today, showSnack, onMotion: armMotion });
+  const { leaving } = deletes;
 
   // In memory only: the tab screen stays mounted across tab switches; a cold start shows All (history.md §4).
   const [filter, setFilter] = useState<HistoryFilter>('all');
+  const pending = usePending(filter);
 
-  const listRef = useAnimatedRef<Animated.FlatList<HistoryItem>>();
   const scrolled = useSharedValue(false);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrolled.set(e.contentOffset.y > 0);
@@ -79,41 +112,31 @@ export default function History() {
   const chipsStyle = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(fill.get(), [0, 1], [c.bg, c.surface]) }));
 
   const [fadeEmpty, setFadeEmpty] = useState(false);
-  const restoredMonths = new Set([...restored].map((k) => `m:${k.split(':')[1].slice(0, 7)}`));
 
-  // Loading skeleton only after 200 ms (§9); content then fades in.
-  const [slow, setSlow] = useState(false);
+  // First open: the skeleton shows for one frame, then the list mounts (the mount blocks JS for a few hundred ms).
+  const [listReady, setListReady] = useState(false);
   useEffect(() => {
-    if (status !== 'loading') return;
-    const t = setTimeout(() => setSlow(true), 200);
-    return () => clearTimeout(t);
-  }, [status]);
+    if (listReady) return;
+    const f = requestAnimationFrame(() => setListReady(true));
+    return () => cancelAnimationFrame(f);
+  }, [listReady]);
 
-  // Fixed heights per font scale, measured once from off-screen samples (history.md §3).
+  // The first list fades in after the skeleton (§5.16); later list mounts (filter switches) stay instant.
+  const [fadeList, setFadeList] = useState(true);
+  useEffect(() => {
+    if (!listReady) return;
+    const t = setTimeout(() => setFadeList(false), 600);
+    return () => clearTimeout(t);
+  }, [listReady]);
+
+  // The list is capped at 640 dp; the one-line fit is measured once from an off-screen sample (history.md §3).
   const [listWidth, setListWidth] = useState(0);
   const [lineNeed, setLineNeed] = useState(0);
-  const [rowHeight, setRowHeight] = useState(0);
-  const [headerHeight, setHeaderHeight] = useState(0);
   // Built after the last hook above it and before the next one: the compiler cannot memoize a value whose
   // use spans a hook call, and these loops read `items`.
-  const { items, stickyIndices, rowCount } = buildHistory(deletes.visible, filter, targetSteps);
+  const { items, stickyIndices, rowCount } = buildHistory(deletes.remaining, filter, targetSteps);
   // Row text spans the list width minus 8 dp inset and 8 dp padding on each side.
   const stacked = listWidth > 0 && lineNeed > listWidth - 32;
-  const offsets: number[] = [];
-  let y = 0;
-  for (const item of items) {
-    offsets.push(y);
-    y += item.kind === 'month' ? headerHeight : rowHeight;
-  }
-  const measured = listWidth > 0 && rowHeight > 0 && headerHeight > 0;
-
-  // A month header collapses with its last row (§8 row 6).
-  const monthLeaving = new Map<string, boolean>();
-  for (const item of items) {
-    if (item.kind !== 'row') continue;
-    const m = `m:${item.entry.date.slice(0, 7)}`;
-    monthLeaving.set(m, (monthLeaving.get(m) ?? true) && leaving.has(item.entry.id));
-  }
 
   // Focus targets: rows by id, the `+`, the empty-state title.
   const rowRefs = useRef(new Map<number, HostInstance>());
@@ -140,6 +163,7 @@ export default function History() {
     setLog((l) => ({ open: true, mode: 'new', type, from: null, n: l.n + 1 }));
   };
   const openEdit = (entry: Measurement) => {
+    if (leaving.has(entry.id)) return; // a row on its way out cannot be edited
     hideSnack();
     setLog((l) => ({ open: true, mode: 'edit', type: entry.type, date: entry.date, from: entry.id, n: l.n + 1 }));
   };
@@ -152,7 +176,20 @@ export default function History() {
   };
 
   const chooseFilter = (f: HistoryFilter) => {
-    if (f === filter) return;
+    if (f === filter) {
+      pending.cancel(); // a press on another chip may have started the pending treatment
+      return;
+    }
+    if (rowMotion) {
+      // Right after a delete or an Undo FlashList still has recycling off, which would remount every cell for
+      // this switch. End the motion and let one commit turn recycling back on first.
+      setRowMotion(null);
+      requestAnimationFrame(() => applyFilter(f));
+      return;
+    }
+    applyFilter(f);
+  };
+  const applyFilter = (f: HistoryFilter) => {
     setFilter(f);
     setFadeEmpty(false); // only a delete fades the empty state in (§8 row 10)
     // Same frame, no animation: a scanning control (§8).
@@ -226,109 +263,116 @@ export default function History() {
         />
         <Animated.View style={chipsStyle}>
           <View className="w-full max-w-[640px] self-center px-4 pb-2">
-            <ChoiceGroup variant="hug" label="Filter entries" items={FILTERS} value={filter} onChange={chooseFilter} />
+            <ChoiceGroup
+              variant="hug"
+              label="Filter entries"
+              items={FILTERS}
+              value={filter}
+              onPick={(f) => {
+                if (f !== filter) pending.start();
+              }}
+              onChange={chooseFilter}
+            />
           </View>
-        </Animated.View>
-        {status === 'error' ? (
-          <DataError title="Couldn't load your entries" onRetry={reload} />
-        ) : status === 'loading' ? (
-          slow && <Skeleton />
-        ) : rowCount === 0 ? (
+          {/* Working line at the foot of the chip row: always mounted, shown by the UI thread only. */}
           <Animated.View
-            key={filter}
-            entering={fadeEmpty ? fadeIn(0) : undefined}
-            className="flex-1 items-center justify-center gap-y-3 px-8"
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            onLayout={(e) => pending.trackWidth.set(e.nativeEvent.layout.width)}
+            className="absolute bottom-0 left-4 right-4 h-0.5 overflow-hidden rounded-full bg-line"
+            style={pending.lineStyle}
           >
-            <View importantForAccessibility="no-hide-descendants" className="mb-2 w-[120px] flex-row items-center">
-              <View className="h-0.5 flex-1 rounded-full bg-line" />
-              <View className="h-[10px] w-[10px] rounded-full bg-now-dot" />
-            </View>
-            <Text ref={emptyTitleRef} role="heading" className="text-center font-sans text-title font-semibold text-text">
-              {empty.title}
-            </Text>
-            <Text className="text-center font-sans text-body-sm font-normal text-text-secondary">{empty.body}</Text>
-            <Button
-              variant={filter === 'all' ? 'filled' : 'tonal'}
-              label={empty.action}
-              onPress={() => openNew(filter === 'all' ? 'weight' : filter)}
-            />
+            <Animated.View className="h-full rounded-full bg-accent-on-container" style={pending.segmentStyle} />
           </Animated.View>
+        </Animated.View>
+        {!listReady ? (
+          <Skeleton />
+        ) : status === 'error' ? (
+          <DataError title="Couldn't load your entries" onRetry={reload} />
         ) : (
-          <Animated.View entering={slow ? FadeIn.duration(motion.durQuick) : undefined} className="flex-1">
-            <Animated.FlatList
-              ref={listRef}
-              data={items}
-              keyExtractor={(item) => item.key}
-              stickyHeaderIndices={stickyIndices}
-              windowSize={5}
-              initialNumToRender={12}
-              maxToRenderPerBatch={8}
-              onScroll={onScroll}
-              onLayout={(e) => setListWidth(e.nativeEvent.layout.width)}
-              getItemLayout={
-                measured
-                  ? (_, index) => ({
-                      length: items[index].kind === 'month' ? headerHeight : rowHeight,
-                      offset: offsets[index],
-                      index,
-                    })
-                  : undefined
-              }
-              className="w-full max-w-[640px] self-center"
-              // The navigation bar below absorbs the bottom inset.
-              contentContainerClassName="px-2 pb-12"
-              renderItem={({ item }) =>
-                item.kind === 'month' ? (
-                  <Collapsible
-                    leaving={monthLeaving.get(item.key) ?? false}
-                    entering={restoredMonths.has(item.key)}
-                  >
+          <Animated.View className="flex-1" style={pending.contentStyle}>
+            {status === 'loading' ? (
+              <Skeleton />
+            ) : rowCount === 0 ? (
+            <Animated.View
+              key={filter}
+              entering={fadeEmpty ? fadeIn(EMPTY_DELAY) : undefined}
+              className="flex-1 items-center justify-center gap-y-3 px-8"
+            >
+              <View importantForAccessibility="no-hide-descendants" className="mb-2 w-[120px] flex-row items-center">
+                <View className="h-0.5 flex-1 rounded-full bg-line" />
+                <View className="h-[10px] w-[10px] rounded-full bg-now-dot" />
+              </View>
+              <Text ref={emptyTitleRef} role="heading" className="text-center font-sans text-title font-semibold text-text">
+                {empty.title}
+              </Text>
+              <Text className="text-center font-sans text-body-sm font-normal text-text-secondary">{empty.body}</Text>
+              <Button
+                variant={filter === 'all' ? 'filled' : 'tonal'}
+                label={empty.action}
+                onPress={() => openNew(filter === 'all' ? 'weight' : filter)}
+              />
+            </Animated.View>
+            ) : (
+            <Animated.View
+              entering={fadeList ? FadeIn.duration(motion.durQuick) : undefined}
+              // The last row of a filter fades out before the empty state fades in (history.md §8 rows 5 and 10).
+              exiting={rowMotion === 'delete' ? fadeOut(motion.delayFollow) : undefined}
+              className="flex-1"
+            >
+              <View className="w-full max-w-[640px] flex-1 self-center">
+                <RowMotion value={rowMotion}>
+                <AnimatedFlashList
+                  ref={listRef}
+                  data={items}
+                  keyExtractor={(item: HistoryItem) => item.key}
+                  getItemType={(item: HistoryItem) => item.kind}
+                  extraData={{ stacked, units, today }}
+                  stickyHeaderIndices={stickyIndices}
+                  CellRendererComponent={RowCell}
+                  onScroll={onScroll}
+                  // The navigation bar below absorbs the bottom inset.
+                  contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 48 }}
+                  renderItem={({ item }) =>
+                  item.kind === 'month' ? (
                     <MonthHeader label={item.label} />
-                  </Collapsible>
-                ) : (
-                  <HistoryRow
-                    ref={(r: HostInstance | null) => {
-                      if (r) rowRefs.current.set(item.entry.id, r);
-                      else rowRefs.current.delete(item.entry.id);
-                    }}
-                    entry={item.entry}
-                    goalHit={item.goalHit}
-                    units={units}
-                    today={today}
-                    stacked={stacked}
-                    leaving={leaving.has(item.entry.id)}
-                    entering={restored.has(`${item.entry.type}:${item.entry.date}`)}
-                    onPress={openEdit}
-                    onDelete={remove}
-                  />
-                )
-              }
-            />
+                  ) : (
+                    <HistoryRow
+                      ref={(r: HostInstance | null) => {
+                        if (r) rowRefs.current.set(item.entry.id, r);
+                        else rowRefs.current.delete(item.entry.id);
+                      }}
+                      entry={item.entry}
+                      goalHit={item.goalHit}
+                      units={units}
+                      today={today}
+                      stacked={stacked}
+                      onPress={openEdit}
+                      onDelete={remove}
+                    />
+                  )
+                }
+                />
+                </RowMotion>
+              </View>
+            </Animated.View>
+            )}
           </Animated.View>
         )}
       </View>
-      {/* Off-screen samples for the fixed row and header heights and the one-line fit. */}
+      {/* Off-screen measures, mounted with the skeleton so `stacked` is right on the first list commit: the list
+          width (capped at 640 dp) and the one-line fit sample. */}
+      <View
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+        className="absolute left-0 top-0 h-0 w-full max-w-[640px]"
+        onLayout={(e) => setListWidth(e.nativeEvent.layout.width)}
+      />
       <View
         pointerEvents="none"
         importantForAccessibility="no-hide-descendants"
         className="absolute left-0 top-0 opacity-0"
-        style={{ width: Math.max(listWidth - 16, 1) }}
       >
-        <View onLayout={(e) => setRowHeight(e.nativeEvent.layout.height)}>
-          <HistoryRow
-            entry={SAMPLE}
-            goalHit={false}
-            units={units}
-            today={today}
-            stacked={stacked}
-            leaving={false}
-            onPress={() => {}}
-            onDelete={() => {}}
-          />
-        </View>
-        <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
-          <MonthHeader label="December 2026" />
-        </View>
         <View className="absolute left-0 top-0 flex-row" style={{ width: 10000 }}>
           <View className="flex-row items-center gap-x-4" onLayout={(e) => setLineNeed(e.nativeEvent.layout.width)}>
             <View className="flex-row items-center">
@@ -376,7 +420,7 @@ function MonthHeader({ label }: { label: string }) {
   );
 }
 
-// Shown only if the first read takes over 200 ms (DESIGN.md §5.16: static blocks, no shimmer).
+// First open (one frame, before the list mounts) and while the data has not loaded (DESIGN.md §5.16: static blocks, no shimmer).
 function Skeleton() {
   return (
     <View importantForAccessibility="no-hide-descendants" className="w-full max-w-[640px] self-center px-4">

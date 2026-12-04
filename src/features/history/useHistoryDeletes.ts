@@ -17,32 +17,28 @@ type Options = {
   units: Units;
   today: string;
   showSnack: (text: string, action?: SnackbarMessage['action'], delay?: number, spoken?: string) => void;
-  // From the trigger until the row's collapse has settled (delay-follow + the height spring).
+  // From the trigger until the row's exit has played (delay-follow + the spring); the reload waits for it.
   collapseMs?: number;
+  // Called, and awaited, just before a delete or an Undo changes the list, so the list can arm its row motion.
+  onMotion?: (cause: 'delete' | 'undo') => Promise<void> | void;
 };
 
 const COLLAPSE_MS = motion.delayFollow + 300;
 const SNACK_DELAY = 200; // history.md §8 row 8
-const RESTORED_MS = 600;
-const key = (row: Measurement) => `${row.type}:${row.date}`;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// History deletes (history.md §8): rows leave with a collapse, Undo restores them. `visible` is what the
-// list shows: rows still collapsing stay in it even after a reload dropped them; rows whose collapse ended
-// are left out until a successful load no longer has them (a failed reload keeps the old data).
-// `remaining` leaves out every deleted row (filter counts).
-export function useHistoryDeletes({ db, entries, reload, units, today, showSnack, collapseMs = COLLAPSE_MS }: Options) {
+// History deletes (history.md §8): a deleted row leaves the list at once, Undo restores it. `remaining` is what
+// the list shows: it leaves out rows being deleted and rows deleted until a successful load no longer has them
+// (a failed reload keeps the old data).
+export function useHistoryDeletes({ db, entries, reload, units, today, showSnack, collapseMs = COLLAPSE_MS, onMotion }: Options) {
   const [leaving, setLeaving] = useState<ReadonlyMap<number, Measurement>>(new Map());
   // id -> created_at: SQLite reuses the highest id, so a row is only the deleted one if both match.
   const [gone, setGone] = useState<ReadonlyMap<number, string>>(new Map());
-  const [restored, setRestored] = useState<ReadonlySet<string>>(new Set());
   // Each running delete holds a token; Undo revokes it, so a late collapse never hides the restored row.
   const tokens = useRef(new Map<number, symbol>());
-  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const latest = useRef(entries);
 
   const find = (e: Entries, id: number) => e.weight.find((r) => r.id === id) ?? e.waist.find((r) => r.id === id) ?? e.steps.find((r) => r.id === id);
-  const has = (e: Entries, id: number) => find(e, id) !== undefined;
   const isGone = (r: Measurement) => gone.get(r.id) === r.created_at;
 
   // A new entries object means a load succeeded: forget ids it no longer has (adjusted during render).
@@ -56,11 +52,6 @@ export function useHistoryDeletes({ db, entries, reload, units, today, showSnack
     latest.current = entries;
   }, [entries]);
 
-  useEffect(() => {
-    const t = timers.current;
-    return () => t.forEach(clearTimeout);
-  }, []);
-
   const drop = (id: number) => {
     setLeaving((m) => {
       const next = new Map(m);
@@ -69,45 +60,36 @@ export function useHistoryDeletes({ db, entries, reload, units, today, showSnack
     });
   };
 
-  const flagRestored = (row: Measurement) => {
-    const k = key(row);
-    clearTimeout(timers.current.get(k));
-    setRestored((s) => new Set(s).add(k));
-    // Only the reopening itself plays; a row scrolled into view later is simply there.
-    timers.current.set(
-      k,
-      setTimeout(() => {
-        timers.current.delete(k);
-        setRestored((s) => new Set([...s].filter((x) => x !== k)));
-      }, RESTORED_MS),
-    );
-  };
-
-  const undo = (row: Measurement) =>
-    upsertMeasurement(db, row.type, row.date, row.value).then(
+  const undo = async (row: Measurement) => {
+    await onMotion?.('undo');
+    return upsertMeasurement(db, row.type, row.date, row.value).then(
       async () => {
         // SQLite may hand the restored row the deleted row's id again.
         tokens.current.delete(row.id);
         drop(row.id);
         setGone((g) => new Map([...g].filter(([id]) => id !== row.id)));
-        flagRestored(row);
         await reload();
         announce('Entry restored.');
       },
       () => showSnack("Couldn't undo. The entry is still deleted."),
     );
+  };
 
   // Swipe and the "Delete entry" action write here; the sheet (via 'sheet') has already written.
-  // Resolves true once the row is deleted and its collapse has settled.
+  // Resolves true once the row is deleted and its exit has played; false if it failed or is already being deleted.
   const remove = async (row: Measurement, via: DeleteVia): Promise<boolean> => {
+    // A second request for a row already on its way out (a double tap on "Delete entry") does nothing.
+    if (tokens.current.has(row.id)) return false;
     const token = Symbol(row.id);
     tokens.current.set(row.id, token);
+    await onMotion?.('delete');
     setLeaving((m) => new Map(m).set(row.id, row));
     if (via !== 'sheet') {
       try {
         await deleteMeasurement(db, row.id);
       } catch {
         tokens.current.delete(row.id);
+        await onMotion?.('undo'); // the row comes back like an Undo
         drop(row.id); // the row reopens
         showSnack("Couldn't delete this entry. Try again.");
         return false;
@@ -115,7 +97,7 @@ export function useHistoryDeletes({ db, entries, reload, units, today, showSnack
     }
     const out = deleteOutcome(row, units, today);
     showSnack(out.snackbar, { label: 'Undo', a11yLabel: 'Undo delete', onPress: () => undo(row) }, SNACK_DELAY, out.spoken);
-    // The list drops the row only once its collapse has settled, so nothing below jumps.
+    // The reload waits for the exit, so nothing moves twice.
     await wait(collapseMs);
     if (tokens.current.get(row.id) !== token) return true; // undone meanwhile
     tokens.current.delete(row.id);
@@ -131,19 +113,9 @@ export function useHistoryDeletes({ db, entries, reload, units, today, showSnack
     steps: e.steps.filter((r) => !skip(r)),
   });
 
-  // Collapsing rows a reload already dropped go back in, in date order.
-  const visible = without(entries, isGone);
-  for (const row of leaving.values()) {
-    if (has(visible, row.id)) continue;
-    visible[row.type] = [...visible[row.type], row].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  }
-
   return {
-    visible,
     remaining: without(entries, (r) => isGone(r) || leaving.has(r.id)),
     leaving: leaving as ReadonlyMap<number, Measurement>,
-    // `type:date` of rows reopening after Undo.
-    restored,
     remove,
   };
 }

@@ -10,6 +10,7 @@ export type SpringToken =
   | 'spatialFast'
   | 'spatialDefault'
   | 'spatialSlow'
+  | 'reveal'
   | 'effectsFast'
   | 'effectsDefault'
   | 'effectsSlow';
@@ -18,6 +19,7 @@ const springs = {
   spatialFast: motion.springSpatialFast,
   spatialDefault: motion.springSpatialDefault,
   spatialSlow: motion.springSpatialSlow,
+  reveal: motion.springReveal,
   effectsFast: motion.springEffectsFast,
   effectsDefault: motion.springEffectsDefault,
   effectsSlow: motion.springEffectsSlow,

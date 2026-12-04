@@ -132,7 +132,7 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
     if (!cover || scheme === cover.from) return;
     opened.current = true;
     mark(`hole opens scheme=${scheme}`);
-    r.set(withSpring(cover.corner + motion.revealOverscan, spring('spatialSlow')));
+    r.set(withSpring(cover.corner + motion.revealOverscan, spring('reveal')));
   }, [scheme, cover, r]);
 
   // Removed on the first frame the hole passes the farthest corner, not at the end of the spring.

@@ -1,17 +1,17 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type Ref } from 'react';
 import { Text, View, type HostInstance } from 'react-native';
 import { useScheme } from '@/hooks/useScheme';
 import Animated, {
   FadeIn,
   interpolateColor,
-  useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
+import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import { Button } from '@/components/Button';
 import { ChoiceGroup } from '@/components/ChoiceGroup';
 import { DataError } from '@/components/DataError';
@@ -53,7 +53,10 @@ const EMPTY: Record<HistoryFilter, { title: string; body: string; action: string
 };
 // Worst-case first line (history.md §9): when it no longer fits, every row puts its date under the type.
 const WIDEST = { value: '100,000', unit: 'steps', date: 'Wed 30 Sept 2025' };
-const SAMPLE: Measurement = { id: -1, type: 'weight', date: '2026-01-01', value: 82.4, created_at: '' };
+// The Reanimated scroll handler needs the animated wrapper; its typing loses the item type, so restore it.
+const AnimatedFlashList = Animated.createAnimatedComponent(FlashList) as unknown as <T>(
+  props: Omit<FlashListProps<T>, 'onScroll'> & { onScroll: ReturnType<typeof useAnimatedScrollHandler>; ref?: Ref<FlashListRef<T>> },
+) => ReactElement;
 
 type LogState = { open: boolean; mode: 'new' | 'edit'; type: MetricType; date?: string; from: number | null; n: number };
 
@@ -72,7 +75,7 @@ export default function History() {
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const pending = usePending(filter);
 
-  const listRef = useAnimatedRef<Animated.FlatList<HistoryItem>>();
+  const listRef = useRef<FlashListRef<HistoryItem>>(null);
   const scrolled = useSharedValue(false);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrolled.set(e.contentOffset.y > 0);
@@ -85,7 +88,7 @@ export default function History() {
   const restoredMonths = new Set([...restored].map((k) => `m:${k.split(':')[1].slice(0, 7)}`));
 
   // First open: the skeleton paints first, the list mounts a frame later. A hide before the frame fires cancels it
-  // and the next show schedules it again; once ready, Activity keeps it ready.
+  // and the next run schedules it again; once ready it stays ready.
   const [listReady, setListReady] = useState(false);
   useEffect(() => {
     if (listReady) {
@@ -105,23 +108,14 @@ export default function History() {
     return () => clearTimeout(t);
   }, [listReady]);
 
-  // Fixed heights per font scale, measured once from off-screen samples (history.md §3).
+  // The list is capped at 640 dp; the one-line fit is measured once from an off-screen sample (history.md §3).
   const [listWidth, setListWidth] = useState(0);
   const [lineNeed, setLineNeed] = useState(0);
-  const [rowHeight, setRowHeight] = useState(0);
-  const [headerHeight, setHeaderHeight] = useState(0);
   // Built after the last hook above it and before the next one: the compiler cannot memoize a value whose
   // use spans a hook call, and these loops read `items`.
   const { items, stickyIndices, rowCount } = buildHistory(deletes.visible, filter, targetSteps);
   // Row text spans the list width minus 8 dp inset and 8 dp padding on each side.
   const stacked = listWidth > 0 && lineNeed > listWidth - 32;
-  const offsets: number[] = [];
-  let y = 0;
-  for (const item of items) {
-    offsets.push(y);
-    y += item.kind === 'month' ? headerHeight : rowHeight;
-  }
-  const measured = listWidth > 0 && rowHeight > 0 && headerHeight > 0;
 
   // A month header collapses with its last row (§8 row 6).
   const monthLeaving = new Map<string, boolean>();
@@ -294,33 +288,26 @@ export default function History() {
             </Animated.View>
             ) : (
             <Animated.View entering={fadeList ? FadeIn.duration(motion.durQuick) : undefined} className="flex-1">
-              <Animated.FlatList
-                ref={listRef}
-                data={items}
-                keyExtractor={(item) => item.key}
-                stickyHeaderIndices={stickyIndices}
-                windowSize={5}
-                initialNumToRender={12}
-                maxToRenderPerBatch={8}
-                onScroll={onScroll}
+              <View
+                className="w-full max-w-[640px] flex-1 self-center"
                 onLayout={(e) => setListWidth(e.nativeEvent.layout.width)}
-                getItemLayout={
-                  measured
-                    ? (_, index) => ({
-                        length: items[index].kind === 'month' ? headerHeight : rowHeight,
-                        offset: offsets[index],
-                        index,
-                      })
-                    : undefined
-                }
-                className="w-full max-w-[640px] self-center"
-                // The navigation bar below absorbs the bottom inset.
-                contentContainerClassName="px-2 pb-12"
-                renderItem={({ item }) =>
+              >
+                <AnimatedFlashList
+                  ref={listRef}
+                  data={items}
+                  keyExtractor={(item: HistoryItem) => item.key}
+                  getItemType={(item: HistoryItem) => item.kind}
+                  extraData={{ leaving, restored, restoredMonths, monthLeaving, stacked, units, today }}
+                  stickyHeaderIndices={stickyIndices}
+                  onScroll={onScroll}
+                  // The navigation bar below absorbs the bottom inset.
+                  contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 48 }}
+                  renderItem={({ item }) =>
                   item.kind === 'month' ? (
                     <Collapsible
                       leaving={monthLeaving.get(item.key) ?? false}
                       entering={restoredMonths.has(item.key)}
+                      resetKey={item.key}
                     >
                       <MonthHeader label={item.label} />
                     </Collapsible>
@@ -342,36 +329,21 @@ export default function History() {
                     />
                   )
                 }
-              />
+                />
+              </View>
             </Animated.View>
             )}
           </Animated.View>
         )}
       </View>
-      {/* Off-screen samples for the fixed row and header heights and the one-line fit. */}
+      {/* Off-screen sample for the one-line fit. */}
       {listReady && (
         <View
           pointerEvents="none"
           importantForAccessibility="no-hide-descendants"
           className="absolute left-0 top-0 opacity-0"
-          style={{ width: Math.max(listWidth - 16, 1) }}
         >
-          <View onLayout={(e) => setRowHeight(e.nativeEvent.layout.height)}>
-            <HistoryRow
-              entry={SAMPLE}
-              goalHit={false}
-              units={units}
-              today={today}
-              stacked={stacked}
-              leaving={false}
-              onPress={() => {}}
-              onDelete={() => {}}
-            />
-          </View>
-          <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
-            <MonthHeader label="December 2026" />
-          </View>
-          <View className="absolute left-0 top-0 flex-row" style={{ width: 10000 }}>
+        <View className="absolute left-0 top-0 flex-row" style={{ width: 10000 }}>
             <View className="flex-row items-center gap-x-4" onLayout={(e) => setLineNeed(e.nativeEvent.layout.width)}>
               <View className="flex-row items-center">
                 <Text className="font-sans text-title font-semibold" style={{ fontVariant: ['tabular-nums'] }}>

@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import { useEffect, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useScheme } from '@/hooks/useScheme';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -20,13 +20,16 @@ import { colors, motion, radiusDp } from '@/theme/tokens';
 
 // Collapses its content to height 0 while `leaving` and reopens it when `leaving` turns false
 // (DESIGN.md §5.22). `entering`: mounts collapsed and opens (a row restored by Undo).
+// `resetKey`: a recycled list cell now shows another entry; when it changes the cell starts at rest for it.
 export function Collapsible({
   leaving,
   entering = false,
+  resetKey,
   children,
 }: {
   leaving: boolean;
   entering?: boolean;
+  resetKey?: string | number;
   children: ReactNode;
 }) {
   const reduced = useReducedMotion();
@@ -34,7 +37,13 @@ export function Collapsible({
   const fade = useSharedValue(entering ? 0 : 1);
   const height = useSharedValue(0);
 
+  const keyed = useRef(resetKey);
   useEffect(() => {
+    if (keyed.current !== resetKey) {
+      keyed.current = resetKey;
+      open.set(entering ? 0 : 1);
+      fade.set(entering ? 0 : 1);
+    }
     if (leaving) {
       if (reduced) {
         // Fade out, then the gap closes on the frame the fade ends.
@@ -54,7 +63,7 @@ export function Collapsible({
       open.set(withSpring(1, spring('spatialDefault')));
       fade.set(withSpring(1, spring('effectsDefault')));
     }
-  }, [leaving, reduced, open, fade]);
+  }, [leaving, entering, resetKey, reduced, open, fade]);
 
   // Natural height until measured; afterwards the measured height scaled by `open`.
   const style = useAnimatedStyle(() =>
@@ -80,6 +89,8 @@ type Props = {
   // The row is being deleted: it collapses and ignores touches. Turning false again reopens it.
   leaving: boolean;
   entering?: boolean;
+  // See `Collapsible`: a recycled cell shows another entry and returns to rest.
+  resetKey?: string | number;
   ref?: Ref<ComponentRef<typeof Pressable>>;
 };
 
@@ -95,6 +106,7 @@ export function SwipeRow({
   onDelete,
   leaving,
   entering,
+  resetKey,
   ref,
 }: Props) {
   const c = colors[useScheme()];
@@ -106,14 +118,22 @@ export function SwipeRow({
   const slot = useSharedValue(0);
   // Keyboard / Switch Access focus (TalkBack draws its own focus box).
   const [focused, setFocused] = useState(false);
+  const [seenKey, setSeenKey] = useState(resetKey);
+  if (seenKey !== resetKey) {
+    setSeenKey(resetKey);
+    setFocused(false);
+  }
 
-  // A failed delete reopens the row at rest (no slide back).
+  // A failed delete reopens the row at rest (no slide back); so does a recycled cell for another entry.
+  const keyed = useRef(resetKey);
   useEffect(() => {
-    if (leaving) return;
+    const fresh = keyed.current !== resetKey;
+    keyed.current = resetKey;
+    if (leaving && !fresh) return;
     x.set(0);
     armed.set(false);
     slot.set(0);
-  }, [leaving, x, armed, slot]);
+  }, [leaving, resetKey, x, armed, slot]);
 
   const arm = (on: boolean) => {
     'worklet';
@@ -159,7 +179,7 @@ export function SwipeRow({
   const rowStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
 
   return (
-    <Collapsible leaving={leaving} entering={entering}>
+    <Collapsible leaving={leaving} entering={entering} resetKey={resetKey}>
       <View
         pointerEvents={leaving ? 'none' : 'auto'}
         onLayout={(e) => width.set(e.nativeEvent.layout.width)}

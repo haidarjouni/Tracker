@@ -5,10 +5,11 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { getAnimatedStyle } from 'react-native-reanimated';
 import { Collapsible, SwipeRow } from '../SwipeRow';
 
-function renderRow(props: { onPress?: () => void; onDelete?: () => void; leaving?: boolean }) {
-  return render(
+function row(props: { onPress?: () => void; onDelete?: () => void; leaving?: boolean; resetKey?: number }) {
+  return (
     <GestureHandlerRootView>
       <SwipeRow
+        resetKey={props.resetKey}
         accessibilityLabel="Weight, 82.4 kilograms, Tuesday 1 December."
         accessibilityHint="Opens the entry to edit."
         onPress={props.onPress ?? jest.fn()}
@@ -17,9 +18,10 @@ function renderRow(props: { onPress?: () => void; onDelete?: () => void; leaving
       >
         <Text>82.4 kg</Text>
       </SwipeRow>
-    </GestureHandlerRootView>,
+    </GestureHandlerRootView>
   );
 }
+const renderRow = (props: Parameters<typeof row>[0]) => render(row(props));
 
 describe('SwipeRow', () => {
   test('press opens the row', async () => {
@@ -61,6 +63,21 @@ describe('SwipeRow', () => {
   });
 });
 
+describe('SwipeRow recycling', () => {
+  test('returns to rest when resetKey changes', async () => {
+    const onDelete = jest.fn();
+    const hidden = { includeHiddenElements: true };
+    const { rerender } = await renderRow({ onDelete, resetKey: 1 });
+    await fireEvent(screen.getByRole('button'), 'focus');
+    expect(screen.getByTestId('focus-ring', hidden)).toBeTruthy();
+    await rerender(row({ onDelete, leaving: true, resetKey: 1 }));
+    await rerender(row({ onDelete, leaving: false, resetKey: 2 }));
+    expect(screen.queryByTestId('focus-ring', hidden)).toBeNull();
+    await fireEvent.press(screen.getByRole('button'));
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+});
+
 describe('Collapsible', () => {
   test('a delete that fails inside delay-follow reopens instead of collapsing', async () => {
     jest.useFakeTimers();
@@ -77,6 +94,22 @@ describe('Collapsible', () => {
     // The package types resolve to the web stub (no argument); the native Jest build takes the component.
     const styleOf = getAnimatedStyle as unknown as (c: unknown) => Record<string, unknown>;
     expect(styleOf(box)).toMatchObject({ opacity: 1 });
+    jest.useRealTimers();
+  });
+
+  test('opens at once for a new resetKey after leaving', async () => {
+    jest.useFakeTimers();
+    const tree = (leaving: boolean, resetKey: number) => (
+      <Collapsible leaving={leaving} resetKey={resetKey}>
+        <Text testID="content">Row</Text>
+      </Collapsible>
+    );
+    const { rerender } = await render(tree(true, 1));
+    await act(() => jest.advanceTimersByTime(300));
+    const styleOf = getAnimatedStyle as unknown as (c: unknown) => Record<string, unknown>;
+    expect((styleOf(screen.getByTestId('collapsible')).opacity as number) < 1).toBe(true);
+    await rerender(tree(false, 2));
+    expect(styleOf(screen.getByTestId('collapsible'))).toMatchObject({ opacity: 1 });
     jest.useRealTimers();
   });
 });

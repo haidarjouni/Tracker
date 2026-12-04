@@ -40,6 +40,7 @@ export function HistoryRow({ entry, goalHit, units, today, stacked, leaving, ent
       accessibilityHint="Opens the entry to edit."
       leaving={leaving}
       entering={entering}
+      resetKey={entry.id}
       onPress={() => onPress(entry)}
       onDelete={(via) => onDelete(entry, via)}
     >

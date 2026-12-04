@@ -204,11 +204,14 @@ Use the files in `design/logo/final/`, never retype `tracker`.
 | Dashboard top app bar (leading) | `tracker-horizontal-on-dark.svg` / `-on-light.svg` | 24 dp tall (≈112 dp wide, above the 96 dp minimum) |
 | Splash, dark theme | `assets/images/splash-icon.png` (= `design/logo/export/expo/splash-icon.png`, Paper letter + amber dot) on `#0D1113` (`bg` dark) | 120 dp (in `app.json`) |
 | Splash, light theme (Phase 1) | New `assets/images/splash-icon-light.png`: render `design/logo/final/tracker-symbol-on-light.svg` (Ink letter + deep-amber dot, same geometry and padding as `splash-icon.svg`) to a 1024 × 1024 transparent PNG, on `#F2F5F4` (`bg` light) | 120 dp |
+| Launch intro (§4.14, §5.23) | Centreline geometry from `design/logo/build_logo.py` (horizontal lockup), drawn in Skia; phone-theme colours | Starts at the native splash mark (97.5 × 89.5 dp ink), ends as the horizontal lockup 263.75 dp wide |
 | Settings "About" footer (later phase; not in Phase 2) | `tracker-stacked-on-dark.svg` / `-on-light.svg` | 64 dp tall |
 
 Clear space ≥ the dot's diameter.
 
-Splash config (implementer task, `app.json`, `expo-splash-screen` plugin): the top-level `backgroundColor` / `image` become the light variant (`#F2F5F4`, `./assets/images/splash-icon-light.png`), and a `dark` object carries the current dark values (`backgroundColor` `#0D1113`, `image` `./assets/images/splash-icon.png`); `imageWidth` stays 120. The splash then matches the theme the app opens in, so the cold-start entrance never starts from an Ink flash in light mode. Needs a new build (plugin config is native). Phase 2: the splash follows the **phone's** theme, because it cannot read the user's choice. When the user has pinned Light or Dark against the phone, the splash shows the phone's variant and the first app frame is already the chosen theme. This is accepted (brief 2026-12-02). No crossfade is added; the cold-start entrance (§4.5) plays as usual. The splash hides without a fade on Android (`SplashScreen.setOptions({ fade })` is iOS-only per the SDK 58 docs), so the entrance (§4.5) starts on the hide frame.
+Splash config (implementer task, `app.json`, `expo-splash-screen` plugin): the top-level `backgroundColor` / `image` become the light variant (`#F2F5F4`, `./assets/images/splash-icon-light.png`), and a `dark` object carries the current dark values (`backgroundColor` `#0D1113`, `image` `./assets/images/splash-icon.png`); `imageWidth` stays 120. The splash then matches the theme the app opens in, so the cold-start entrance never starts from an Ink flash in light mode. Needs a new build (plugin config is native). Phase 2: the splash follows the **phone's** theme, because it cannot read the user's choice. When the user has pinned Light or Dark against the phone, the splash shows the phone's variant and the first app frame is already the chosen theme. This is accepted (brief 2026-12-02). No crossfade is added; the cold-start entrance (§4.5) plays as usual. The splash hides without a fade on Android (`SplashScreen.setOptions({ fade })` is iOS-only per the SDK 58 docs). Since the launch intro (§4.14), the native splash hides onto the intro's identical first frame, and the entrance (§4.5) starts at the intro's exit. With reduced motion there is no intro, and the entrance (off) would start on the hide frame as before.
+
+Native splash geometry (for anything that must match it): the 120 dp image sits at the centre of Android 12's 288 dp splash-icon canvas, inside its 192 dp mask circle, which clips nothing. The visible mark is 97.5 × 89.5 dp of ink, its centre 1.41 dp above the window centre, with a 13.33 dp letter stroke and a 17.13 dp dot. Full derivation: `design/pages/launch.md` §3.2.
 
 ---
 
@@ -289,7 +292,7 @@ Budget: no choreographed sequence (cold start, save, delete) takes longer than ~
 
 ### 4.5 Entrance
 
-- **Only on cold start**, after the splash hides, and once for the weight card when it first appears after the first ever weight save (likewise the steps card after the first ever steps entry, and either card when Undo brings it back). Never on resume from background, after a sheet closes, after a theme change, or on re-render.
+- **Only on cold start**, after the splash hides (with the launch intro, §4.14: at the intro's exit, `onSplashHidden`, under the fading overlay), and once for the weight card when it first appears after the first ever weight save (likewise the steps card after the first ever steps entry, and either card when Undo brings it back). Never on resume from background, after a sheet closes, after a theme change, or on re-render.
 - Each card: opacity 0 → 1 (`spring-effects-default`) and translateY `entrance-rise` → 0 (`spring-spatial-default`), started together. Cards enter top to bottom with `stagger-entrance` between them. The top app bar does not enter: it is the fixed anchor the cards arrive under.
 - Interaction is never blocked: a card is pressable from its first frame.
 - The entrance plays on real content. If the content is a skeleton (data slower than the splash), the skeleton enters, and the content replaces it with the `dur-quick` fade of §5.16 (no second entrance).
@@ -326,7 +329,7 @@ When Android "Remove animations" is on (read once at start with Reanimated `useR
 ### 4.9 What never animates
 
 - Stat numbers counting up or down through intermediate values (the odometer moves each changed digit once, straight to its new value). Sole exception: the counts in the backup celebration (§4.13).
-- Anything on app open except the cold-start entrance; the odometer on app open.
+- Anything on app open except the launch intro (§4.14) and the cold-start entrance; the odometer on app open.
 - Entrance on resume, after a sheet closes, or after navigation.
 - Chart line draw-on (chart phase), navigation-bar tab switches (Phase 2: screen content and the indicator change instantly), History list rows entering.
 - Unit changes (kg ↔ lb): values re-render in the new unit with no roll or crossfade. A moving number would suggest that the data changed.
@@ -375,6 +378,12 @@ motion: {
   snackbarHold: 4000,
   snackbarHoldAction: 10000,
   revealOverscan: 24, // Phase 2, §4.12
+  // Launch intro, §4.14 (ms from the intro's first frame unless noted)
+  launchHold: 50,
+  launchGlyphDelay: 160,     // from motion start (= launchHold); glyph i adds i × staggerEntrance
+  launchExitNotBefore: 770,
+  launchMarkScale: 0.56,     // final mark size / native splash mark size
+  launchSideMargin: 32,      // dp, narrow-window clamp
   // Swipe-to-delete row, §5.22 (History)
   swipeActivate: 16,
   swipeFailY: 10,
@@ -457,6 +466,22 @@ Gate: rare (every few weeks), purpose = delight + confirming that the copy exist
 | `celebrate-text` | 240 ms | Headline entrance; sub-line, counts, button follow at `stagger-entrance` (40) steps |
 | `celebrate-count` | 900 ms | Count-up length, `ease-standard` |
 | `confetti` | §4.11 | Piece count, shapes, physics, lifetime |
+
+### 4.14 Launch intro (cold start)
+
+The one authored moment on app open, user request 2026-12-04. Full spec: `design/pages/launch.md`. The native splash hides onto a JS overlay whose first frame is identical to it (same mark, same size and position, same phone-theme background). The mark glides left and shrinks into its place in the horizontal lockup. The wordmark `tracker` then writes itself out to its right, letter by letter, as trimmed round-capped strokes built from the logo's own centrelines (`design/logo/build_logo.py`). Then the overlay fades while the Dashboard entrance (§4.5) plays beneath it. The mark moves as one rigid piece: the dot is never moved or re-spaced (logo kit rule).
+
+| Token | Value | Use |
+|---|---|---|
+| `launch-hold` | 50 ms | Static native-identical frame after `SplashScreen.hide()`, before any motion |
+| `launch-glyph-delay` | 160 ms after motion start | First glyph starts; glyph i adds i × `stagger-entrance` (second use of that token) |
+| `launch-exit-not-before` | 770 ms from the first frame | The exit starts at max(this, app ready), or on a tap once ready |
+| `launch-mark-scale` | 0.56 | Final mark size relative to the native splash mark (lockup 263.75 dp wide) |
+| `launch-side-margin` | 32 dp | The lockup shrinks to keep this margin on windows narrower than 328 dp |
+
+Springs: mark slide and scale `spring-spatial-slow`; glyph trim `spring-spatial-default`; overlay exit `spring-effects-default` (a full-screen crossfade that may also be Ink ↔ Paper, so the gentler effects spring and not the fast one). Overlay gone ≈ 935 ms, Dashboard at rest ≈ 1165 ms after the first frame.
+
+What this entry allows, **only here**: motion on app open before the Dashboard (§4.9), and a hold of up to 770 ms before the Dashboard entrance. What still holds: no overshoot, cold start only (never resume), interaction from the exit's first frame, and reduced motion = no intro at all (today's launch). Gate: occasional (cold starts), purpose = preventing a jarring change + brand identity (user decision), skippable by tap.
 
 ---
 
@@ -767,6 +792,10 @@ Accessibility:
 - The slot and its icon are hidden from TalkBack.
 
 Reduced motion: the drag still tracks the finger. Armed colour change instant. Release below the delete point snaps back instantly. Delete: row and slot fade out together (`dur-quick`), then the gap closes instantly. Undo: instant.
+
+### 5.23 Launch intro overlay (new, launch feature)
+
+A full-window, edge-to-edge overlay rendered once per JS context, outside `SQLiteProvider`, above every other layer. Background: `bg` of the **phone's** scheme (read once, frozen), the same as the native splash. One Skia canvas draws the logo from centreline data generated from `design/logo/build_logo.py`: the symbol in `text` with the dot in `now-dot`, and the wordmark as round-capped stroked paths in `text` whose `end` trims per glyph. The name is never set in Manrope (logo kit rule: never retype `tracker`). Opacity animates on the container only, never per path, so overlapping strokes never show seams. Hidden from accessibility; nothing announced. A tap skips once the app is ready. Behaviour, geometry and timeline: `design/pages/launch.md`; motion: §4.14.
 
 ---
 

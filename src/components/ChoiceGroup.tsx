@@ -9,6 +9,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
+import { mark } from '@/debug/perf';
 import { spring } from '@/motion/springs';
 import { usePress } from '@/motion/usePress';
 import { colors, motion, radiusDp } from '@/theme/tokens';
@@ -137,7 +138,10 @@ export function ChoiceGroup<T extends string>({ variant, label, items, value, on
           fill={variant === 'fill' && !stacked}
           visual={visual}
           selected={item.value === value}
-          onPress={(origin) => onChange(item.value, origin)}
+          onPress={(origin) => {
+            mark(`choice:${item.label}`);
+            onChange(item.value, origin);
+          }}
           onLayout={(l) => setLayouts((prev) => ({ ...prev, [item.value]: l }))}
         />
       ))}

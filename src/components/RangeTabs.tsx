@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useScheme } from '@/hooks/useScheme';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { mark } from '@/debug/perf';
 import { spring } from '@/motion/springs';
 import { colors } from '@/theme/tokens';
 
@@ -64,7 +65,10 @@ export function RangeTabs<T extends string>({ items, value, onChange, accessibil
             role="tab"
             accessibilityLabel={item.a11yLabel ?? item.label}
             accessibilityState={{ selected }}
-            onPress={() => onChange(item.value)}
+            onPress={() => {
+              mark(`tabs:${item.label}`);
+              onChange(item.value);
+            }}
             android_ripple={{ color: `${c.text}1F`, borderless: false }}
             hitSlop={{ top: (TOUCH - VISUAL) / 2, bottom: (TOUCH - VISUAL) / 2 }}
             className="flex-1 items-center justify-center overflow-hidden rounded-full"

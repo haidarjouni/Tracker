@@ -1,7 +1,7 @@
 import { Canvas, Group, Image, Skia, makeImageFromView, type SkImage } from '@shopify/react-native-skia';
 import { StatusBar } from 'expo-status-bar';
 import { vars } from 'nativewind';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { AppState, BackHandler, StyleSheet, View, type HostInstance, type LayoutRectangle } from 'react-native';
 import { cancelAnimation, useAnimatedReaction, useDerivedValue, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -48,9 +48,11 @@ const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => r
 // The app's root view: theme colour variables, status bar style and the reveal overlay above everything.
 export function ThemeRoot({ children }: { children: ReactNode }) {
   const scheme = useScheme();
-  // Set during render, before any child renders: worklet colours are right on a cold start in Dark and after a
-  // hot reload, not only from the next commit. Idempotent.
-  if (schemeValue.get() !== scheme) schemeValue.set(scheme);
+  // Worklet colours follow the scheme on the commit that applies it, before the open effect below. The cold
+  // start value is seeded by PreferencesProvider before the first render.
+  useLayoutEffect(() => {
+    schemeValue.set(scheme);
+  }, [scheme]);
   const ref = useRef<HostInstance>(null);
   const [size, setSize] = useState<LayoutRectangle | null>(null);
   const [cover, setCover] = useState<Cover | null>(null);

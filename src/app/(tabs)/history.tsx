@@ -189,6 +189,7 @@ export default function History() {
   };
   const applyFilter = (f: HistoryFilter) => {
     setFilter(f);
+    setDrawn(true); // a filter switch never shows the skeleton, even before the first list drew (§8)
     setFadeEmpty(false); // only a delete fades the empty state in (§8 row 10)
     // Same frame, no animation: a scanning control (§8).
     listRef.current?.scrollToOffset({ offset: 0, animated: false });

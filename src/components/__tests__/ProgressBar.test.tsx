@@ -1,5 +1,5 @@
-import { describe, expect, test } from '@jest/globals';
-import { act, render, screen } from '@testing-library/react-native';
+import { afterEach, describe, expect, test } from '@jest/globals';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { getAnimatedStyle as getStyle } from 'react-native-reanimated';
 import { schemeValue } from '@/hooks/useScheme';
 import { ProgressBar } from '../ProgressBar';
@@ -12,6 +12,8 @@ const bar = (value: number, max = 10000) => (
 );
 
 describe('ProgressBar', () => {
+  afterEach(() => schemeValue.set('light'));
+
   test('exposes role, value text and the clamped value', async () => {
     await render(bar(6240));
     const el = screen.getByRole('progressbar');
@@ -35,8 +37,10 @@ describe('ProgressBar', () => {
   test('fill follows the scheme value', async () => {
     await render(bar(9999));
     await act(async () => schemeValue.set('dark'));
-    expect(getAnimatedStyle(screen.getByTestId('progress-fill'))).toMatchObject({ backgroundColor: 'rgba(94, 234, 212, 1)' });
-    schemeValue.set('light');
+    // The mapper runs on the next frame.
+    await waitFor(() =>
+      expect(getAnimatedStyle(screen.getByTestId('progress-fill'))).toMatchObject({ backgroundColor: 'rgba(94, 234, 212, 1)' }),
+    );
   });
 
   test('zero draws no fill', async () => {

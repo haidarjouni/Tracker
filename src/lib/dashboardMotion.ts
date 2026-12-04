@@ -8,7 +8,7 @@ export type DashboardEvent =
 // What a log event moves on the Dashboard (dashboard.md P7, SP7).
 // `entries`: that type's entries (date ASC) as shown when the event began; for an undo, as shown before the delete.
 // cardChanged: the log card (weight) or the Steps today card (steps) switches between A and B. Waist has no card.
-// lands: the steps chart landing plays, only when the latest steps entry is made or changed (SP7.6).
+// lands: the weight or steps chart landing plays, only when that type's latest entry is made or changed (SP7.6, WC7.4).
 export function eventMotion(entries: Entry[], today: string, event: DashboardEvent): { cardChanged: boolean; lands: boolean } {
   const { type, date } = event;
   const hasCard = type === 'weight' || type === 'steps';
@@ -18,11 +18,11 @@ export function eventMotion(entries: Entry[], today: string, event: DashboardEve
     const hadToday = hasCard && entries.some((e) => e.date === today);
     const willHaveToday = hasCard && (date === today || (event.op !== 'move' && hadToday));
     const same = entries.find((e) => e.date === date)?.value === event.value;
-    const lands = type === 'steps' && event.op !== 'move' && !same && (!latest || date >= latest.date);
+    const lands = hasCard && event.op !== 'move' && !same && (!latest || date >= latest.date);
     return { cardChanged: hadToday !== willHaveToday, lands };
   }
   return {
     cardChanged: hasCard && date === today,
-    lands: event.kind === 'undo' && type === 'steps' && latest?.date === date,
+    lands: event.kind === 'undo' && hasCard && latest?.date === date,
   };
 }

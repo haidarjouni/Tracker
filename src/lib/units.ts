@@ -62,7 +62,7 @@ export function round1(x: number): number {
 }
 
 // Metric value shown in the chosen unit (steps have no imperial form).
-const inUnit = (type: MetricType, value: number, units: Units) =>
+export const inUnit = (type: MetricType, value: number, units: Units) =>
   units === 'imperial' && type !== 'steps' ? value / PER_IMPERIAL[type] : value;
 
 export function formatKg(kg: number, units: Units = 'metric'): string {

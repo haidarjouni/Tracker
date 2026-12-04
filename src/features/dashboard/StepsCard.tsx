@@ -13,6 +13,7 @@ import type { StepsStats } from '@/lib/stats';
 import { formatSignedSteps, formatValue, spokenSignedSteps } from '@/lib/units';
 import { fadeIn, fadeOut } from '@/motion/transitions';
 import { announce } from '@/ui/a11y';
+import { Readout } from './Readout';
 import { StatView, type StatProps } from './StatView';
 import { Icon } from '@/components/Icon';
 import { RipplePressable } from '@/components/RipplePressable';
@@ -248,25 +249,5 @@ export function StepsCard({ today, entries, target, stats, onEditTarget, targetM
         />
       </View>
     </View>
-  );
-}
-
-type Part = { text: string; tone: 'text' | 'positive' | 'secondary' };
-const TONE = { text: 'text-text', positive: 'text-positive', secondary: 'text-text-secondary' };
-
-// Readout row: caption date part, body-sm 600 tabular values (DESIGN.md §6 type table).
-function Readout({ when, parts }: { when: string; parts: Part[] }) {
-  return (
-    <Text className="font-sans text-caption font-medium text-text-secondary">
-      {when}
-      {parts.map((p) => (
-        <Text key={p.text}>
-          {' · '}
-          <Text className={`font-sans text-body-sm font-semibold ${TONE[p.tone]}`} style={{ fontVariant: ['tabular-nums'] }}>
-            {p.text}
-          </Text>
-        </Text>
-      ))}
-    </Text>
   );
 }

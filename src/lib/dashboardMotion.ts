@@ -12,18 +12,17 @@ export type DashboardEvent =
 export function eventMotion(entries: Entry[], today: string, event: DashboardEvent): { cardChanged: boolean; lands: boolean } {
   const { type, date } = event;
   const hasCard = type === 'weight' || type === 'steps';
-  const charted = type === 'weight' || type === 'steps';
   const latest = entries.at(-1);
 
   if (event.kind === 'save') {
     const hadToday = hasCard && entries.some((e) => e.date === today);
     const willHaveToday = hasCard && (date === today || (event.op !== 'move' && hadToday));
     const same = entries.find((e) => e.date === date)?.value === event.value;
-    const lands = charted && event.op !== 'move' && !same && (!latest || date >= latest.date);
+    const lands = hasCard && event.op !== 'move' && !same && (!latest || date >= latest.date);
     return { cardChanged: hadToday !== willHaveToday, lands };
   }
   return {
     cardChanged: hasCard && date === today,
-    lands: event.kind === 'undo' && charted && latest?.date === date,
+    lands: event.kind === 'undo' && hasCard && latest?.date === date,
   };
 }

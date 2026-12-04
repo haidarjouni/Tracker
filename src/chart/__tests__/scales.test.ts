@@ -28,6 +28,13 @@ describe('rangeWindow', () => {
 });
 
 describe('yScale', () => {
+  test('flat data within float noise still gets a span', () => {
+    for (const values of [[82.4, 82.4, 82.4], [82.4, 82.39999999999999]]) {
+      const y = yScale(values, null);
+      expect(y.max - y.min).toBeGreaterThanOrEqual(2);
+    }
+  });
+
   const expectNice = (y: ReturnType<typeof yScale>, values: number[]) => {
     expect(y.ticks).toHaveLength(3);
     for (const t of y.ticks) {

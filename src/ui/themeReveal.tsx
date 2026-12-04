@@ -97,8 +97,7 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
       r.set(0);
       mark(`cover on from=${from}`);
       setCover({ ...origin, image, from, corner });
-      // Two frames: the overlay is on screen before anything changes under it.
-      await frame();
+      // One frame: the overlay is on screen before anything changes under it (androidWarmup draws it at once).
       await frame();
       try {
         apply();

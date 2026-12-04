@@ -1,5 +1,6 @@
 import { Feather } from '@expo/vector-icons';
-import { View, useColorScheme } from 'react-native';
+import { View } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { colors, motion } from '@/theme/tokens';
 
@@ -12,7 +13,7 @@ const fadeIn = FadeIn.springify().mass(ed.mass).stiffness(ed.stiffness).damping(
 const fadeOut = FadeOut.springify().mass(ef.mass).stiffness(ef.stiffness).damping(ef.damping);
 
 export function InlineNotice({ text }: { text: string | null }) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   return (
     <Animated.View layout={height} accessibilityLiveRegion="polite">
       {text !== null && (

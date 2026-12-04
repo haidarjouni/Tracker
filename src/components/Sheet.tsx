@@ -6,11 +6,11 @@ import {
   StyleSheet,
   Text,
   View,
-  useColorScheme,
   useWindowDimensions,
   type HostInstance,
   type LayoutChangeEvent,
 } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated, {
@@ -51,7 +51,7 @@ const backEase = Easing.bezierFn(0.1, 0.1, 0, 1);
 const heightChange = LinearTransition.springify().mass(mass).stiffness(stiffness).damping(damping);
 
 export function Sheet({ open, onDismiss, onClosed, title, footer, children, titleRef, locked }: Props) {
-  const scheme = useColorScheme() ?? 'dark';
+  const scheme = useScheme();
   const c = colors[scheme];
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();

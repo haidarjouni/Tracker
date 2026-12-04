@@ -1,5 +1,6 @@
 import { useEffect, useState, type ComponentRef, type Ref } from 'react';
-import { Text, TextInput, View, useColorScheme } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { spring } from '@/motion/springs';
 import { colors } from '@/theme/tokens';
@@ -33,7 +34,7 @@ export function NumericInput({
   onSubmitEditing,
   inputRef,
 }: Props) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const [focused, setFocused] = useState(false);
   // 0 = outline (rest), 1 = focus, 2 = danger
   const tone = useSharedValue(invalid ? 2 : 0);

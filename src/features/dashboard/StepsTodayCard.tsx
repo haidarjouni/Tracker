@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import type { ComponentRef, Ref } from 'react';
-import { Pressable, Text, View, useColorScheme } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated from 'react-native-reanimated';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
@@ -29,7 +30,7 @@ const n = (v: number) => formatValue('steps', v);
 // Steps today (dashboard.md SP2-SP5): A not logged today, B logged, B + goal-hit row at or above target.
 // Title, value row and bar keep their place; only the block under the bar and the edit icon fade.
 export function StepsTodayCard({ today, entries, target, onLog, onEdit, logButtonRef, editButtonRef, animate = false, delay = 0 }: Props) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const todayEntry = entries.find((e) => e.date === today);
   const last = entries.filter((e) => e.date < today).at(-1);
   const hit = !!todayEntry && todayEntry.value >= target;

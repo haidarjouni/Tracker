@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import type { ComponentProps, ComponentRef, Ref } from 'react';
-import { Pressable, useColorScheme } from 'react-native';
+import { Pressable } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated from 'react-native-reanimated';
 import { usePress } from '@/motion/usePress';
 import { colors } from '@/theme/tokens';
@@ -14,7 +15,7 @@ type Props = {
 };
 
 export function IconButton({ icon, label, onPress, tone = 'text', ref }: Props) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   // No container, so no morph; the scale applies to the icon only.
   const { onPressIn, onPressOut, animatedStyle } = usePress({ scale: 'compact', morph: false });
 

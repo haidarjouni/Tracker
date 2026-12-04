@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View, useColorScheme, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -39,7 +40,7 @@ const tnum = { fontVariant: ['tabular-nums' as const] };
 type Shown = { text: string; value: number | null; prev: string; plan: OdometerPlan; n: number };
 
 export function Odometer({ text, value, token, tone, animate, delay, accessibilityLabel }: Props) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const reduced = useReducedMotion();
   const { fontScale } = useWindowDimensions();
   const line = LINE[token] * Math.min(fontScale, CAP[token] ?? fontScale);

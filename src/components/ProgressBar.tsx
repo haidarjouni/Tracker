@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { View, useColorScheme } from 'react-native';
+import { View } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { spring } from '@/motion/springs';
 import { colors, stroke } from '@/theme/tokens';
@@ -18,7 +19,7 @@ const H = stroke.progress;
 
 // Progress bar (DESIGN.md §5.15): track + round-capped fill, positive at or above max.
 export function ProgressBar({ value, max, animate = false, delay = 0, accessibilityLabel }: Props) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const frac = Math.min(Math.max(value / max, 0), 1);
   const hit = value >= max ? 1 : 0;
   const [width, setWidth] = useState(0);

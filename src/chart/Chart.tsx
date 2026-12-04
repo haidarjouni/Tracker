@@ -17,7 +17,8 @@ import {
   type SkPath,
 } from '@shopify/react-native-skia';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Text, View, useColorScheme } from 'react-native';
+import { Text, View } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import {
   ReduceMotion,
@@ -102,7 +103,7 @@ export function Chart({
   onePointText,
   land,
 }: ChartProps) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const reduced = useReducedMotion();
   const font = useCaptionFont();
   const [width, setWidth] = useState(0);

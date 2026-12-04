@@ -1,6 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
-import { Text, View, type HostInstance } from 'react-native';
+import { Dimensions, Text, View, type HostInstance } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { ChoiceGroup } from '@/components/ChoiceGroup';
 import { DataError } from '@/components/DataError';
@@ -308,11 +308,13 @@ export default function Settings() {
   };
 
   const chooseTheme = (t: ThemePreference, origin: () => Promise<{ x: number; y: number }>) => {
-    if (op || t === theme) return; // tapping the selected item does nothing
+    if (op) return; // the provider ignores the selected item, unless its last save failed (then it retries)
     setImportJump(false);
+    const { width, height } = Dimensions.get('window');
     origin()
+      .catch(() => ({ x: width / 2, y: height / 2 })) // no measure: reveal from the centre
       .then((o) => setTheme(t, o))
-      .catch(() => showSnack("Couldn't save the theme. Try again."));
+      .catch(() => showSnack("Couldn't save theme"));
   };
 
   const chooseUnits = (u: Units) => {

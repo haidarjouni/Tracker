@@ -1,7 +1,8 @@
 import { DatePickerDialog, Host } from '@expo/ui/jetpack-compose';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useRef, useState, type ReactNode } from 'react';
-import { View, useColorScheme } from 'react-native';
+import { View } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import { Button } from '@/components/Button';
 import { ChoiceGroup } from '@/components/ChoiceGroup';
 import { Dialog } from '@/components/Dialog';
@@ -84,7 +85,7 @@ export function LogForm({
   units = 'metric',
   frame = plain,
 }: LogFormProps) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   // One sheet visit works on the data it opened with: a reload behind the closing sheet changes nothing here.
   const [{ today, all, editing }] = useState(() => ({
     today: todayProp,

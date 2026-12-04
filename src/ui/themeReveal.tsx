@@ -2,28 +2,28 @@ import { Canvas, Group, Image, Skia, makeImageFromView, type SkImage } from '@sh
 import { StatusBar } from 'expo-status-bar';
 import { vars } from 'nativewind';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
-import { AppState, BackHandler, StyleSheet, View, useColorScheme, type HostInstance, type LayoutRectangle } from 'react-native';
+import { AppState, BackHandler, StyleSheet, View, type HostInstance, type LayoutRectangle } from 'react-native';
 import { cancelAnimation, useAnimatedReaction, useDerivedValue, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { useScheme } from '@/hooks/useScheme';
 import { spring } from '@/motion/springs';
 import { motion, themeVars } from '@/theme/tokens';
 
 export type Point = { x: number; y: number };
-// `changes`: the caller knows the theme visibly changes (Light or Dark picked), so the picker may jump at once.
-type Cover = Point & { image: SkImage; from: 'light' | 'dark'; corner: number; changes: boolean };
+type Cover = Point & { image: SkImage; from: 'light' | 'dark'; corner: number };
 
 // The mounted ThemeRoot; null in tests and before the first render.
-let run: ((origin: Point, apply: () => void, changes: boolean) => Promise<void>) | null = null;
+let run: ((origin: Point, apply: () => void) => Promise<void>) | null = null;
 
 // Theme reveal (DESIGN.md §4.12): snapshot the window, cover it, apply the theme underneath, then grow a hole
-// from `origin` (window coordinates). Any failure falls back to applying instantly. `changes`: false when it
-// is not yet known whether anything visibly changes (System picked).
-export function revealTheme(origin: Point, apply: () => void, changes: boolean): Promise<void> {
+// from `origin` (window coordinates) once the new colours have rendered. Nothing waits on Android. Any failure
+// falls back to applying instantly. Resolves when the overlay is gone; `apply` must change the scheme.
+export function revealTheme(origin: Point, apply: () => void): Promise<void> {
   if (!run) {
     apply();
     return Promise.resolve();
   }
-  return run(origin, apply, changes);
+  return run(origin, apply);
 }
 
 // Whether a reveal covers the screen: the Theme picker's indicator jumps instead of sliding (DESIGN.md §5.18).
@@ -40,21 +40,21 @@ export function useRevealing(): boolean {
 }
 
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-// With System picked the new theme is unknown until the phone reports it; no change by then means nothing to reveal.
-const NO_CHANGE_MS = 300;
 
 // The app's root view: theme colour variables, status bar style and the reveal overlay above everything.
 export function ThemeRoot({ children }: { children: ReactNode }) {
-  const scheme = useColorScheme() ?? 'dark';
+  const scheme = useScheme();
   const ref = useRef<HostInstance>(null);
   const [size, setSize] = useState<LayoutRectangle | null>(null);
   const [cover, setCover] = useState<Cover | null>(null);
   const r = useSharedValue(0);
   const busy = useRef(false);
-  const noChange = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Set by the open effect: the new scheme rendered and the hole is growing.
+  const opened = useRef(false);
+  // Resolves the running reveal's promise.
+  const finish = useRef<(() => void) | undefined>(undefined);
 
   const end = () => {
-    clearTimeout(noChange.current);
     cancelAnimation(r);
     r.set(0);
     setCover((c) => {
@@ -62,12 +62,16 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
       return null;
     });
     busy.current = false;
+    finish.current?.();
   };
 
   useEffect(() => {
-    run = async (origin, apply, changes) => {
+    run = async (origin, apply) => {
       if (busy.current || !size) return apply();
       busy.current = true;
+      const done = new Promise<void>((resolve) => {
+        finish.current = resolve;
+      });
       const from = scheme;
       // Skia's types predate host instances; it only needs the node handle.
       const image = await makeImageFromView(ref as unknown as RefObject<number | null>).catch(() => null);
@@ -81,12 +85,24 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
         Math.hypot(origin.x, size.height - origin.y),
         Math.hypot(size.width - origin.x, size.height - origin.y),
       );
-      setCover({ ...origin, image, from, corner, changes });
+      opened.current = false;
+      setCover({ ...origin, image, from, corner });
       // Two frames: the overlay is on screen before anything changes under it.
       await frame();
       await frame();
-      apply();
-      noChange.current = setTimeout(end, NO_CHANGE_MS);
+      try {
+        apply();
+      } catch (e) {
+        // Never leave the touch-blocking overlay up.
+        end();
+        throw e;
+      }
+      // The scheme must have changed by now; if not (batched back to `from`), nothing would open the hole
+      // and the overlay would block touches for good.
+      await frame();
+      await frame();
+      if (!opened.current) end();
+      await done;
     };
     return () => {
       run = null;
@@ -94,18 +110,16 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
   });
 
   const active = cover !== null;
-  // The picker jumps only under a reveal that opens (the new theme has rendered); a System pick that changes
-  // nothing keeps its slide.
-  const jumping = active && (cover.changes || scheme !== cover.from);
+  // The picker jumps under every reveal: the scheme always changes.
   useEffect(() => {
-    covering = jumping;
+    covering = active;
     subs.forEach((s) => s());
-  }, [jumping]);
+  }, [active]);
 
   // The new theme has rendered under the overlay: open the hole.
   useEffect(() => {
     if (!cover || scheme === cover.from) return;
-    clearTimeout(noChange.current);
+    opened.current = true;
     r.set(withSpring(cover.corner + motion.revealOverscan, spring('spatialSlow')));
   }, [scheme, cover, r]);
 
@@ -147,7 +161,7 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
       style={vars(themeVars(scheme))}
     >
       {children}
-      <StatusBar style="auto" />
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {cover && size && (
         // Blocks touches; hidden from TalkBack so focus stays on the selected item.
         <View style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants">

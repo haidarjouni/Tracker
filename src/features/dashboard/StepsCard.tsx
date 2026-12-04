@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { useState, type ComponentRef, type Ref } from 'react';
-import { Pressable, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated from 'react-native-reanimated';
 import { RangeTabs } from '@/components/RangeTabs';
 import type { Measurement } from '@/db/measurements';
@@ -61,7 +62,7 @@ const fmt = (iso: string, options: Intl.DateTimeFormatOptions) =>
 
 // Steps card (dashboard.md SP2, SP3, SP11): header with target meta, three stats, range tabs, bars chart.
 export function StepsCard({ today, entries, target, stats, onEditTarget, targetMetaRef, animate = false, delay = 0, metaDelay = 0, land }: Props) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const list = useWindowDimensions().fontScale >= 1.3;
   // Memory only: survives tab switches, resets on app restart.
   const [range, setRange] = useState<Range>('1M');

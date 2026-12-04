@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { Pressable, StyleSheet, View, useColorScheme } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   interpolateColor,
@@ -96,7 +97,7 @@ export function SwipeRow({
   entering,
   ref,
 }: Props) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const reduced = useReducedMotion();
   const { onPressIn, onPressOut, animatedStyle: pressStyle } = usePress({ scale: 'wide', morph: false });
   const x = useSharedValue(0);

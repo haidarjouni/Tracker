@@ -2,7 +2,8 @@ import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, useColorScheme, type HostInstance } from 'react-native';
+import { View, type HostInstance } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { DataError } from '@/components/DataError';
 import { IconButton } from '@/components/IconButton';
@@ -66,7 +67,7 @@ type FocusTarget =
 type LogState = { open: boolean; mode: 'new' | 'edit'; type: MetricType; editDate?: string; n: number };
 
 export default function Dashboard() {
-  const scheme = useColorScheme() ?? 'dark';
+  const scheme = useScheme();
   const db = useSQLiteContext();
   const today = useToday();
   const units = useUnits();

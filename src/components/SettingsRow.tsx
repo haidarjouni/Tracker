@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { ActivityIndicator, Pressable, Text, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated from 'react-native-reanimated';
 import { usePress } from '@/motion/usePress';
 import { colors, radiusDp } from '@/theme/tokens';
@@ -40,7 +41,7 @@ export function SettingsRow({
   onPress,
   ref,
 }: Props) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const idle = !busy && !disabled;
   const { onPressIn, onPressOut, animatedStyle } = usePress({ scale: 'wide', morph: false, disabled: !idle });
   const [row, setRow] = useState(0);

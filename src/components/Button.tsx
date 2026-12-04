@@ -1,5 +1,6 @@
 import { useEffect, type ComponentRef, type Ref } from 'react';
-import { ActivityIndicator, Pressable, useColorScheme } from 'react-native';
+import { ActivityIndicator, Pressable } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -34,7 +35,7 @@ export function Button({
   accessibilityHint,
   ref,
 }: Props) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const filled = variant === 'filled' || variant === 'filled-danger' || variant === 'tonal';
   const idle = !disabled && !busy;
   const { onPressIn, onPressOut, animatedStyle } = usePress({

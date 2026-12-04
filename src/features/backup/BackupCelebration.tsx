@@ -7,10 +7,10 @@ import {
   Text,
   TextInput,
   View,
-  useColorScheme,
   type HostInstance,
   type TextInputProps,
 } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated, {
   Easing,
   useAnimatedProps,
@@ -67,7 +67,7 @@ const easeStandard = Easing.bezier(0.2, 0, 0, 1);
 // Export and import celebration (settings.md §14.9, DESIGN.md §4.13 / §5.21). Render inside <Overlay modal>.
 export function BackupCelebration({ open, kind, counts, onClose, onClosed }: Props) {
   const copy = COPY[kind];
-  const scheme = useColorScheme() ?? 'dark';
+  const scheme = useScheme();
   const c = colors[scheme];
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();

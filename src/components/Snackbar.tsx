@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -23,7 +24,7 @@ type Props = {
 };
 
 export function Snackbar({ message, onHidden, delay, bottom }: Props) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
 

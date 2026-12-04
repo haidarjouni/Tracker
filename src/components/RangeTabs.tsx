@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View, useColorScheme } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { spring } from '@/motion/springs';
 import { colors } from '@/theme/tokens';
@@ -18,7 +19,7 @@ const TOUCH = 48;
 
 // Segmented mode switch with a neutral sliding thumb (DESIGN.md §5.7). Segments are equal, so the thumb's place is index × width.
 export function RangeTabs<T extends string>({ items, value, onChange, accessibilityLabel }: Props<T>) {
-  const scheme = useColorScheme() ?? 'dark';
+  const scheme = useScheme();
   const c = colors[scheme];
   const [trackWidth, setTrackWidth] = useState(0);
   const segment = trackWidth / items.length;

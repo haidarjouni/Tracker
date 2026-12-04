@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import type { ComponentRef, Ref } from 'react';
-import { Pressable, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { useScheme } from '@/hooks/useScheme';
 import Animated from 'react-native-reanimated';
 import { goalMeta, type Goal } from '@/lib/goal';
 import type { ChangeStat, WeightStats } from '@/lib/stats';
@@ -31,7 +32,7 @@ function towardWords(stat: ChangeStat, goal: Goal | null) {
 }
 
 export function WeightCard({ stats, goal, units, onEditGoal, onSetGoal, goalMetaRef, setGoalRef, animate = false, delay = 0, metaDelay = 0 }: Props) {
-  const c = colors[useColorScheme() ?? 'dark'];
+  const c = colors[useScheme()];
   const list = useWindowDimensions().fontScale >= 1.3;
   const { avg7, vsLastWeek, rate4w, toTarget } = stats;
   const common = { animate, delay, list };

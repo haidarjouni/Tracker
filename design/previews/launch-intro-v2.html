@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tracker launch intro v2 (preview)</title>
+<!--
+  Preview of design/pages/launch.md v2. Self-contained: no network, no fonts.
+  Logo geometry: design/logo/build_logo.py, horizontal-lockup units (L), same data as the app.
+  Timings, springs and curves: launch.md §8. Springs are the closed-form step response of
+  the Reanimated configs (mass 1), so the feel matches the device.
+-->
+<style>
+  :root { color-scheme: dark; --ink:#0D1113; --paper:#F2F5F4; --amber:#FFB547; --muted:#A3ADAB; --line:#2A3237; --sunken:#242B30; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:#080B0C; color:var(--paper); font:14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display:flex; gap:32px; align-items:flex-start; justify-content:center; padding:32px 24px; flex-wrap:wrap; }
+  ::selection { background: var(--amber); color: var(--ink); }
+  .phone { width:376px; padding:8px; border-radius:40px; background:#1B2125; box-shadow:0 24px 60px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.4); flex:none; }
+  svg#screen { display:block; width:360px; height:800px; border-radius:32px; cursor:pointer; }
+  .panel { width:320px; display:flex; flex-direction:column; gap:20px; }
+  h1 { font-size:18px; font-weight:600; margin:0; letter-spacing:-.01em; }
+  p { margin:0; color:var(--muted); }
+  .row { display:flex; flex-wrap:wrap; gap:8px; }
+  button { font:inherit; font-weight:600; color:var(--paper); background:var(--sunken); border:1px solid var(--line); border-radius:999px; padding:9px 16px; min-height:40px; cursor:pointer; }
+  button:hover { border-color:#6F7A78; }
+  button:active { transform:scale(.97); }
+  button[aria-pressed="true"] { background:var(--amber); color:var(--ink); border-color:var(--amber); }
+  button.primary { background:var(--amber); color:var(--ink); border-color:var(--amber); }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--amber); outline-offset:2px; }
+  label { font-weight:600; display:block; margin-bottom:6px; }
+  input[type=range] { width:100%; accent-color:var(--amber); }
+  .readout { font-variant-numeric:tabular-nums; background:#11161A; border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .readout b { color:var(--amber); font-weight:600; }
+  ol { margin:0; padding-left:20px; color:var(--muted); }
+  ol li { margin:2px 0; }
+  ol li.on { color:var(--paper); }
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <svg id="screen" viewBox="0 0 360 800" role="img" aria-label="Launch intro preview. Click once the app is ready (after 300 ms) to skip.">
+    <defs>
+      <mask id="hole" maskUnits="userSpaceOnUse" x="0" y="0" width="360" height="800">
+        <rect width="360" height="800" fill="#fff"/>
+        <circle id="holeC" r="0" fill="#000"/>
+      </mask>
+    </defs>
+
+    <!-- Dashboard placeholder, in the APP's theme -->
+    <g id="dash">
+      <rect id="dBg" width="360" height="800"/>
+      <rect id="dBar" x="16" y="44" width="112" height="24" rx="12"/>
+      <g id="dCards"></g>
+      <rect id="dNav" x="0" y="720" width="360" height="80"/>
+    </g>
+
+    <!-- Launch overlay, in the PHONE's theme -->
+    <g id="overlay" mask="url(#hole)">
+      <rect id="oBg" width="360" height="800"/>
+      <circle id="ring" fill="none"/>
+      <g id="sym" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="34.314">
+        <g id="ghost">
+          <path d="M17.16 80.69L125 80.69"/>
+          <path d="M63.73 16.96L63.73 151.77A61.28 61.28 0 0 0 168.33 195.1L189.13 174.3"/>
+        </g>
+        <path id="inkBar" pathLength="1" d="M17.16 80.69L125 80.69"/>
+        <path id="inkMain" pathLength="1" d="M63.73 16.96L63.73 151.77A61.28 61.28 0 0 0 168.33 195.1L189.13 174.3"/>
+        <circle id="dot" cx="228.99" cy="134.43" stroke="none"/>
+      </g>
+      <g id="word" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="22"></g>
+    </g>
+  </svg>
+</div>
+
+<div class="panel">
+  <div>
+    <h1>Launch intro v2: "Today's dot"</h1>
+    <p>Spec: design/pages/launch.md. The first frames are the native splash; the intro takes over the same pixels.</p>
+  </div>
+
+  <div class="row">
+    <button class="primary" id="replay">Replay</button>
+    <button id="play" aria-pressed="false">Pause</button>
+    <button id="slow" aria-pressed="false">Slow-mo 0.25×</button>
+  </div>
+
+  <div>
+    <label>Phone theme (splash + intro)</label>
+    <div class="row">
+      <button id="thDark" aria-pressed="true">Dark</button>
+      <button id="thLight" aria-pressed="false">Light</button>
+    </div>
+  </div>
+
+  <div>
+    <label>App theme (Dashboard underneath)</label>
+    <div class="row">
+      <button id="appSame" aria-pressed="true">Same as phone</button>
+      <button id="appOpp" aria-pressed="false">Opposite (pinned)</button>
+    </div>
+  </div>
+
+  <div>
+    <label for="scrub">Scrub (ms from the intro's first frame)</label>
+    <input id="scrub" type="range" min="-400" max="1500" step="1" value="-400">
+    <div class="row" style="margin-top:8px">
+      <button id="back" aria-label="Back one frame">‹ Frame</button>
+      <button id="fwd" aria-label="Forward one frame">Frame ›</button>
+    </div>
+  </div>
+
+  <div class="readout" aria-live="off"><b id="tms">t = 0 ms</b><br><span id="phase"></span></div>
+
+  <ol id="steps">
+    <li data-a="-1e9" data-b="0">Native splash (system, static)</li>
+    <li data-a="0" data-b="50">Handoff hold: intro frame = native frame</li>
+    <li data-a="50" data-b="200">The mark lifts, shrinks and fades to a guide; the dot dims and shrinks</li>
+    <li data-a="110" data-b="520">The pen re-inks the t: crossbar, stem drops, bowl turns, tail flicks</li>
+    <li data-a="520" data-b="900">Today's dot lands: fills amber, one ripple</li>
+    <li data-a="560" data-b="900">"tracker" rises in below (stacked lockup)</li>
+    <li data-a="900" data-b="1140">Exit: the app opens out of the dot</li>
+    <li data-a="900" data-b="1e9">Dashboard cards rise (existing entrance)</li>
+  </ol>
+  <p>Click the phone after 300 ms to skip (simulated app ready at 300 ms).</p>
+</div>
+
+<script>
+(() => {
+  // ---- tokens (src/theme/tokens.ts values; preview only) ----
+  const TOK = {
+    dark:  { bg:'#0D1113', surface:'#151A1D', sunken:'#242B30', text:'#F2F5F4', now:'#FFB547' },
+    light: { bg:'#F2F5F4', surface:'#FFFFFF', sunken:'#E6EBEA', text:'#0D1113', now:'#D97706' },
+  };
+  // ---- geometry (launch.md §3, lockup units L) ----
+  const W = 360, H = 800;
+  const O = { x: W / 2, y: H / 2 - 1.41 };
+  const kN = 0.388363, M = 0.8, LIFT = -30.20, WORD_Y = 43.62, KW = 0.233018;
+  const SC = { x: 125.53, y: 115 }, WC = { x: 772.06, y: 115 }, DOT = { x: 228.99, y: 134.43, r: 22.06 };
+  const GHOST = 0.2, GHOST_DOT = 0.6, RIPPLE_GROW = 18, RIPPLE_ALPHA = 0.55;
+  const T = { hold: 50, bar: 110, stroke: 200, strokeMs: 320, land: 520, ripple: 380, word: 560, exit: 900, ready: 300 };
+  const dotRest = { x: O.x + (DOT.x - SC.x) * kN * M, y: O.y + LIFT + (DOT.y - SC.y) * kN * M };
+  const FAR = Math.max(...[[0,0],[W,0],[0,H],[W,H]].map(([x, y]) => Math.hypot(x - dotRest.x, y - dotRest.y)));
+  const OVERSCAN = 24;
+
+  // wordmark centrelines (build_logo.py glyphs + KERN, placed as in the horizontal lockup)
+  const WORD = [
+    ['M342.39 80L394.39 80','M362.39 36L362.39 160','M362.39 160A40 40 0 0 0 430.67 188.28'],
+    ['M474.68 80L474.68 200','M474.68 124A44 44 0 0 1 526.32 80.67'],
+    ['C620.32 140 60','M680.32 80L680.32 200'],
+    ['M826.75 97.57A60 60 0 1 0 826.75 182.43'],
+    ['M872.74 30L872.74 200','M936.74 80L872.74 144','M898.74 118L946.08 200'],
+    ['M984.08 140L1104.08 140','M1104.08 140A60 60 0 1 0 1086.51 182.43'],
+    ['M1150.08 80L1150.08 200','M1150.08 124A44 44 0 0 1 1201.72 80.67'],
+  ];
+  const NS = 'http://www.w3.org/2000/svg';
+  const $ = (id) => document.getElementById(id);
+  const word = $('word');
+  for (const g of WORD) for (const d of g) {
+    let el;
+    if (d[0] === 'C') { const [cx, cy, r] = d.slice(1).split(' ').map(Number); el = document.createElementNS(NS, 'circle'); el.setAttribute('cx', cx); el.setAttribute('cy', cy); el.setAttribute('r', r); }
+    else { el = document.createElementNS(NS, 'path'); el.setAttribute('d', d); }
+    word.appendChild(el);
+  }
+  const CARDS = [[104, 150], [270, 96], [382, 214], [612, 92]];
+  const cardsG = $('dCards');
+  const cards = CARDS.map(([y, h]) => { const r = document.createElementNS(NS, 'rect'); r.setAttribute('x', 16); r.setAttribute('y', y); r.setAttribute('width', 328); r.setAttribute('height', h); r.setAttribute('rx', 16); cardsG.appendChild(r); return r; });
+
+  // ---- motion (DESIGN.md §4.1 springs, closed-form step response from rest, mass 1) ----
+  const spring = (k, c) => {
+    const w = Math.sqrt(k), z = c / (2 * w);
+    return (ms) => {
+      if (ms <= 0) return 0;
+      const t = ms / 1000;
+      if (z < 1) { const wd = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t)); }
+      return 1 - Math.exp(-w * t) * (1 + w * t);
+    };
+  };
+  const spatialSlow = spring(300, 31.2), spatialDefault = spring(700, 47.6), spatialFast = spring(1400, 67.3);
+  const effectsDefault = spring(1600, 80), effectsFast = spring(3800, 123.3);
+  const bezier = (x1, y1, x2, y2) => {
+    const B = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+    return (x) => {
+      if (x <= 0) return 0; if (x >= 1) return 1;
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (B(m, x1, x2) < x) lo = m; else hi = m; }
+      return B((lo + hi) / 2, y1, y2);
+    };
+  };
+  const easeLaunch = bezier(0.4, 0.2, 0.8, 0.65), easeStandard = bezier(0.2, 0, 0, 1);
+
+  // ---- colour helpers ----
+  const hex = (h) => h[0] === '#' ? [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) : h.match(/\d+/g).map(Number);
+  const mix = (a, b, t) => { const A = hex(a), B = hex(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',') + ')'; };
+  const rgba = (h, a) => 'rgba(' + hex(h).join(',') + ',' + a.toFixed(3) + ')';
+
+  // ---- state ----
+  let phone = 'dark', appOpposite = false, t = -400, speed = 1, playing = true, last = null, skipAt = null;
+  const exitAt = () => (skipAt ?? T.exit);
+  const END = () => exitAt() + 520;
+
+  function render(t) {
+    const s = TOK[phone], a = TOK[appOpposite ? (phone === 'dark' ? 'light' : 'dark') : phone];
+    const ghost = mix(s.bg, s.text, GHOST);
+    const ti = Math.max(t, 0);
+
+    // Dashboard (app theme) + its entrance at E (DESIGN.md §4.5)
+    const E = exitAt();
+    $('dBg').setAttribute('fill', a.bg); $('dBar').setAttribute('fill', a.sunken); $('dNav').setAttribute('fill', a.surface);
+    cards.forEach((r, i) => {
+      const k = t - E - i * 40;
+      r.setAttribute('fill', a.surface);
+      r.setAttribute('opacity', effectsDefault(k).toFixed(3));
+      r.setAttribute('transform', `translate(0 ${(8 * (1 - spatialDefault(k))).toFixed(2)})`);
+    });
+
+    // values (launch.md §8.1)
+    const p = spatialSlow(ti - T.hold);
+    const g = effectsDefault(ti - T.hold);
+    const gs = spatialDefault(ti - T.hold);
+    const bar = spatialDefault(ti - T.bar);
+    const main = ti <= T.stroke ? 0 : easeLaunch(Math.min(1, (ti - T.stroke) / T.strokeMs));
+    const landed = ti > T.land;
+    const lc = effectsFast(ti - T.land), ls = spatialFast(ti - T.land);
+    const rp = landed ? easeStandard(Math.min(1, (ti - T.land) / T.ripple)) : 0;
+    const w = effectsDefault(ti - T.word), wr = spatialDefault(ti - T.word);
+
+    const ks = kN * (1 - (1 - M) * p);
+    const ty = O.y + LIFT * p;
+    $('oBg').setAttribute('fill', s.bg);
+    $('sym').setAttribute('transform', `translate(${O.x} ${ty}) scale(${ks}) translate(${-SC.x} ${-SC.y})`);
+    $('ghost').setAttribute('stroke', mix(s.text, ghost, g));
+    for (const [id, v] of [['inkBar', bar], ['inkMain', main]]) {
+      const el = $(id);
+      el.setAttribute('stroke', s.text);
+      el.setAttribute('stroke-dasharray', `${Math.min(v, 1)} 2`);
+      el.style.visibility = v > 0.001 ? 'visible' : 'hidden';
+    }
+    const dotScale = landed ? GHOST_DOT + (1 - GHOST_DOT) * ls : 1 - (1 - GHOST_DOT) * gs;
+    const dotCol = landed ? mix(ghost, s.now, lc) : mix(s.now, ghost, g);
+    const dot = $('dot');
+    dot.setAttribute('r', DOT.r * dotScale); dot.setAttribute('fill', dotCol);
+
+    const dx = O.x + (DOT.x - SC.x) * ks, dy = ty + (DOT.y - SC.y) * ks;
+    const ring = $('ring');
+    if (landed && rp < 1) {
+      ring.setAttribute('cx', dx); ring.setAttribute('cy', dy);
+      ring.setAttribute('r', DOT.r * ks + RIPPLE_GROW * rp);
+      ring.setAttribute('stroke-width', 4 - 3 * rp);
+      ring.setAttribute('stroke', rgba(s.now, RIPPLE_ALPHA * (1 - rp)));
+      ring.style.visibility = 'visible';
+    } else ring.style.visibility = 'hidden';
+
+    word.setAttribute('transform', `translate(${O.x} ${O.y + WORD_Y + 8 * (1 - wr)}) scale(${KW}) translate(${-WC.x} ${-WC.y})`);
+    word.setAttribute('stroke', mix(s.bg, s.text, w));
+    word.style.visibility = w > 0.001 ? 'visible' : 'hidden';
+
+    // exit: a hole opens from today's dot (launch.md §8.2 D)
+    const hole = t > E ? (FAR + OVERSCAN) * spatialSlow(t - E) : 0;
+    const hc = $('holeC');
+    hc.setAttribute('cx', dx); hc.setAttribute('cy', dy); hc.setAttribute('r', hole);
+    $('overlay').style.display = hole >= FAR ? 'none' : '';
+
+    // readout
+    $('tms').textContent = `t = ${Math.round(t)} ms` + (speed < 1 ? '  (0.25×)' : '') + (skipAt != null ? `  · skipped at ${Math.round(skipAt)}` : '');
+    $('phase').textContent = phaseName(t, E);
+    document.querySelectorAll('#steps li').forEach((li) => {
+      let a0 = +li.dataset.a, b0 = +li.dataset.b;
+      if (a0 === 900) a0 = E; if (b0 === 1140) b0 = E + 240;
+      li.classList.toggle('on', t >= a0 && t < b0);
+    });
+    $('scrub').value = Math.round(t);
+  }
+
+  function phaseName(t, E) {
+    if (t < 0) return 'Native splash (system). Nothing moves.';
+    if (t >= E) return t < E + 240 ? 'Exit: the app opens out of the dot; Dashboard cards rise' : 'Dashboard';
+    if (t < 50) return 'Handoff hold';
+    if (t < 110) return 'Mark lifts and fades to a guide';
+    if (t < 200) return 'Pen strikes the crossbar';
+    if (t < 384) return 'Stem drops';
+    if (t < 504) return 'Bowl turns';
+    if (t < 520) return 'Tail flicks toward the dot';
+    if (t < 560) return "Today's dot lands: amber, ripple";
+    if (t < 760) return 'Name rises in';
+    return 'Still lockup (read)';
+  }
+
+  function tick(now) {
+    if (last != null && playing) {
+      t += (now - last) * speed;
+      if (t >= END()) { t = END(); setPlaying(false); }
+    }
+    last = now;
+    render(t);
+    requestAnimationFrame(tick);
+  }
+
+  // ---- controls ----
+  const press = (id, on) => $(id).setAttribute('aria-pressed', on ? 'true' : 'false');
+  function setPlaying(on) { playing = on; $('play').textContent = on ? 'Pause' : 'Play'; press('play', !on); }
+  $('replay').onclick = () => { t = -400; skipAt = null; setPlaying(true); };
+  $('play').onclick = () => { if (!playing && t >= END()) { t = -400; skipAt = null; } setPlaying(!playing); };
+  $('slow').onclick = () => { speed = speed === 1 ? 0.25 : 1; press('slow', speed < 1); };
+  $('thDark').onclick = () => { phone = 'dark'; press('thDark', true); press('thLight', false); };
+  $('thLight').onclick = () => { phone = 'light'; press('thDark', false); press('thLight', true); };
+  $('appSame').onclick = () => { appOpposite = false; press('appSame', true); press('appOpp', false); };
+  $('appOpp').onclick = () => { appOpposite = true; press('appSame', false); press('appOpp', true); };
+  $('scrub').oninput = (e) => { setPlaying(false); t = +e.target.value; if (skipAt != null && t < skipAt) skipAt = null; };
+  $('back').onclick = () => { setPlaying(false); t = Math.max(-400, t - 1000 / 60); if (skipAt != null && t < skipAt) skipAt = null; };
+  $('fwd').onclick = () => { setPlaying(false); t = Math.min(1500, t + 1000 / 60); };
+  $('screen').onclick = () => { if (t >= T.ready && t < exitAt()) skipAt = t; };
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT') return;
+    if (e.key === ' ') { e.preventDefault(); $('play').click(); }
+    if (e.key === 'ArrowLeft') $('back').click();
+    if (e.key === 'ArrowRight') $('fwd').click();
+  });
+  // Deep link to a frame: #t=520&light&opposite (paused there)
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.has('light')) $('thLight').click();
+  if (hash.has('opposite')) $('appOpp').click();
+  if (hash.has('t')) { t = +hash.get('t'); setPlaying(false); }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

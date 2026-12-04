@@ -204,7 +204,7 @@ Use the files in `design/logo/final/`, never retype `tracker`.
 | Dashboard top app bar (leading) | `tracker-horizontal-on-dark.svg` / `-on-light.svg` | 24 dp tall (≈112 dp wide, above the 96 dp minimum) |
 | Splash, dark theme | `assets/images/splash-icon.png` (= `design/logo/export/expo/splash-icon.png`, Paper letter + amber dot) on `#0D1113` (`bg` dark) | 120 dp (in `app.json`) |
 | Splash, light theme (Phase 1) | New `assets/images/splash-icon-light.png`: render `design/logo/final/tracker-symbol-on-light.svg` (Ink letter + deep-amber dot, same geometry and padding as `splash-icon.svg`) to a 1024 × 1024 transparent PNG, on `#F2F5F4` (`bg` light) | 120 dp |
-| Launch intro (§4.14, §5.23) | Centreline geometry from `design/logo/build_logo.py` (horizontal lockup), drawn in Skia; phone-theme colours | Starts at the native splash mark (97.5 × 89.5 dp ink), ends as the horizontal lockup 263.75 dp wide |
+| Launch intro (§4.14, §5.23) | Centreline geometry from `design/logo/build_logo.py`, drawn in Skia; phone-theme colours | Starts at the native splash mark (97.5 × 89.5 dp ink), ends as the **stacked** lockup: mark 78 × 71.6 dp above the wordmark 205.4 dp wide |
 | Settings "About" footer (later phase; not in Phase 2) | `tracker-stacked-on-dark.svg` / `-on-light.svg` | 64 dp tall |
 
 Clear space ≥ the dot's diameter.
@@ -251,6 +251,9 @@ Rules:
 | `dur-quick` | 120 ms | The reduced-motion fallback fade. A fallback must be short, fixed and identical everywhere; a spring has no fixed length and its feel is the thing being removed |
 | `ease-standard` | cubic-bezier(0.2, 0, 0, 1) | The curve of `dur-quick` fades (M3 Emphasized/standard family) |
 | `ease-sweep` | cubic-bezier(0.4, 0, 0.2, 1) | The History filter working line (`pending-sweep`, §4.3): a looping travel that eases in and out, which a spring cannot loop |
+| `ease-launch` | cubic-bezier(0.4, 0.2, 0.8, 0.65) | Launch intro only (§4.14): the pen stroke that redraws the logo's t over 320 ms. It starts at half speed and **ends at 1.7× its average speed**, so the tail flicks into the dot; a spring always decelerates to rest and cannot arrive at speed |
+
+The launch intro's ripple (§4.14) is the one other timing animation: 380 ms on `ease-standard`, because its fade must end exactly when its growth ends.
 
 Retired (do not use): `dur-standard`, `dur-range`, `dur-sheet-in`, `dur-sheet-out`, `dur-fill`, `ease-decelerate`, `ease-accelerate`, `spring-land`. Springs replace the entrance/exit curve pair: they decelerate into rest by nature, and exits use the faster spring of their family instead of an accelerate curve. The odometer was considered for a timing curve and kept on a spring: values can change again mid-roll (edit, then delete), and only a spring retargets from the current position. See §4.10 for how older page specs map.
 
@@ -293,7 +296,7 @@ Budget: no choreographed sequence (cold start, save, delete) takes longer than ~
 
 ### 4.5 Entrance
 
-- **Only on cold start**, after the splash hides (with the launch intro, §4.14: at the intro's exit, `onSplashHidden`, under the fading overlay), and once for the weight card when it first appears after the first ever weight save (likewise the steps card after the first ever steps entry, and either card when Undo brings it back). Never on resume from background, after a sheet closes, after a theme change, or on re-render.
+- **Only on cold start**, after the splash hides (with the launch intro, §4.14: at the intro's exit, `onSplashHidden`, inside the circle that opens from the dot), and once for the weight card when it first appears after the first ever weight save (likewise the steps card after the first ever steps entry, and either card when Undo brings it back). Never on resume from background, after a sheet closes, after a theme change, or on re-render.
 - Each card: opacity 0 → 1 (`spring-effects-default`) and translateY `entrance-rise` → 0 (`spring-spatial-default`), started together. Cards enter top to bottom with `stagger-entrance` between them. The top app bar does not enter: it is the fixed anchor the cards arrive under.
 - Interaction is never blocked: a card is pressable from its first frame.
 - The entrance plays on real content. If the content is a skeleton (data slower than the splash), the skeleton enters, and the content replaces it with the `dur-quick` fade of §5.16 (no second entrance).
@@ -380,11 +383,21 @@ motion: {
   snackbarHold: 4000,
   snackbarHoldAction: 10000,
   revealOverscan: 24, // Phase 2, §4.12
-  // Launch intro, §4.14 (ms from the intro's first frame unless noted)
-  launchHold: 50,
-  launchGlyphDelay: 160,     // from motion start (= launchHold); glyph i adds i × staggerEntrance
-  launchExitNotBefore: 770,
-  launchMarkScale: 0.56,     // final mark size / native splash mark size
+  // Launch intro v2, §4.14 (ms from the intro's first frame F0 unless noted)
+  launchHold: 50,            // motion (mark move, guide, dot wait) starts here
+  launchBarAt: 110,          // crossbar ink starts (spring-spatial-default)
+  launchStrokeAt: 200,       // main stroke ink starts
+  launchStroke: 320,         // main stroke duration, easeLaunch; the dot lands at launchStrokeAt + launchStroke = 520
+  easeLaunch: [0.4, 0.2, 0.8, 0.65],
+  launchRipple: 380,         // ripple duration, easeStandard
+  launchRippleGrow: 18,      // dp beyond the dot radius
+  launchRippleWidth: [4, 1], // dp, start → end
+  launchRippleAlpha: 0.55,   // start alpha of now-dot, → 0
+  launchWordAt: 560,         // wordmark colour + rise start
+  launchExitNotBefore: 900,
+  launchMarkScale: 0.8,      // final mark size / native splash mark size (stacked lockup)
+  launchGhost: 0.2,          // guide colour = mix(bg, text, launchGhost)
+  launchGhostDot: 0.6,       // dot scale while it waits to land
   launchSideMargin: 32,      // dp, narrow-window clamp
   // Swipe-to-delete row, §5.22 (History)
   swipeActivate: 16,
@@ -471,19 +484,26 @@ Gate: rare (every few weeks), purpose = delight + confirming that the copy exist
 
 ### 4.14 Launch intro (cold start)
 
-The one authored moment on app open, user request 2026-12-04. Full spec: `design/pages/launch.md`. The native splash hides onto a JS overlay whose first frame is identical to it (same mark, same size and position, same phone-theme background). The mark glides left and shrinks into its place in the horizontal lockup. The wordmark `tracker` then writes itself out to its right, letter by letter, as trimmed round-capped strokes built from the logo's own centrelines (`design/logo/build_logo.py`). Then the overlay fades while the Dashboard entrance (§4.5) plays beneath it. The mark moves as one rigid piece: the dot is never moved or re-spaced (logo kit rule).
+The one authored moment on app open, user request 2026-12-04, **v2** the same day (v1 looked broken on the phone). Full spec: `design/pages/launch.md`; preview `design/previews/launch-intro-v2.html`. Concept **"Today's dot"**: the native splash hides onto a JS overlay whose first frame is identical to it. The mark lifts 30 dp into the stacked lockup, shrinks to 0.8 and fades to a 20% guide while the dot greys and shrinks to 60%. A pen then redraws the t over its guide in the logo's own stroke order: crossbar, then one continuous stroke down the stem, round the bowl and up the tail, which flicks into the dot. The dot lands: it swells back and fills `now-dot`, and one thin ripple spreads from it. `tracker` rises in below as one piece (never trimmed). The exit is a circle that opens from the dot's centre and shows the real app, in the app's theme, while the Dashboard entrance (§4.5) plays inside it.
 
 | Token | Value | Use |
 |---|---|---|
 | `launch-hold` | 50 ms | Static native-identical frame after `SplashScreen.hide()`, before any motion |
-| `launch-glyph-delay` | 160 ms after motion start | First glyph starts; glyph i adds i × `stagger-entrance` (second use of that token) |
-| `launch-exit-not-before` | 770 ms from the first frame | The exit starts at max(this, app ready), or on a tap once ready |
-| `launch-mark-scale` | 0.56 | Final mark size relative to the native splash mark (lockup 263.75 dp wide) |
-| `launch-side-margin` | 32 dp | The lockup shrinks to keep this margin on windows narrower than 328 dp |
+| `launch-bar-at` | 110 ms | Crossbar ink starts (`spring-spatial-default` on path trim) |
+| `launch-stroke-at` / `launch-stroke` | 200 ms / 320 ms | Main stroke ink (stem + bowl + tail, one path), `ease-launch`. The dot lands at 520 ms |
+| `launch-ripple` | 380 ms, `ease-standard` | Ripple: radius +18 dp, width 4 → 1 dp, `now-dot` alpha 0.55 → 0 |
+| `launch-word-at` | 560 ms | Wordmark colour `bg` → `text` (`spring-effects-default`) and rise `entrance-rise` (`spring-spatial-default`) |
+| `launch-exit-not-before` | 900 ms | The exit starts at max(this, app ready), or on a tap once ready |
+| `launch-mark-scale` | 0.8 | Final mark size relative to the native splash mark |
+| `launch-ghost` | 0.2 | Guide colour = mix(`bg`, `text`, 0.2): the letter while it is redrawn, the dot while it waits |
+| `launch-ghost-dot` | 0.6 | Dot scale while it waits to land |
+| `launch-side-margin` | 32 dp | The lockup shrinks to keep this margin on windows narrower than 270 dp |
 
-Springs: mark slide and scale `spring-spatial-slow`; glyph trim `spring-spatial-default`; overlay exit `spring-effects-default` (a full-screen crossfade that may also be Ink ↔ Paper, so the gentler effects spring and not the fast one). Overlay gone ≈ 935 ms, Dashboard at rest ≈ 1165 ms after the first frame.
+Springs: mark move `spring-spatial-slow`; guide colour and the wordmark colour `spring-effects-default`; dot wait scale `spring-spatial-default`; dot land scale `spring-spatial-fast` and colour `spring-effects-fast`; exit hole radius `spring-spatial-slow` to (farthest corner + `reveal-overscan`), overlay removed when it passes the corner (≈ 240 ms). Not `spring-reveal`: that stays the theme reveal's alone. Dashboard interactive at 900 ms, overlay gone ≈ 1140 ms, Dashboard at rest ≈ 1295 ms after the first frame.
 
-What this entry allows, **only here**: motion on app open before the Dashboard (§4.9), and a hold of up to 770 ms before the Dashboard entrance. What still holds: no overshoot, cold start only (never resume), interaction from the exit's first frame, and reduced motion = no intro at all (today's launch). Gate: occasional (cold starts), purpose = preventing a jarring change + brand identity (user decision), skippable by tap.
+What this entry allows, **only here**: motion on app open before the Dashboard (§4.9); a hold of up to 900 ms before the Dashboard entrance; one ripple ring on the dot (the dot's landing is the one place a ring is drawn; the theme reveal still has none); a dot whose size and colour change while it waits to land (the logo kit's "do not move the dot or change its gap" holds at rest: the dot never moves relative to the mark, and the at-rest lockup is exact). What still holds: no overshoot, cold start only (never resume), interaction from the exit's first frame, fades by colour mixing toward `bg` instead of opacity (no seams where strokes overlap), and reduced motion = no intro at all (today's launch). Gate: occasional (cold starts), purpose = preventing a jarring change (splash to app, phone theme to app theme) + brand identity (user decision), skippable by tap.
+
+**First frame rule:** the intro canvas never uses `androidWarmup` (on a transparent canvas its first-frame bitmap stays visible under everything: the v1 "second mark"). The canvas paints its own `bg`, and the native splash hides only 4 UI frames after the canvas reports a size (launch.md §4.4).
 
 ---
 
@@ -795,9 +815,9 @@ Accessibility:
 
 Reduced motion: the drag still tracks the finger. Armed colour change instant. Release below the delete point snaps back instantly. Delete: row and slot fade out together (`dur-quick`), then the gap closes instantly. Undo: instant.
 
-### 5.23 Launch intro overlay (new, launch feature)
+### 5.23 Launch intro overlay (launch feature, v2)
 
-A full-window, edge-to-edge overlay rendered once per JS context, outside `SQLiteProvider`, above every other layer. Background: `bg` of the **phone's** scheme (read once, frozen), the same as the native splash. One Skia canvas draws the logo from centreline data generated from `design/logo/build_logo.py`: the symbol in `text` with the dot in `now-dot`, and the wordmark as round-capped stroked paths in `text` whose `end` trims per glyph. The name is never set in Manrope (logo kit rule: never retype `tracker`). Opacity animates on the container only, never per path, so overlapping strokes never show seams. Hidden from accessibility; nothing announced. A tap skips once the app is ready. Behaviour, geometry and timeline: `design/pages/launch.md`; motion: §4.14.
+A full-window, edge-to-edge overlay rendered once per JS context, outside `SQLiteProvider`, above every other layer. Container background: `bg` of the **phone's** scheme (read once, frozen), the same as the native splash, until the exit starts; then transparent. One Skia canvas (no `androidWarmup`, not `opaque`) draws, back to front, inside a group clipped by the exit hole: its own `bg`, the ripple ring, the letter guide strokes, the trimmed ink strokes (crossbar, and stem + bowl + tail as one path) in `text`, the dot in `now-dot`, and the wordmark as round-capped stroked paths in `text`, never trimmed. Geometry is the centreline data generated from `design/logo/build_logo.py`. The name is never set in Manrope (logo kit rule). Fades mix colours toward `bg`; nothing animates opacity except the ripple. Hidden from accessibility; nothing announced. A tap skips once the app is ready (the hole opens from the dot's current centre). Behaviour, geometry and timeline: `design/pages/launch.md`; motion: §4.14.
 
 ---
 
